@@ -40,6 +40,12 @@ Computação, CCC0734), IFC Campus Videira. Professora: Angelita.
 - Preferências do usuário em localStorage, fora do arquivo `.bancada`.
 - Antes de concluir um lote, confira os itens da seção 14 que ele toca.
 
+## Painéis e telas pequenas (seção 15 da especificação)
+
+- Todo painel lateral ou rodapé novo usa o componente de painel redimensionável/colapsável (alça com mouse, toque e teclado; botão colapsar; Alt+1/2/3/0). Não crie painel fixo.
+- Em largura < 900 px os painéis começam colapsados e abrem como gaveta; nada cortado, sem rolagem horizontal, zoom 200% utilizável.
+- Redimensionar nunca pausa nem reinicia a simulação. Preferências em localStorage.
+
 ## Conteúdo e segurança
 
 - Repositório público: **nunca** coloque aqui gabaritos, verificações que valem nota, chaves privadas nem material de avaliação.

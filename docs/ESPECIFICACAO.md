@@ -295,3 +295,12 @@ Painel **Acessibilidade** (botão fixo no cabeçalho, atalho Alt+A). Preferênci
 **Cognitivo (TDAH, TEA, dislexia, discalculia)**
 - Modo simples (já existe) esconde opções avançadas; instruções da atividade em passos curtos, sempre visíveis; uma tarefa de cada vez; confirmações antes de apagar; desfazer.
 - Mensagens de erro dizem o que aconteceu e o que fazer.
+
+## 15. Painéis redimensionáveis e telas pequenas
+
+- **Paleta (esquerda), painel do item (direita) e rodapé** (atividade e linha do tempo) têm alça de arrastar para mudar o tamanho (mouse e toque) **e** equivalente por teclado: foco na alça + setas (passo de 16 px, Shift = 64 px), Home/End para mínimo/máximo, Enter/Espaço para colapsar e restaurar (`role="separator"`, `aria-orientation`, `aria-valuenow/min/max`, `aria-controls`).
+- Cada painel tem botão de **colapsar** (vira uma faixa estreita com ícone e rótulo vertical; clicar ou Enter reabre). A área de trabalho ocupa o espaço liberado. Atalhos: Alt+1 paleta, Alt+2 painel do item, Alt+3 rodapé; Alt+0 restaura tudo.
+- Tamanhos mínimo (160 px) e máximo (50% da largura) por painel; duplo clique na alça restaura o padrão.
+- **Telas pequenas** (largura < 900 px): painéis começam colapsados; ao abrir um, ele sobrepõe a área de trabalho como gaveta (com botão fechar e Esc); abaixo de 600 px só um painel aberto por vez. O menu superior quebra em linha ou vira botão "Menu". Nada fica cortado e a página não precisa de rolagem horizontal; zoom de 200% continua utilizável (WCAG 1.4.10).
+- Preferências (larguras e estado colapsado) salvas em localStorage, por usuário, fora do arquivo `.bancada`. Mudar o tamanho de um painel nunca reinicia nem pausa a simulação; a área SVG se ajusta (ResizeObserver) mantendo o centro da vista.
+- Respeita "Reduzir movimento": a abertura/fechamento dos painéis é instantânea.
