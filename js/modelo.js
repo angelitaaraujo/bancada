@@ -1,0 +1,120 @@
+/* Modelo do projeto em memória (sem DOM): dispositivos, cabos, envios; desfazer/refazer; JSON. */
+(function (raiz) {
+  'use strict';
+  var BC = raiz.BC = raiz.BC || {};
+  var VERSAO = 1, LIMITE_HISTORICO = 100;
+
+  function novoProjeto() {
+    return { versao: VERSAO, meta: { titulo: 'Sem título', modo: 'tecnico', escala: 'predio', criado: new Date().toISOString(), seq: 0 },
+      dispositivos: [], cabos: [], envios: [], simulacao: { semente: 1, fim: null }, atividade: null, aluno: null, historico: [] };
+  }
+
+  /* Atualiza projetos de versões antigas. Hoje só existe a versão 1. */
+  function migrar(p) {
+    if (!p || typeof p !== 'object') throw new Error('Arquivo inválido');
+    if (typeof p.versao !== 'number') throw new Error('Arquivo sem versão');
+    if (p.versao > VERSAO) throw new Error('Arquivo de uma versão mais nova da Bancada');
+    var base = novoProjeto();
+    for (var k in base) if (p[k] === undefined) p[k] = base[k];
+    p.meta = Object.assign({}, base.meta, p.meta);
+    return p;
+  }
+
+  var ABREV = { pc: 'PC', notebook: 'Notebook', servidor: 'Servidor', impressora: 'Impressora', tv: 'TV', voip: 'Telefone',
+    celular: 'Celular', hub: 'Hub', switch: 'Switch', roteador: 'Roteador', 'roteador-domestico': 'Roteador casa' };
+
+  function criar(inicial) {
+    var proj = inicial ? migrar(inicial) : novoProjeto();
+    var passado = [], futuro = [], ouvintes = [];
+
+    function foto() { return JSON.stringify(proj); }
+    function avisar(tipo) { ouvintes.forEach(function (f) { f(tipo, proj); }); }
+    function antes() { passado.push(foto()); if (passado.length > LIMITE_HISTORICO) passado.shift(); futuro.length = 0; }
+    function proxId(prefixo) { proj.meta.seq++; return prefixo + proj.meta.seq; }
+    function disp(id) { for (var i = 0; i < proj.dispositivos.length; i++) if (proj.dispositivos[i].id === id) return proj.dispositivos[i]; return null; }
+    function nomeNovo(tipo) {
+      var base = ABREV[tipo] || tipo, n = 1, usados = {};
+      proj.dispositivos.forEach(function (d) { usados[d.nome] = 1; });
+      while (usados[base + n]) n++;
+      return base + n;
+    }
+    function mac(n) { var h = ('0000' + n.toString(16)).slice(-4); return '02:bc:00:00:' + h.slice(0, 2) + ':' + h.slice(2); }
+
+    function adicionar(tipo, x, y) {
+      var t = BC.catalogo.dispositivo(tipo);
+      if (!t) throw new Error('Tipo desconhecido: ' + tipo);
+      antes();
+      var id = proxId('d'), portas = [];
+      for (var i = 0; i < t.portas; i++) portas.push({ id: 'p' + i, nic: t.nic, fila: 64 });
+      var d = { id: id, tipo: tipo, nome: nomeNovo(tipo), x: Math.round(x), y: Math.round(y), portas: portas,
+        config: { mac: mac(proj.meta.seq) }, trava: 'editavel' };
+      proj.dispositivos.push(d);
+      avisar('dispositivos');
+      return d;
+    }
+    function mover(id, x, y, semHistorico) {
+      var d = disp(id); if (!d) return;
+      if (!semHistorico) antes();
+      d.x = Math.round(x); d.y = Math.round(y);
+      avisar('posicao');
+    }
+    function renomear(id, nome) { var d = disp(id); if (!d || !nome) return; antes(); d.nome = String(nome).slice(0, 30); avisar('dispositivos'); }
+    function remover(id) {
+      var d = disp(id); if (!d) return;
+      antes();
+      proj.dispositivos = proj.dispositivos.filter(function (x) { return x.id !== id; });
+      proj.cabos = proj.cabos.filter(function (c) { return c.a[0] !== id && c.b[0] !== id; });
+      proj.envios = proj.envios.filter(function (e) { return e.de !== id && e.para !== id; });
+      avisar('dispositivos');
+    }
+    function portaLivre(id) {
+      var d = disp(id); if (!d) return null;
+      for (var i = 0; i < d.portas.length; i++) {
+        var pid = d.portas[i].id, usada = proj.cabos.some(function (c) { return (c.a[0] === id && c.a[1] === pid) || (c.b[0] === id && c.b[1] === pid); });
+        if (!usada) return pid;
+      }
+      return null;
+    }
+    function ligar(idA, idB, tipoCabo, comprimento) {
+      if (idA === idB) throw new Error('Não dá para ligar um dispositivo nele mesmo');
+      var pa = portaLivre(idA), pb = portaLivre(idB);
+      if (!pa) throw new Error('Sem porta livre em ' + disp(idA).nome);
+      if (!pb) throw new Error('Sem porta livre em ' + disp(idB).nome);
+      antes();
+      var c = { id: proxId('c'), tipo: tipoCabo || 'cat6', a: [idA, pa], b: [idB, pb], comprimento: comprimento || 10 };
+      proj.cabos.push(c);
+      avisar('cabos');
+      return c;
+    }
+    function removerCabo(id) { antes(); proj.cabos = proj.cabos.filter(function (c) { return c.id !== id; }); avisar('cabos'); }
+
+    /* Taxa efetiva do cabo e quem limita: placa A, placa B ou o cabo. */
+    function taxaCabo(c) {
+      var da = disp(c.a[0]), db = disp(c.b[0]);
+      var na = da.portas.filter(function (p) { return p.id === c.a[1]; })[0].nic;
+      var nb = db.portas.filter(function (p) { return p.id === c.b[1]; })[0].nic;
+      var cap = BC.catalogo.capacidadeCabo(c.tipo, c.comprimento);
+      var taxa = Math.min(na, nb, cap.taxa), limita = 'cabo';
+      if (taxa === na && na <= nb && na <= cap.taxa) limita = 'placa de ' + da.nome;
+      else if (taxa === nb && nb <= cap.taxa) limita = 'placa de ' + db.nome;
+      return { taxa: taxa, limita: limita, perdaErro: cap.perdaErro };
+    }
+
+    function desfazer() { if (!passado.length) return false; futuro.push(foto()); proj = JSON.parse(passado.pop()); avisar('tudo'); return true; }
+    function refazer() { if (!futuro.length) return false; passado.push(foto()); proj = JSON.parse(futuro.pop()); avisar('tudo'); return true; }
+    function carregar(obj) { var p = migrar(obj); passado.push(foto()); futuro.length = 0; proj = p; avisar('tudo'); }
+    function novo() { passado.push(foto()); futuro.length = 0; proj = novoProjeto(); avisar('tudo'); }
+
+    return {
+      get projeto() { return proj; },
+      dispositivo: disp, adicionar: adicionar, mover: mover, renomear: renomear, remover: remover,
+      ligar: ligar, removerCabo: removerCabo, portaLivre: portaLivre, taxaCabo: taxaCabo,
+      desfazer: desfazer, refazer: refazer, podeDesfazer: function () { return passado.length > 0; }, podeRefazer: function () { return futuro.length > 0; },
+      iniciarMovimento: antes, serializar: function () { return JSON.stringify(proj, null, 1); },
+      carregar: carregar, novo: novo, aoMudar: function (f) { ouvintes.push(f); }
+    };
+  }
+
+  BC.modelo = { criar: criar, novoProjeto: novoProjeto, migrar: migrar, VERSAO: VERSAO };
+  if (typeof module !== 'undefined' && module.exports) module.exports = BC;
+})(typeof window !== 'undefined' ? window : globalThis);
