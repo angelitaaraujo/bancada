@@ -24,7 +24,7 @@ Status possíveis: `pendente`, `em andamento`, `feito`, `bloqueado (motivo)`.
 | L09 Comparar e exemplos | pendente | **Comparar** (dois projetos lado a lado, mesma semente e envios); js/exemplos.js com: (a) 5 PCs + hub → trocar por switch, (b) switch com cabos de capacidades diferentes, (c) roteadores em cadeia com filas/perdas/vazão, (d) AngelCorp simplificada; menu Arquivo → Exemplos | Os 3 cenários da professora funcionam do começo ao fim |
 | L10 Atividade e entrega | pendente | Atividade básica no arquivo (instruções no rodapé, paleta restrita, travas editável/travado/oculto, verificações **do aluno** com dicas); js/entrega.js: nome + matrícula, histórico encadeado por hash, código de verificação, cifragem AES-GCM + RSA-OAEP com chave pública (usar `CHAVE_PUBLICA_PROVISORIA` até a professora gerar a dela no L11) | Arquivo entregue abre no app; alterar 1 byte invalida o código; itens travados não mudam |
 | L11 Professora (repo bancada-professora) | pendente | Ver `bancada-professora/docs/PLANO.md` lotes P01–P02: Autoria básica, verificações avaliadas, gerar par de chaves (página local), corretor em lote que **re-executa** e mostra nome, matrícula, %, faltas, código válido, tempo; filtro esconde 100%; CSV de notas do Moodle | Corretor lê zip com 3 entregas de teste e dá as notas certas |
-| L12 Revisão da fase 1 | pendente | Teste ponta a ponta com Playwright (montar, enviar, simular, entregar, corrigir), revisão de acessibilidade (teclado, aria-live, contraste), desempenho, conferir GitHub Pages, ajuda (Ajuda → Como usar) e notas para a professora no fim deste arquivo | Tudo verde; lista do que a professora deve testar |
+| L12 Revisão da fase 1 | pendente | Teste de **importar e continuar** um projeto de outra disciplina (ex.: AngelCorp padrão entregue como projeto inicializado em Redes II: abrir, completar, entregar); Teste ponta a ponta com Playwright (montar, enviar, simular, entregar, corrigir), revisão de acessibilidade (teclado, aria-live, contraste), desempenho, conferir GitHub Pages, ajuda (Ajuda → Como usar) e notas para a professora no fim deste arquivo | Tudo verde; lista do que a professora deve testar |
 | — | validação | A professora valida em paralelo; **não pare**, siga para L13 (mude L13–L20 para `pendente` quando L12 estiver feito) | Se ela pedir ajuste, faça antes do próximo lote |
 
 ## Fase 2 — meta: antes de 17/05/2027
@@ -49,7 +49,7 @@ Status possíveis: `pendente`, `em andamento`, `feito`, `bloqueado (motivo)`.
 | L22 VLAN | aguardando fase 2 | Portas access/trunk, 802.1Q visível no quadro, domínios de broadcast, roteador-on-a-stick | Hosts de VLANs diferentes só se falam via roteador |
 | L23 Escala Mapa | aguardando fase 2 | Mapa com MAN do provedor (nuvem que abre) e WAN: link dedicado, VPN pela Internet, MPLS/Metro Ethernet; projeto como bloco | AngelCorp completa em 3 escalas |
 | L24 Roteamento 1 | aguardando fase 2 | Rotas estáticas e tabela de rotas, TTL, traceroute visual | traceroute animado entre LANs |
-| L25 Roteamento 2 | aguardando fase 2 | Dijkstra (estado de enlace) e vetor de distância (Bellman-Ford) passo a passo, contagem até o infinito, falha de enlace | Convergência visível com tabelas por roteador |
+| L25 Roteamento 2 | aguardando fase 2 | Dijkstra (estado de enlace), **OSPF simplificado** (vizinhos, LSA, áreas básicas) e vetor de distância (Bellman-Ford) passo a passo, contagem até o infinito, falha de enlace | Convergência visível com tabelas por roteador |
 | L26 Sistemas autônomos e BGP 1 | aguardando fase 2 | Vários AS, sessão eBGP/iBGP, anúncio de prefixos, escolha de caminho por AS-PATH | Caminho muda ao derrubar enlace |
 | L27 BGP 2 | aguardando fase 2 | Políticas: local-pref, MED, prefix-list, route-map simplificado, relações cliente/provedor/par | Exercício de política de trânsito funciona |
 | L28 SDN | aguardando fase 2 | Controlador, switches com tabela de fluxo (match/ação), pacote-in, regras instaladas | Regra instalada muda o caminho do fluxo |
@@ -66,3 +66,7 @@ Ainda abertas: norma padrão do seletor (sugestão: NBR 14565 com termos TIA na 
 ## Registro dos lotes
 
 (Cada execução acrescenta aqui: data, lote, resumo, commit.)
+
+
+## Prioridades de calendário (19/12)
+Redes I usa Mapa, roteamento (Dijkstra, vetor de distância, OSPF) e BGP nos encontros E26–E36 (maio–junho/2027); técnico precisa da escala Acesso no 3º trimestre (a partir de 23/08/2027). Redes II recebe a AngelCorp padrão como projeto inicializado: importar/continuar projeto de outra disciplina deve funcionar desde a fase 1.
