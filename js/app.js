@@ -111,12 +111,44 @@
   desenho.ajustar();
 
   /* ---------- Tema, modo e unidade ---------- */
-  var raiz = document.documentElement;
+  var P = BC.prefs, ordemTemas = ['claro', 'escuro', 'contraste'], nomesTemas = { claro: 'claro', escuro: 'escuro', contraste: 'alto contraste' };
   $('tema').addEventListener('click', function () {
-    var novo = raiz.getAttribute('data-tema') === 'escuro' ? 'claro' : 'escuro';
-    raiz.setAttribute('data-tema', novo);
-    try { localStorage.setItem('bancada-tema', novo); } catch (e) {}
+    var novo = ordemTemas[(ordemTemas.indexOf(P.dados.tema) + 1) % 3];
+    P.definir('tema', novo); sincronizarPainel(); aviso('Tema ' + nomesTemas[novo]);
   });
+
+  /* ---------- Painel Acessibilidade (Alt+A) ---------- */
+  var ac = $('acess'), abrirBtn = $('b-acess');
+  function amostras() {
+    var h = ''; for (var i = 0; i < 8; i++) h += '<span style="background:' + P.estiloFluxo(i).cor + '"></span>';
+    $('amostras').innerHTML = h;
+  }
+  function sincronizarPainel() {
+    var d = P.dados;
+    ac.querySelectorAll('input[name=tema]').forEach(function (r) { r.checked = r.value === d.tema; });
+    ac.querySelectorAll('input[name=paleta]').forEach(function (r) { r.checked = r.value === d.paleta; });
+    $('a-fonte').value = d.fonte; $('a-fonte-v').textContent = d.fonte + '%';
+    $('a-facil').checked = d.facil; $('a-linhas').checked = d.linhas; $('a-calmo').checked = d.calmo; $('a-movimento').checked = d.movimento;
+    $('a-desenho').value = String(d.desenho); amostras();
+  }
+  function painelAcess(abrir) {
+    ac.hidden = !abrir; abrirBtn.setAttribute('aria-expanded', abrir);
+    if (abrir) { sincronizarPainel(); var r = ac.querySelector('input:checked') || ac.querySelector('input'); r.focus(); }
+    else abrirBtn.focus();
+  }
+  abrirBtn.addEventListener('click', function () { painelAcess(ac.hidden); });
+  $('a-fechar').addEventListener('click', function () { painelAcess(false); });
+  ac.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') { ev.stopPropagation(); painelAcess(false); } });
+  document.addEventListener('keydown', function (ev) { if (ev.altKey && (ev.key === 'a' || ev.key === 'A')) { ev.preventDefault(); painelAcess(ac.hidden); } });
+  ac.querySelectorAll('input[name=tema]').forEach(function (r) { r.addEventListener('change', function () { P.definir('tema', r.value); aviso('Tema ' + nomesTemas[r.value]); }); });
+  ac.querySelectorAll('input[name=paleta]').forEach(function (r) { r.addEventListener('change', function () { P.definir('paleta', r.value); amostras(); aviso('Cores dos envios: ' + r.parentNode.textContent.trim().split(' (')[0]); }); });
+  $('a-fonte').addEventListener('input', function (ev) { P.definir('fonte', +ev.target.value); $('a-fonte-v').textContent = ev.target.value + '%'; });
+  $('a-facil').addEventListener('change', function (ev) { P.definir('facil', ev.target.checked); });
+  $('a-linhas').addEventListener('change', function (ev) { P.definir('linhas', ev.target.checked); });
+  $('a-calmo').addEventListener('change', function (ev) { P.definir('calmo', ev.target.checked); });
+  $('a-movimento').addEventListener('change', function (ev) { P.definir('movimento', ev.target.checked); });
+  $('a-desenho').addEventListener('change', function (ev) { P.definir('desenho', +ev.target.value); });
+  $('a-padrao').addEventListener('click', function () { P.padrao(); sincronizarPainel(); aviso('Preferências voltaram ao padrão'); });
   function par(a, b) {
     [a, b].forEach(function (x) { x.addEventListener('click', function () { a.setAttribute('aria-pressed', x === a); b.setAttribute('aria-pressed', x === b); modelo.projeto.meta.modo = (x === a ? 'tecnico' : 'graduacao'); }); });
   }

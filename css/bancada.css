@@ -1,9 +1,29 @@
-:root { --bg:#ececec; --painel:#fff; --texto:#1c2b24; --suave:#4f5d56; --borda:#c3cac6; --acento:#315745; --acento-texto:#fff; --destaque:#e95a22; --foco:#e95a22; }
-html[data-tema="escuro"] { --bg:#0f1a15; --painel:#16251e; --texto:#ececec; --suave:#a9b7af; --borda:#2f4a3d; --acento:#e95a22; --acento-texto:#fff; --destaque:#e95a22; --foco:#ff8a55; }
+/* Temas. Todas as cores da interface vêm destas variáveis (contraste conferido por testes/contraste.test.js). */
+:root { --bg:#ececec; --painel:#ffffff; --texto:#1c2b24; --suave:#4f5d56; --borda:#7a8a82; --acento:#315745; --acento-texto:#ffffff; --destaque:#e95a22; --foco:#d9501a; --contorno-fluxo:#1c2b24;
+  --fonte:1; --entre-linhas:1.5; --letras:0; --desenho:1; --cabo:3; }
+html[data-tema="escuro"] { --bg:#0f1a15; --painel:#16251e; --texto:#ececec; --suave:#a9b7af; --borda:#6f8a7c; --acento:#e95a22; --acento-texto:#0f1a15; --destaque:#ff8a55; --foco:#ff8a55; --contorno-fluxo:#ececec; }
+html[data-tema="contraste"] { --bg:#000000; --painel:#000000; --texto:#ffffff; --suave:#e6e6e6; --borda:#ffffff; --acento:#ffd400; --acento-texto:#000000; --destaque:#ffd400; --foco:#ffd400; --contorno-fluxo:#ffffff; }
+/* Paletas de fluxo (envios). Sempre usadas junto com forma, padrão e rótulo: nunca só cor. */
+:root, html[data-paleta="padrao"] { --fluxo-1:#1f6fb2; --fluxo-2:#e95a22; --fluxo-3:#315745; --fluxo-4:#8e44ad; --fluxo-5:#b8860b; --fluxo-6:#c2185b; --fluxo-7:#00838f; --fluxo-8:#5d4037; }
+html[data-paleta="daltonismo"] { --fluxo-1:#0072b2; --fluxo-2:#e69f00; --fluxo-3:#009e73; --fluxo-4:#cc79a7; --fluxo-5:#d55e00; --fluxo-6:#56b4e9; --fluxo-7:#f0e442; --fluxo-8:#999999; }
+html[data-paleta="contraste"] { --fluxo-1:#ffffff; --fluxo-2:#ffd400; --fluxo-3:#00e5ff; --fluxo-4:#ff4fd8; --fluxo-5:#7CFC00; --fluxo-6:#ff6a00; --fluxo-7:#b388ff; --fluxo-8:#ff1744; }
+html[data-paleta="mono"] { --fluxo-1:#111111; --fluxo-2:#3a3a3a; --fluxo-3:#5e5e5e; --fluxo-4:#828282; --fluxo-5:#a0a0a0; --fluxo-6:#bcbcbc; --fluxo-7:#d4d4d4; --fluxo-8:#ececec; }
+/* Modo calmo: menos saturação, sem sombras e destaques chamativos. */
+html[data-calmo="1"] body { filter: saturate(.6); }
+html[data-calmo="1"] * { box-shadow: none !important; text-shadow: none !important; }
+html[data-letras="facil"] body { font-family: Verdana, "Trebuchet MS", Tahoma, sans-serif; letter-spacing: .03em; word-spacing: .12em; text-align: left; }
+html[data-linhas="grande"] { --entre-linhas: 1.9; }
+html[data-sem-movimento="1"] *, html.sem-movimento * { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+html { font-size: calc(100% * var(--fonte)); }
+body { line-height: var(--entre-linhas); }
+.tela text { font-size: calc(13px * var(--desenho)); }
+.tela line { stroke-width: var(--cabo); }
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
 body { font-family: system-ui, "Segoe UI", Arial, sans-serif; background: var(--bg); color: var(--texto); display: flex; flex-direction: column; font-size: 1rem; }
 :focus-visible { outline: 3px solid var(--foco); outline-offset: 2px; }
+button { min-height: 44px; }
 button { font: inherit; color: inherit; background: var(--painel); border: 1px solid var(--borda); border-radius: 6px; padding: .35rem .7rem; cursor: pointer; }
 button:hover { border-color: var(--acento); }
 button[aria-pressed="true"], button.ativo { background: var(--acento); color: var(--acento-texto); border-color: var(--acento); }
@@ -48,3 +68,17 @@ main { flex: 1; display: grid; grid-template-columns: 200px 1fr 280px; min-heigh
 .lateral input[type=text] { width: 100%; padding: .4rem; border: 1px solid var(--borda); border-radius: 6px; background: var(--painel); color: var(--texto); font: inherit; }
 .lateral dl { margin: .5rem 0; font-size: .9rem; } .lateral dt { color: var(--suave); margin-top: .4rem; } .lateral dd { margin: 0; }
 .topo input[type=file] { display: none; }
+
+/* Painel de acessibilidade (Alt+A) */
+.acess { position: fixed; right: .6rem; top: 3.4rem; width: min(360px, calc(100vw - 1.2rem)); max-height: calc(100vh - 4rem); overflow: auto; background: var(--painel); color: var(--texto); border: 2px solid var(--borda); border-radius: 10px; padding: .8rem 1rem; z-index: 20; }
+.acess[hidden] { display: none; }
+.acess h2 { margin: 0 0 .4rem; font-size: 1.1rem; }
+.acess fieldset { border: 1px solid var(--borda); border-radius: 8px; margin: .6rem 0; padding: .4rem .7rem; }
+.acess legend { font-weight: 600; padding: 0 .3rem; }
+.acess label { display: flex; align-items: center; gap: .5rem; min-height: 44px; }
+.acess input[type=radio], .acess input[type=checkbox] { width: 22px; height: 22px; }
+.acess input[type=range] { width: 100%; min-height: 44px; }
+.acess .linha { display: flex; gap: .5rem; justify-content: space-between; }
+.amostras { display: flex; gap: .3rem; margin: .2rem 0 .4rem; }
+.amostras span { width: 22px; height: 22px; border: 2px solid var(--contorno-fluxo); display: inline-block; }
+html[data-tema="contraste"] .area { background-image: none; }

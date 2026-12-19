@@ -38,6 +38,8 @@ Computação, CCC0734), IFC Campus Videira. Professora: Angelita.
 - Nada pisca mais de 3 vezes por segundo; modo calmo e reduzir movimento respeitados; sem som por padrão.
 - Dispositivos e cabos com `aria-label`; "Tabela da rede" e registro em texto como alternativa ao desenho; **arrastar nunca é a única forma** (menu/teclado equivalente); alvos de 44 px; foco visível.
 - Preferências do usuário em localStorage, fora do arquivo `.bancada`.
+- Estilo de cada envio/fluxo: `BC.prefs.estiloFluxo(i)` (cor por variável, forma, padrão). Preferências em `js/prefs.js`.
+- Rode também `node testes/contraste.test.js` quando mexer em cores.
 - Antes de concluir um lote, confira os itens da seção 14 que ele toca.
 
 ## Painéis e telas pequenas (seção 15 da especificação)
