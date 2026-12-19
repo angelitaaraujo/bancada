@@ -264,3 +264,34 @@ perdas por motivo, retransmissões. Por porta: ocupação da fila no tempo, desc
 - Ícones: estilo do Packet Tracer (reconhecível pelo aluno), desenho próprio; categorias por cor; legíveis em 48 px.
 - Planta: modelos realistas e importação de planta real com calibração de escala; eletrocalhas com ocupação; tabela de preços aproximados em js/precos.js atualizada por semestre.
 - D06 tem Linux com sudo: práticas com ip netns e tc netem podem complementar a Bancada.
+
+## 14. Acessibilidade visual e sensorial (requisito de todos os lotes)
+
+Painel **Acessibilidade** (botão fixo no cabeçalho, atalho Alt+A). Preferências salvas em localStorage, valem para o usuário, não vão no arquivo `.bancada`.
+
+**Cores e daltonismo**
+- Paletas de fluxo selecionáveis: *Padrão*, *Daltonismo* (Okabe-Ito, seguras para deuteranopia, protanopia e tritanopia), *Alto contraste* e *Monocromático* (só tons de cinza, tudo distinto por forma, padrão e rótulo).
+- Nunca só cor: cada envio tem forma própria, **padrão de preenchimento/traço** (liso, listrado, pontilhado) e rótulo/número. Estados (ok, perda, fila cheia, colisão) têm ícone e texto além da cor (✓, ✕, ⚠).
+- Contraste: texto 4,5:1, elementos de interface e gráficos 3:1 (WCAG AA) nos temas claro, escuro e alto contraste. Conferir por script (razão de contraste das variáveis CSS) nos testes.
+- Teste visual: renderizar telas com filtros de simulação de daltonismo e conferir que os envios continuam distinguíveis.
+
+**Texto e leitura**
+- Tamanho da fonte 50–150% (já previsto) e da interface inteira; espaçamento de linhas e letras ajustável; opção **fonte de leitura fácil** (pilha de fontes do sistema sem serifa, letras abertas, maior espaçamento; sem baixar fontes externas); sem texto justificado nem tudo em maiúsculas; frases curtas.
+- Números sempre com unidade e separador de milhar; unidades mostram também a conta ("10 MB = 80 Mb"); modo Técnico sem fórmulas.
+- Rótulos dos dispositivos sempre visíveis (opção de mostrar/ocultar detalhes); tamanho dos ícones, dos pacotes e espessura dos cabos ajustáveis.
+
+**Movimento, brilho e sensibilidade sensorial**
+- Nada pisca mais de 3 vezes por segundo (WCAG 2.3.1); sem flashes de tela cheia; "Reduzir movimento" (nada anima sozinho, avança por passos) respeita `prefers-reduced-motion`.
+- **Modo calmo**: cores menos saturadas, sem sombras e brilhos, sem sons, sem animações de destaque.
+- Sem som por padrão; sons curtos opcionais; nunca contínuos.
+- Pausar, passo a passo e recomeçar sempre visíveis.
+
+**Teclado, leitor de tela e motricidade**
+- Tudo operável sem mouse: **Adicionar dispositivo e Ligar** por menu/teclado (alternativa ao arrastar), setas movem, Tab percorre, Enter abre o painel; alvos de clique de pelo menos 44 px; arrastar nunca é a única forma.
+- Leitor de tela: dispositivos e cabos com `role` e `aria-label` ("Switch 1, 8 portas, ligado ao PC 2 por Cat6 de 30 m, 1 Gb/s"); **Tabela da rede** (lista textual alternativa da topologia e dos envios) e **Registro em texto** do que acontece, em `aria-live` com controle de verbosidade.
+- Foco sempre visível (laranja da marca, 3 px, contraste 3:1 contra qualquer fundo).
+- Zoom da área de trabalho independente do da página; ajustar à tela; rolagem por teclado.
+
+**Cognitivo (TDAH, TEA, dislexia, discalculia)**
+- Modo simples (já existe) esconde opções avançadas; instruções da atividade em passos curtos, sempre visíveis; uma tarefa de cada vez; confirmações antes de apagar; desfazer.
+- Mensagens de erro dizem o que aconteceu e o que fazer.

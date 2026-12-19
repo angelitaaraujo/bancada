@@ -31,6 +31,15 @@ Computação, CCC0734), IFC Campus Videira. Professora: Angelita.
 - Nunca dependa só da cor: cada tipo de pacote e cada envio tem forma e rótulo próprios.
 - Sem som contínuo; o som sempre pode ser desligado.
 
+## Acessibilidade visual e sensorial (seção 14 da especificação — vale para todo lote)
+
+- Daltonismo: nunca só cor; todo envio/estado tem forma + padrão (liso, listrado, pontilhado) + rótulo; paletas selecionáveis (Padrão, Daltonismo Okabe-Ito, Alto contraste, Monocromático). Cores sempre por variáveis CSS.
+- Contraste mínimo 4,5:1 (texto) e 3:1 (interface) nos temas claro, escuro e alto contraste.
+- Nada pisca mais de 3 vezes por segundo; modo calmo e reduzir movimento respeitados; sem som por padrão.
+- Dispositivos e cabos com `aria-label`; "Tabela da rede" e registro em texto como alternativa ao desenho; **arrastar nunca é a única forma** (menu/teclado equivalente); alvos de 44 px; foco visível.
+- Preferências do usuário em localStorage, fora do arquivo `.bancada`.
+- Antes de concluir um lote, confira os itens da seção 14 que ele toca.
+
 ## Conteúdo e segurança
 
 - Repositório público: **nunca** coloque aqui gabaritos, verificações que valem nota, chaves privadas nem material de avaliação.
