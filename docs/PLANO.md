@@ -25,7 +25,7 @@ Status possíveis: `pendente`, `em andamento`, `feito`, `bloqueado (motivo)`.
 | L10 Atividade e entrega | pendente | Atividade básica no arquivo (instruções no rodapé, paleta restrita, travas editável/travado/oculto, verificações **do aluno** com dicas); js/entrega.js: nome + matrícula, histórico encadeado por hash, código de verificação, cifragem AES-GCM + RSA-OAEP com chave pública (usar `CHAVE_PUBLICA_PROVISORIA` até a professora gerar a dela no L11) | Arquivo entregue abre no app; alterar 1 byte invalida o código; itens travados não mudam |
 | L11 Professora (repo bancada-professora) | pendente | Ver `bancada-professora/docs/PLANO.md` lotes P01–P02: Autoria básica, verificações avaliadas, gerar par de chaves (página local), corretor em lote que **re-executa** e mostra nome, matrícula, %, faltas, código válido, tempo; filtro esconde 100%; CSV de notas do Moodle | Corretor lê zip com 3 entregas de teste e dá as notas certas |
 | L12 Revisão da fase 1 | pendente | Teste ponta a ponta com Playwright (montar, enviar, simular, entregar, corrigir), revisão de acessibilidade (teclado, aria-live, contraste), desempenho, conferir GitHub Pages, ajuda (Ajuda → Como usar) e notas para a professora no fim deste arquivo | Tudo verde; lista do que a professora deve testar |
-| — | **PARADA** | Professora valida a fase 1 antes de seguir | Ela troca L13 para `pendente` |
+| — | validação | A professora valida em paralelo; **não pare**, siga para L13 (mude L13–L20 para `pendente` quando L12 estiver feito) | Se ela pedir ajuste, faça antes do próximo lote |
 
 ## Fase 2 — meta: antes de 17/05/2027
 
@@ -39,14 +39,24 @@ Status possíveis: `pendente`, `em andamento`, `feito`, `bloqueado (motivo)`.
 | L18 Planta 2 | aguardando fase 1 | **Eletrocalhas** (traçado, altura, taxa de ocupação por seção), identificação, conferência pela norma (seletor NBR 14565 / TIA-568, mesmos limites 90/10/100 m; termos ISO/NBR com equivalente TIA na dica), lista de materiais com **tabela de preços** (js/precos.js: item, unidade, preço aproximado, data e semestre de referência; professora edita e atualiza a cada semestre; total estimado) | Lista de materiais confere com o desenho |
 | L19 Escala Acesso e blocos | aguardando fase 1 | Escala Acesso (ONT/modem/CPE/conversor, lado provedor), projeto como **bloco** (LAN real ou genérica) | AngelCorp com 2 LANs ligadas ao provedor |
 | L20 Revisão da fase 2 | aguardando fase 1 | Igual ao L12 | — |
-| — | **PARADA** | Professora valida a fase 2 | — |
+| — | validação | Professora valida em paralelo; siga para a fase 3 | — |
 
-## Fases 3–5 (dividir em lotes depois da fase 2)
+## Fases 3–5 — janeiro de 2027 (Redes I precisa de tudo até o 1º semestre)
 
-- Fase 3: CSMA/CD passo a passo, aprendizado do switch passo a passo, VLAN.
-- Fase 4: escala Mapa (MAN, WAN: dedicado, VPN, MPLS); roteamento Dijkstra e vetor de distância passo a passo.
-- Fase 5 (2028): BGP com políticas, SDN com tabelas de fluxo.
-- Futuro: servidores com serviços, sem fio.
+| Lote | Status | Conteúdo | Critério de aceite |
+|---|---|---|---|
+| L21 CSMA/CD e switch passo a passo | aguardando fase 2 | Modo passo a passo: escuta do meio, colisão, jam, backoff; switch aprendendo MAC com a tabela mudando a cada quadro | Cada passo explicado em texto curto e `aria-live` |
+| L22 VLAN | aguardando fase 2 | Portas access/trunk, 802.1Q visível no quadro, domínios de broadcast, roteador-on-a-stick | Hosts de VLANs diferentes só se falam via roteador |
+| L23 Escala Mapa | aguardando fase 2 | Mapa com MAN do provedor (nuvem que abre) e WAN: link dedicado, VPN pela Internet, MPLS/Metro Ethernet; projeto como bloco | AngelCorp completa em 3 escalas |
+| L24 Roteamento 1 | aguardando fase 2 | Rotas estáticas e tabela de rotas, TTL, traceroute visual | traceroute animado entre LANs |
+| L25 Roteamento 2 | aguardando fase 2 | Dijkstra (estado de enlace) e vetor de distância (Bellman-Ford) passo a passo, contagem até o infinito, falha de enlace | Convergência visível com tabelas por roteador |
+| L26 Sistemas autônomos e BGP 1 | aguardando fase 2 | Vários AS, sessão eBGP/iBGP, anúncio de prefixos, escolha de caminho por AS-PATH | Caminho muda ao derrubar enlace |
+| L27 BGP 2 | aguardando fase 2 | Políticas: local-pref, MED, prefix-list, route-map simplificado, relações cliente/provedor/par | Exercício de política de trânsito funciona |
+| L28 SDN | aguardando fase 2 | Controlador, switches com tabela de fluxo (match/ação), pacote-in, regras instaladas | Regra instalada muda o caminho do fluxo |
+| L29 Transporte avançado | aguardando fase 2 | Handshake e encerramento do TCP, controle de fluxo, comparação Reno/Cubic simplificada, filas (RED opcional) | Gráfico de cwnd e fila no tempo |
+| L30 Revisão geral | aguardando fase 2 | Teste ponta a ponta, acessibilidade, desempenho, ajuda e exemplos por encontro de Redes I | Lista do que a professora deve testar |
+
+Futuro: servidores com serviços (web, DNS, e-mail), sem fio (CSMA/CA).
 
 ## Pendências da professora (não bloqueiam a fase 1)
 
