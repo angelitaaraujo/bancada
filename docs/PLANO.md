@@ -74,3 +74,4 @@ Redes I usa Mapa, roteamento (Dijkstra, vetor de distância, OSPF) e BGP nos enc
 Práticas do técnico (quadro: https://claude.ai/artifact/X4GM26Nn4uausgs21BBf7T) dependem de: casa e casa quebrada (fase 1), DHCP/endereçamento/NAT (L14–L15, precisam estar prontos antes de 30/03/2027), cabeamento na planta (L17–L18), pcap (L16), troubleshooting, switch por dentro (L21), Acesso (L19).
 
 - 19/12/2026 L01 feito: index.html, css/bancada.css, js/util.js (RNG, heap, unidades, SHA-256 próprio), js/catalogo.js, js/icones.js (11 ícones próprios), js/app.js (paleta, tema, bits/bytes), testes/motor.test.js (7 testes). Chromium sem erros no console (VLibras bloqueado só no ambiente de build).
+- 19/12/2026 L01b feito: identidade visual da professora (cores #315745, #e95a22, #ececec; logo no rodapé, ícone no cabeçalho e favicon). Regras no CLAUDE.md.

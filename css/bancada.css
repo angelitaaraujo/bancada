@@ -1,14 +1,17 @@
-:root { --bg:#f4f6f9; --painel:#fff; --texto:#1b2430; --suave:#5a6676; --borda:#cdd5df; --acento:#1f6fb2; --foco:#b45309; }
-html[data-tema="escuro"] { --bg:#0f1620; --painel:#18222f; --texto:#e6ecf3; --suave:#9fb0c3; --borda:#2e3b4c; --acento:#6db3f2; --foco:#fbbf24; }
+:root { --bg:#ececec; --painel:#fff; --texto:#1c2b24; --suave:#4f5d56; --borda:#c3cac6; --acento:#315745; --acento-texto:#fff; --destaque:#e95a22; --foco:#e95a22; }
+html[data-tema="escuro"] { --bg:#0f1a15; --painel:#16251e; --texto:#ececec; --suave:#a9b7af; --borda:#2f4a3d; --acento:#e95a22; --acento-texto:#fff; --destaque:#e95a22; --foco:#ff8a55; }
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
 body { font-family: system-ui, "Segoe UI", Arial, sans-serif; background: var(--bg); color: var(--texto); display: flex; flex-direction: column; font-size: 1rem; }
 :focus-visible { outline: 3px solid var(--foco); outline-offset: 2px; }
 button { font: inherit; color: inherit; background: var(--painel); border: 1px solid var(--borda); border-radius: 6px; padding: .35rem .7rem; cursor: pointer; }
 button:hover { border-color: var(--acento); }
-button[aria-pressed="true"], button.ativo { background: var(--acento); color: #fff; border-color: var(--acento); }
+button[aria-pressed="true"], button.ativo { background: var(--acento); color: var(--acento-texto); border-color: var(--acento); }
 .topo { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; padding: .4rem .8rem; background: var(--painel); border-bottom: 1px solid var(--borda); }
-.topo h1 { font-size: 1.15rem; margin: 0; }
+.topo h1 { font-size: 1.15rem; margin: 0; display: flex; align-items: center; gap: .5rem; color: var(--acento); }
+.topo h1 img { width: 32px; height: auto; background: #fff; border-radius: 6px; padding: 1px; }
+html[data-tema="escuro"] .topo h1 { color: var(--texto); }
+.topo { border-bottom: 3px solid var(--destaque); }
 .topo .grupo { display: flex; gap: .3rem; align-items: center; }
 .topo .espaco { flex: 1; }
 .salvo { color: var(--suave); font-size: .9rem; }
@@ -28,3 +31,5 @@ main { flex: 1; display: grid; grid-template-columns: 200px 1fr 280px; min-heigh
 .rodape { background: var(--painel); border-top: 1px solid var(--borda); padding: .5rem .8rem; min-height: 64px; color: var(--suave); }
 #avisos { position: absolute; left: -9999px; }
 .item svg { background:#eef3f8; border-radius:8px; padding:2px; }
+.rodape { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.rodape img { height: 72px; width: auto; background: #fff; border-radius: 6px; padding: 3px; }

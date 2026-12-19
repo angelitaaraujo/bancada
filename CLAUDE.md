@@ -43,3 +43,10 @@ Computação, CCC0734), IFC Campus Videira. Professora: Angelita.
 - Teste no Chromium headless (Playwright já instalado: `require('playwright')`), sem erros no console, e rode os testes do motor no Node.
 - Commit em `main` com mensagem em português, descrevendo o lote, e `git push origin main`.
 - Atualize o status do lote em `docs/PLANO.md` no mesmo commit.
+
+## Identidade visual (marca da professora)
+
+- Cores para tela: verde `#315745` (ação principal e títulos), laranja `#e95a22` (destaque, foco, linha do topo), cinza claro `#ececec` (fundo). Estão como variáveis em `css/bancada.css` (`--acento`, `--destaque`, `--bg`); use as variáveis, não cores soltas.
+- Tema escuro usa fundo verde bem escuro derivado da marca, com laranja como acento.
+- Logo: `img/icone.png` (cabeçalho, favicon em `img/favicon.png`) e `img/logo.png` (rodapé). Sempre sobre fundo branco; não deformar nem recolorir.
+- Orientação: não usar laranja como cor de texto pequeno sobre branco (contraste baixo).
