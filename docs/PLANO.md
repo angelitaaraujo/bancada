@@ -37,7 +37,7 @@ Status possíveis: `pendente`, `em andamento`, `feito`, `bloqueado (motivo)`.
 | L16 pcap e falhas | aguardando fase 1 | Exportar pcap (libpcap); derrubar cabo/dispositivo (clique ou evento agendado) | pcap abre no Wireshark; TCP retransmite após queda e volta |
 | L17 Planta 1 | aguardando fase 1 | Vista Planta: plantas modelo realistas (sala de aula, laboratório D06, escritório, casa, andar de prédio, com paredes, portas, pé-direito, mobiliário) e importação de imagem de planta real com calibração de escala (dois pontos com medida conhecida); tomadas, rack, patch panel; traçado do cabo e medição (90 + 10 m), incluindo subida/descida pelo pé-direito | Comprimento da Planta alimenta o cabo da vista Lógica |
 | L18 Planta 2 | aguardando fase 1 | **Eletrocalhas** (traçado, altura, taxa de ocupação por seção), identificação, conferência pela norma (seletor NBR 14565 / TIA-568, mesmos limites 90/10/100 m; termos ISO/NBR com equivalente TIA na dica), lista de materiais com **tabela de preços** (js/precos.js: item, unidade, preço aproximado, data e semestre de referência; professora edita e atualiza a cada semestre; total estimado) | Lista de materiais confere com o desenho |
-| L19 Escala Acesso e blocos | aguardando fase 1 | Escala Acesso (ONT/modem/CPE/conversor, lado provedor), projeto como **bloco** (LAN real ou genérica) | AngelCorp com 2 LANs ligadas ao provedor |
+| L19 Escala Acesso e blocos | aguardando fase 1 | Escala Acesso (ONT/modem/CPE/conversor, lado provedor; PPPoE, IP público, CGNAT e porta publicada/redirecionamento no roteador doméstico), projeto como **bloco** (LAN real ou genérica) | AngelCorp com 2 LANs ligadas ao provedor |
 | L20 Revisão da fase 2 | aguardando fase 1 | Igual ao L12 | — |
 | — | validação | Professora valida em paralelo; siga para a fase 3 | — |
 
@@ -70,3 +70,5 @@ Ainda abertas: norma padrão do seletor (sugestão: NBR 14565 com termos TIA na 
 
 ## Prioridades de calendário (19/12)
 Redes I usa Mapa, roteamento (Dijkstra, vetor de distância, OSPF) e BGP nos encontros E26–E36 (maio–junho/2027); técnico precisa da escala Acesso no 3º trimestre (a partir de 23/08/2027). Redes II recebe a AngelCorp padrão como projeto inicializado: importar/continuar projeto de outra disciplina deve funcionar desde a fase 1.
+
+Práticas do técnico (quadro: https://claude.ai/artifact/X4GM26Nn4uausgs21BBf7T) dependem de: casa e casa quebrada (fase 1), DHCP/endereçamento/NAT (L14–L15, precisam estar prontos antes de 30/03/2027), cabeamento na planta (L17–L18), pcap (L16), troubleshooting, switch por dentro (L21), Acesso (L19).
