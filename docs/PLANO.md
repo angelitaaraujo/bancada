@@ -35,8 +35,8 @@ Status possíveis: `pendente`, `em andamento`, `feito`, `bloqueado (motivo)`.
 | L14 Projeto de endereçamento | aguardando fase 1 | IPv6; projeto de sub-redes (bloco dado → divisão), conferência de sobreposição/tamanho/gateway; **bloco por aluno** a partir de hash(matrícula + atividade) | Mesmo aluno e atividade = mesmo bloco; corretor recalcula |
 | L15 DHCP, NAT, SLAAC | aguardando fase 1 | Versões simplificadas e visíveis no roteador doméstico | Host recebe endereço; NAT mostra tradução na ficha |
 | L16 pcap e falhas | aguardando fase 1 | Exportar pcap (libpcap); derrubar cabo/dispositivo (clique ou evento agendado) | pcap abre no Wireshark; TCP retransmite após queda e volta |
-| L17 Planta 1 | aguardando fase 1 | Vista Planta: fundo (imagem ou grade com escala), tomadas, rack, patch panel, traçado do cabo e medição (90 + 10 m) | Comprimento da Planta alimenta o cabo da vista Lógica |
-| L18 Planta 2 | aguardando fase 1 | Identificação, conferência pela norma (decidir NBR 14565 × TIA-568), lista de materiais | Lista de materiais confere com o desenho |
+| L17 Planta 1 | aguardando fase 1 | Vista Planta: plantas modelo realistas (sala de aula, laboratório D06, escritório, casa, andar de prédio, com paredes, portas, pé-direito, mobiliário) e importação de imagem de planta real com calibração de escala (dois pontos com medida conhecida); tomadas, rack, patch panel; traçado do cabo e medição (90 + 10 m), incluindo subida/descida pelo pé-direito | Comprimento da Planta alimenta o cabo da vista Lógica |
+| L18 Planta 2 | aguardando fase 1 | **Eletrocalhas** (traçado, altura, taxa de ocupação por seção), identificação, conferência pela norma (seletor NBR 14565 / TIA-568, mesmos limites 90/10/100 m; termos ISO/NBR com equivalente TIA na dica), lista de materiais com **tabela de preços** (js/precos.js: item, unidade, preço aproximado, data e semestre de referência; professora edita e atualiza a cada semestre; total estimado) | Lista de materiais confere com o desenho |
 | L19 Escala Acesso e blocos | aguardando fase 1 | Escala Acesso (ONT/modem/CPE/conversor, lado provedor), projeto como **bloco** (LAN real ou genérica) | AngelCorp com 2 LANs ligadas ao provedor |
 | L20 Revisão da fase 2 | aguardando fase 1 | Igual ao L12 | — |
 | — | **PARADA** | Professora valida a fase 2 | — |
@@ -50,8 +50,8 @@ Status possíveis: `pendente`, `em andamento`, `feito`, `bloqueado (motivo)`.
 
 ## Pendências da professora (não bloqueiam a fase 1)
 
-Estilo dos ícones (L01 faz traço simples; ela aprova ou pede outro), PCs do D06 Linux com sudo?,
-norma NBR 14565 × TIA-568 (antes do L18), plantas genéricas ou reais, eletrocalha, preços na lista de materiais.
+Decididas em 19/12: ícones no estilo do Packet Tracer (próprios, não cópia, para o aluno reconhecer); PCs do D06 são Linux com sudo; plantas o mais próximas do real; eletrocalha e preços aproximados em tabela atualizada por semestre.
+Ainda abertas: norma padrão do seletor (sugestão: NBR 14565 com termos TIA na dica); valores iniciais da tabela de preços (a professora confere).
 
 ## Registro dos lotes
 

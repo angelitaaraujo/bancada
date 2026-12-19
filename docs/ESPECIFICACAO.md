@@ -259,3 +259,8 @@ perdas por motivo, retransmissões. Por porta: ocupação da fila no tempo, desc
 - Tudo operável por teclado; foco visível; `aria-live` para eventos da simulação ("pacote 12 descartado: fila cheia").
 - Nunca só cor (forma + texto). Fonte ajustável (zoom 50–150% como em arquitetura_de_computadores). Sem som contínuo.
 - Linguagem simples, termos técnicos com dica (title/tooltip) explicando o que é e para que serve.
+
+## Decisões de 19/12 (professora)
+- Ícones: estilo do Packet Tracer (reconhecível pelo aluno), desenho próprio; categorias por cor; legíveis em 48 px.
+- Planta: modelos realistas e importação de planta real com calibração de escala; eletrocalhas com ocupação; tabela de preços aproximados em js/precos.js atualizada por semestre.
+- D06 tem Linux com sudo: práticas com ip netns e tc netem podem complementar a Bancada.
