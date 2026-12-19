@@ -1,0 +1,45 @@
+# Repositório bancada
+
+**Bancada**: simulador de redes didático, com a cara do Packet Tracer. Esta é a **ferramenta do aluno**,
+que é pública e publicada no GitHub Pages a partir da raiz da branch `main`. A ferramenta da professora
+(Autoria, gabarito, corretor em lote, chave privada) fica no repositório PRIVADO `angelitaaraujo/bancada-professora`.
+
+Disciplinas: Redes (Técnico em Informática integrado, INC0730-2) e Redes de Computadores I (Ciência da
+Computação, CCC0734), IFC Campus Videira. Professora: Angelita.
+
+## Leia antes de trabalhar
+
+1. `docs/ESPECIFICACAO.md` explica o que construir e como, com o desenho técnico do motor.
+2. `docs/PLANO.md` lista os lotes, com status e critérios de aceite. Trabalhe só no lote indicado e marque o status ao terminar.
+3. Especificação para leitura humana (Claude Doc): https://claude.ai/artifact/Kr4ySMsmkBBwin4HaLscWJ
+
+## Regras técnicas
+
+- HTML, CSS e JavaScript puros. Sem build, sem npm, sem framework, sem CDN (exceção: o widget VLibras).
+- **Scripts clássicos, não ES modules**: a ferramenta da professora roda por `file://`, onde módulos são bloqueados.
+  Use um namespace global `window.BC` e uma IIFE com `'use strict'` por arquivo.
+- Todo caminho é relativo. Os exemplos ficam em `js/exemplos.js`, como objetos JS, porque `fetch` de JSON falha em `file://`.
+- O motor (`js/motor.js`) não toca no DOM, para poder rodar e ser testado no Node (`node testes/motor.test.js`).
+- O projeto é salvo em JSON (`.bancada`). O formato está em `docs/ESPECIFICACAO.md`; mudou o formato, suba `versao`.
+- Desempenho: os PCs do laboratório têm 4 GB de RAM. Nada de bibliotecas pesadas; a animação usa `requestAnimationFrame` e um orçamento de tempo por quadro.
+
+## Acessibilidade (obrigatória, turmas com TEA, TDAH, dislexia, discalculia e AEE)
+
+- Todas as páginas carregam `css/acessibilidade.css` e `js/acessibilidade.js` (VLibras, "Ir para o conteúdo" e Modo simples), copiados de `angelitaaraujo/arquitetura_de_computadores`.
+- Nada se move sozinho sem a pessoa pedir; sempre há "um passo" e "recomeçar". Respeite `prefers-reduced-motion` e a classe `html.sem-movimento`.
+- Teclado completo; foco visível; `aria-live` nas mensagens.
+- Nunca dependa só da cor: cada tipo de pacote e cada envio tem forma e rótulo próprios.
+- Sem som contínuo; o som sempre pode ser desligado.
+
+## Conteúdo e segurança
+
+- Repositório público: **nunca** coloque aqui gabaritos, verificações que valem nota, chaves privadas nem material de avaliação.
+- Textos em português do Brasil, frases curtas, termo técnico com explicação ao passar o mouse.
+- Ícones próprios em SVG (`js/icones.js`), sem copiar os da Cisco.
+
+## Fluxo de trabalho dos lotes
+
+- Antes de começar: `git pull --rebase origin main`.
+- Teste no Chromium headless (Playwright já instalado: `require('playwright')`), sem erros no console, e rode os testes do motor no Node.
+- Commit em `main` com mensagem em português, descrevendo o lote, e `git push origin main`.
+- Atualize o status do lote em `docs/PLANO.md` no mesmo commit.

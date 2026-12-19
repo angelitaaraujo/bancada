@@ -1,0 +1,44 @@
+/* Acessibilidade comum a todas as páginas (ver js/acessibilidade.js). */
+
+/* Foco sempre bem visível, em qualquer elemento */
+a:focus-visible, button:focus-visible, summary:focus-visible, select:focus-visible,
+input:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
+  outline: 3px solid var(--brand-orange, #EF692D);
+  outline-offset: 2px;
+}
+main:focus { outline: none; }
+
+/* Alvos de toque de 44 px ou mais */
+.btn-icon, .pref-btn, .ac-btn, button.aba { min-height: 44px; }
+.btn-icon, .pref-btn, .ac-btn { min-width: 44px; }
+
+/* Texto legível: entrelinha 1,6, alinhado à esquerda */
+main p, main li { line-height: 1.6; }
+
+/* "Ir para o conteúdo": aparece só quando recebe foco */
+.ac-salto {
+  position: absolute; left: 0.5rem; top: -4rem; z-index: 10000;
+  background: #fff; color: #1a1a1a; font-weight: 700;
+  padding: 0.7rem 1rem; border: 3px solid var(--brand-orange, #EF692D); border-radius: 8px;
+  text-decoration: none;
+}
+.ac-salto:focus { top: 0.5rem; }
+
+/* Texto só para leitores de tela */
+.ac-so-leitor {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap;
+}
+
+/* Modo simples: o essencial, botões grandes, mais espaço */
+html.modo-simples body { font-size: 1.1rem; }
+html.modo-simples .btn-icon, html.modo-simples .pref-btn, html.modo-simples .ac-btn {
+  min-height: 52px; min-width: 52px; font-size: 1.05rem;
+}
+html.modo-simples main p, html.modo-simples main li { line-height: 1.8; }
+html.modo-simples .theory-details,
+html.modo-simples [data-avancado] { display: none; }
+#btn-modo-simples[aria-pressed="true"] { outline: 3px solid var(--brand-orange, #EF692D); outline-offset: -3px; }
+
+/* Widget VLibras: não cobrir os controles da página em telas pequenas */
+@media (max-width: 520px) { [vw] .access-button { transform: scale(0.85); transform-origin: bottom right; } }

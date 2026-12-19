@@ -1,0 +1,58 @@
+# Bancada — plano de construção em lotes
+
+Cada execução agendada faz **um lote** (o primeiro com status `pendente`), testa, faz commit e push em `main`
+e marca o lote como `feito` neste arquivo, com data e resumo de 1–3 linhas. Se um lote não couber numa
+execução, marque `em andamento`, registre o que falta e continue na próxima.
+
+Regras: ler `CLAUDE.md` e `docs/ESPECIFICACAO.md` antes; não pular lotes; não começar lote marcado
+**PARADA** sem a professora liberar (trocar para `pendente`); nada de gabarito ou verificação avaliada neste repo.
+
+Status possíveis: `pendente`, `em andamento`, `feito`, `bloqueado (motivo)`.
+
+## Fase 1 — meta: antes de 15/02/2027
+
+| Lote | Status | Conteúdo | Critério de aceite |
+|---|---|---|---|
+| L01 Base | pendente | index.html (esqueleto da tela da seção 3), css/bancada.css (tema claro/escuro), js/util.js (RNG mulberry32, heap, unidades bits/bytes, SHA-256), js/catalogo.js (tipos da fase 1), js/icones.js (SVGs próprios, traço simples, legíveis em 48 px), README.md, .nojekyll, testes/motor.test.js com testes de util | Página abre em file:// e no Pages sem erro no console; paleta mostra os ícones; `node testes/motor.test.js` passa |
+| L02 Modelo e desenho | pendente | js/modelo.js (projeto JSON seção 5, ids, desfazer/refazer, autosave localStorage com "Salvo ✓", abrir/salvar arquivo .bancada), js/desenho.js (vista Lógica: dispositivos, cabos, rótulos de taxa, zoom e arrastar a área) | Criar, mover, apagar, desfazer; salvar e reabrir dá o mesmo projeto |
+| L03 Montar rápido | pendente | js/interface.js: paleta com clique e **Ctrl+clique fixo**, Esc sai; ferramenta Cabo automático/por tipo; painel lateral com abas (Físico e Configuração nesta fase); botão direito **Trocar por…**; atalhos de teclado; Tab percorre itens | Montar 5 PCs + hub + cabos em menos de 30 s; trocar hub por switch mantém cabos |
+| L04 Motor 1 | pendente | js/motor.js: eventos discretos, enlaces full duplex, taxa = mínimo (NIC, cabo) com limitante, propagação, filas FIFO e descarte, switch com aprendizado, domínio de hub com CSMA/CD, roteador automático (BFS), pacote único, ping, UDP contínuo | Testes em Node: atraso de 1 pacote = tx + prop; hub gera colisões com 3+ emissores; switch aprende e filtra; fila cheia descarta; mesma semente = mesmo resultado |
+| L05 Motor 2 | pendente | TCP simplificado (cwnd, partida lenta, 3 dupACK, RTO/Karn), envio Arquivo e Rajadas, medições (vazão, atraso, perdas por motivo, fila no tempo), exportar CSV | Teste: 10 MB a 100 Mb/s sem perda ≈ 0,8 s (+ overhead); gargalo com fila pequena gera perdas e retransmissões; CSV abre na planilha |
+| L06 Animação | pendente | js/tempo.js: linha do tempo, ▶ ⏸ ⏭ passo, velocidade "1 s na tela = X", modo ponto, trem (>40 pacotes), pilhas de fila, X de descarte, "próximo evento interessante", orçamento por quadro, voltar no tempo re-simulando, respeito a sem movimento | 5 GB anima sem travar num PC de 4 GB (medir FPS no Chromium headless com CPU limitada); sem movimento só avança por passo |
+| L07 Envio de dados | pendente | Ferramenta envelope (emissor → receptor → tipo), formulário de cada tipo, lista de envios no rodapé (cor, forma, status, barra de progresso), cores automáticas + formas, ACK menor e vazado, retransmissão tracejada; aba Tráfego | Criar arquivo TCP e fluxo UDP só com mouse ou só com teclado |
+| L08 Camadas e medições | pendente | Aba Camadas (ficha OSI/TCP-IP por tipo), **abrir o pacote** (envelope por camada), aba Medições com gráficos SVG simples, destaque do gargalo, alternância bits/bytes, modos Técnico/Graduação (campo Previsão × medido), modo "bits no fio" | Clicar num pacote pausa e mostra camadas; previsão e medido aparecem lado a lado no modo graduação |
+| L09 Comparar e exemplos | pendente | **Comparar** (dois projetos lado a lado, mesma semente e envios); js/exemplos.js com: (a) 5 PCs + hub → trocar por switch, (b) switch com cabos de capacidades diferentes, (c) roteadores em cadeia com filas/perdas/vazão, (d) AngelCorp simplificada; menu Arquivo → Exemplos | Os 3 cenários da professora funcionam do começo ao fim |
+| L10 Atividade e entrega | pendente | Atividade básica no arquivo (instruções no rodapé, paleta restrita, travas editável/travado/oculto, verificações **do aluno** com dicas); js/entrega.js: nome + matrícula, histórico encadeado por hash, código de verificação, cifragem AES-GCM + RSA-OAEP com chave pública (usar `CHAVE_PUBLICA_PROVISORIA` até a professora gerar a dela no L11) | Arquivo entregue abre no app; alterar 1 byte invalida o código; itens travados não mudam |
+| L11 Professora (repo bancada-professora) | pendente | Ver `bancada-professora/docs/PLANO.md` lotes P01–P02: Autoria básica, verificações avaliadas, gerar par de chaves (página local), corretor em lote que **re-executa** e mostra nome, matrícula, %, faltas, código válido, tempo; filtro esconde 100%; CSV de notas do Moodle | Corretor lê zip com 3 entregas de teste e dá as notas certas |
+| L12 Revisão da fase 1 | pendente | Teste ponta a ponta com Playwright (montar, enviar, simular, entregar, corrigir), revisão de acessibilidade (teclado, aria-live, contraste), desempenho, conferir GitHub Pages, ajuda (Ajuda → Como usar) e notas para a professora no fim deste arquivo | Tudo verde; lista do que a professora deve testar |
+| — | **PARADA** | Professora valida a fase 1 antes de seguir | Ela troca L13 para `pendente` |
+
+## Fase 2 — meta: antes de 17/05/2027
+
+| Lote | Status | Conteúdo | Critério de aceite |
+|---|---|---|---|
+| L13 IPv4 e ARP | aguardando fase 1 | IP/máscara/gateway nos hosts e interfaces, roteador com tabela (modo automático continua como opção), ARP visível (broadcast, resposta, tabela) | Ping entre sub-redes com ARP animado |
+| L14 Projeto de endereçamento | aguardando fase 1 | IPv6; projeto de sub-redes (bloco dado → divisão), conferência de sobreposição/tamanho/gateway; **bloco por aluno** a partir de hash(matrícula + atividade) | Mesmo aluno e atividade = mesmo bloco; corretor recalcula |
+| L15 DHCP, NAT, SLAAC | aguardando fase 1 | Versões simplificadas e visíveis no roteador doméstico | Host recebe endereço; NAT mostra tradução na ficha |
+| L16 pcap e falhas | aguardando fase 1 | Exportar pcap (libpcap); derrubar cabo/dispositivo (clique ou evento agendado) | pcap abre no Wireshark; TCP retransmite após queda e volta |
+| L17 Planta 1 | aguardando fase 1 | Vista Planta: fundo (imagem ou grade com escala), tomadas, rack, patch panel, traçado do cabo e medição (90 + 10 m) | Comprimento da Planta alimenta o cabo da vista Lógica |
+| L18 Planta 2 | aguardando fase 1 | Identificação, conferência pela norma (decidir NBR 14565 × TIA-568), lista de materiais | Lista de materiais confere com o desenho |
+| L19 Escala Acesso e blocos | aguardando fase 1 | Escala Acesso (ONT/modem/CPE/conversor, lado provedor), projeto como **bloco** (LAN real ou genérica) | AngelCorp com 2 LANs ligadas ao provedor |
+| L20 Revisão da fase 2 | aguardando fase 1 | Igual ao L12 | — |
+| — | **PARADA** | Professora valida a fase 2 | — |
+
+## Fases 3–5 (dividir em lotes depois da fase 2)
+
+- Fase 3: CSMA/CD passo a passo, aprendizado do switch passo a passo, VLAN.
+- Fase 4: escala Mapa (MAN, WAN: dedicado, VPN, MPLS); roteamento Dijkstra e vetor de distância passo a passo.
+- Fase 5 (2028): BGP com políticas, SDN com tabelas de fluxo.
+- Futuro: servidores com serviços, sem fio.
+
+## Pendências da professora (não bloqueiam a fase 1)
+
+Estilo dos ícones (L01 faz traço simples; ela aprova ou pede outro), PCs do D06 Linux com sudo?,
+norma NBR 14565 × TIA-568 (antes do L18), plantas genéricas ou reais, eletrocalha, preços na lista de materiais.
+
+## Registro dos lotes
+
+(Cada execução acrescenta aqui: data, lote, resumo, commit.)
