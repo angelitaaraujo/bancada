@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-tema="claro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bancada — simulador de redes</title>
+  <script>try{var t=localStorage.getItem('bancada-tema');if(t)document.documentElement.setAttribute('data-tema',t);}catch(e){}</script>
+  <link rel="stylesheet" href="css/bancada.css">
+  <link rel="stylesheet" href="css/acessibilidade.css">
+  <script src="js/acessibilidade.js" defer></script>
+  <script src="js/util.js" defer></script>
+  <script src="js/catalogo.js" defer></script>
+  <script src="js/icones.js" defer></script>
+  <script src="js/app.js" defer></script>
+</head>
+<body>
+  <header class="topo">
+    <h1>Bancada</h1>
+    <nav class="grupo" aria-label="Menu">
+      <button type="button" disabled title="Chega no próximo lote">Arquivo</button>
+      <button type="button" disabled title="Chega no próximo lote">Editar</button>
+      <button type="button" disabled title="Chega no próximo lote">Simular</button>
+    </nav>
+    <span class="espaco"></span>
+    <div class="grupo" role="group" aria-label="Modo">
+      <button type="button" id="modo-tecnico" aria-pressed="true" title="Foco em diagnosticar problemas, sem fórmulas">Técnico</button>
+      <button type="button" id="modo-graduacao" aria-pressed="false" title="Mostra fórmulas e pede uma previsão antes de simular">Graduação</button>
+    </div>
+    <button type="button" id="unidade" aria-pressed="false" title="Alterna entre bytes e bits nos tamanhos">bytes</button>
+    <button type="button" id="tema" title="Alterna entre tema claro e escuro">Tema</button>
+    <span class="salvo" id="salvo">Salvo ✓</span>
+  </header>
+  <div class="vistas" role="tablist" aria-label="Vistas">
+    <button type="button" role="tab" aria-selected="true" class="ativo">Lógica</button>
+    <button type="button" role="tab" disabled title="Chega na fase 2">Planta</button>
+    <button type="button" role="tab" disabled title="Chega no próximo lote">Tempo</button>
+    <span class="rotulo">Escala:</span>
+    <button type="button" class="ativo" aria-pressed="true">Prédio</button>
+    <button type="button" disabled title="Chega na fase 2" aria-pressed="false">Acesso</button>
+    <button type="button" disabled title="Chega na fase 3" aria-pressed="false">Mapa</button>
+  </div>
+  <main>
+    <aside class="paleta" aria-label="Paleta de dispositivos" id="paleta"></aside>
+    <section class="area" aria-label="Área de trabalho">
+      <div class="vazio"><p>Escolha um dispositivo na paleta.<br>Em breve: clique para colocar, Ctrl+clique para colocar vários.</p></div>
+    </section>
+    <aside class="lateral" aria-label="Painel do item"><h2>Item selecionado</h2><p>Nada selecionado.</p></aside>
+  </main>
+  <footer class="rodape" id="rodape">Atividade e linha do tempo aparecem aqui.</footer>
+  <div id="avisos" role="status" aria-live="polite"></div>
+</body>
+</html>
