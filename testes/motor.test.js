@@ -5,6 +5,7 @@ var BC = require('../js/util.js');
 require('../js/catalogo.js');
 require('../js/icones.js');
 require('../js/modelo.js');
+require('../js/motor.js');
 var U = BC.util, C = BC.catalogo, ok = 0;
 function t(nome, f) { try { f(); ok++; } catch (e) { console.error('FALHOU: ' + nome + '\n  ' + e.message); process.exitCode = 1; } }
 
@@ -81,4 +82,73 @@ t('modelo: editar cabo e porta', function () {
   var m = novoM(), a = m.adicionar('pc', 0, 0), b = m.adicionar('pc', 0, 0), c = m.ligar(a.id, b.id, 'cat5e', 10);
   m.alterarCabo(c.id, { tipo: 'cat6a', comprimento: 250.6 }); assert.strictEqual(m.cabo(c.id).tipo, 'cat6a'); assert.strictEqual(m.cabo(c.id).comprimento, 251);
   m.configurarPorta(a.id, 'p0', { nic: 1e7, fila: 5 }); assert.strictEqual(m.taxaCabo(c).taxa, 1e7); });
+
+/* ---------- Motor ---------- */
+function perto(a, b, tol) { assert(Math.abs(a - b) <= (tol || 1e-12), a + ' != ' + b); }
+function rede() { return novoM(); }
+function rodar(m, fim) { var sim = BC.motor.criar(m.projeto); sim.rodarAteFim(fim || 100); return sim; }
+t('motor: atraso de 1 pacote = transmissão + propagação', function () {
+  var m = rede(), a = m.adicionar('pc', 0, 0), b = m.adicionar('pc', 0, 0); m.ligar(a.id, b.id, 'cat5e', 20);
+  m.projeto.envios.push({ id: 'e1', tipo: 'pacote', de: a.id, para: b.id, inicio: 0, tamanho: 1000 });
+  var f = rodar(m).medicoes().fluxos.e1; assert.strictEqual(f.entregues, 1);
+  perto(f.atrasoMedio, 8000 / 1e9 + 20 / 2e8, 1e-12); });
+t('motor: switch é store-and-forward (dois enlaces em série)', function () {
+  var m = rede(), a = m.adicionar('pc', 0, 0), s = m.adicionar('switch', 0, 0), b = m.adicionar('pc', 0, 0); m.ligar(a.id, s.id, 'cat5e', 20); m.ligar(s.id, b.id, 'cat5e', 40);
+  m.projeto.envios.push({ id: 'e1', tipo: 'pacote', de: a.id, para: b.id, tamanho: 1000 });
+  var f = rodar(m).medicoes().fluxos.e1; perto(f.atrasoMedio, 2 * 8e-6 + 20 / 2e8 + 40 / 2e8, 1e-12); });
+t('motor: switch aprende, inunda uma vez e depois filtra', function () {
+  var m = rede(), s = m.adicionar('switch', 0, 0), p1 = m.adicionar('pc', 0, 0), p2 = m.adicionar('pc', 0, 0), p3 = m.adicionar('pc', 0, 0);
+  [p1, p2, p3].forEach(function (p) { m.ligar(p.id, s.id, 'cat5e', 10); });
+  m.projeto.envios.push({ id: 'e1', tipo: 'ping', de: p1.id, para: p2.id, inicio: 0, repeticoes: 3, intervalo: 0.01 });
+  var sim = rodar(m), ign = sim.registro.filter(function (r) { return r.ev === 'ignorado'; });
+  assert.strictEqual(ign.length, 1, 'só o primeiro ping é inundado: ' + ign.length);
+  assert.strictEqual(ign[0].onde, p3.id + '/p0');
+  assert.strictEqual(sim.medicoes().fluxos.e1.rtts.length, 3);
+  assert.strictEqual(Object.keys(sim.tabelaSwitch(s.id)).length, 2); });
+t('motor: hub entrega a todos e hosts ignoram o que não é deles', function () {
+  var m = rede(), h = m.adicionar('hub', 0, 0), p1 = m.adicionar('pc', 0, 0), p2 = m.adicionar('pc', 0, 0), p3 = m.adicionar('pc', 0, 0);
+  [p1, p2, p3].forEach(function (p) { m.ligar(p.id, h.id, 'cat5e', 10); });
+  m.projeto.envios.push({ id: 'e1', tipo: 'pacote', de: p1.id, para: p2.id, tamanho: 500 });
+  var sim = rodar(m); assert.strictEqual(sim.medicoes().fluxos.e1.entregues, 1);
+  assert.strictEqual(sim.registro.filter(function (r) { return r.ev === 'ignorado'; }).length, 1);
+  assert.strictEqual(sim.registro.filter(function (r) { return r.ev === 'colisao'; }).length, 0); });
+t('motor: hub com 3 emissores simultâneos gera colisões e todos acabam entregando', function () {
+  var m = rede(), h = m.adicionar('hub', 0, 0), a = m.adicionar('pc', 0, 0), b = m.adicionar('pc', 0, 0), c = m.adicionar('pc', 0, 0), d = m.adicionar('pc', 0, 0);
+  [a, b, c, d].forEach(function (p) { m.ligar(p.id, h.id, 'cat5e', 10); });
+  [a, b, c].forEach(function (p, i) { m.projeto.envios.push({ id: 'e' + i, tipo: 'pacote', de: p.id, para: d.id, inicio: 0, tamanho: 1000 }); });
+  var sim = rodar(m), col = sim.registro.filter(function (r) { return r.ev === 'colisao'; }).length;
+  assert(col > 0, 'esperava colisões'); var ent = 0; var f = sim.medicoes().fluxos; Object.keys(f).forEach(function (k) { ent += f[k].entregues; });
+  assert.strictEqual(ent, 3, 'entregues ' + ent); });
+t('motor: fila cheia descarta e conta o motivo', function () {
+  var m = rede(), s = m.adicionar('switch', 0, 0), a = m.adicionar('pc', 0, 0), b = m.adicionar('pc', 0, 0), c = m.adicionar('pc', 0, 0);
+  m.ligar(a.id, s.id, 'cat6', 10); m.ligar(b.id, s.id, 'cat6', 10); var lento = m.ligar(c.id, s.id, 'cat6', 10);
+  m.configurarPorta(c.id, 'p0', { nic: 1e8 }); m.configurarPorta(s.id, lento.b[1], { fila: 8 });
+  m.projeto.envios.push({ id: 'e1', tipo: 'fluxo', de: a.id, para: c.id, taxa: 9e8, duracao: 0.01 }, { id: 'e2', tipo: 'fluxo', de: b.id, para: c.id, taxa: 9e8, duracao: 0.01 });
+  var f = rodar(m).medicoes(); var perdas = (f.fluxos.e1.perdas['fila cheia'] || 0) + (f.fluxos.e2.perdas['fila cheia'] || 0);
+  assert(perdas > 0, 'sem perdas'); assert(f.portas[s.id + '/' + lento.b[1]].filaMax <= 8); assert(f.portas[s.id + '/' + lento.b[1]].descartes > 0);
+  var v = (f.fluxos.e1.bytesEntregues + f.fluxos.e2.bytesEntregues) * 8 / 0.0105; assert(v < 1.05e8, 'vazão acima da capacidade do gargalo: ' + v); });
+t('motor: UDP contínuo sem congestionamento entrega tudo na taxa pedida', function () {
+  var m = rede(), a = m.adicionar('pc', 0, 0), b = m.adicionar('pc', 0, 0); m.ligar(a.id, b.id, 'cat6', 10);
+  m.projeto.envios.push({ id: 'e1', tipo: 'fluxo', de: a.id, para: b.id, taxa: 1e7, duracao: 1, inicio: 0 });
+  var f = rodar(m).medicoes().fluxos.e1; assert.strictEqual(f.enviados, 1250); assert.strictEqual(f.entregues, 1250); perto(f.vazao, 1e7, 2e5); });
+t('motor: mesma semente, mesmo resultado (cabo com erro)', function () {
+  function um(sem) { var m = rede(), a = m.adicionar('pc', 0, 0), b = m.adicionar('pc', 0, 0); m.ligar(a.id, b.id, 'cat5e', 150);
+    m.projeto.simulacao.semente = sem; m.projeto.envios.push({ id: 'e1', tipo: 'fluxo', de: a.id, para: b.id, taxa: 1e7, duracao: 0.5 });
+    return JSON.stringify(rodar(m).medicoes()); }
+  assert.strictEqual(um(7), um(7)); var j = JSON.parse(um(7)).fluxos.e1; assert(j.perdas['erro no cabo'] > 0); assert.notStrictEqual(um(7), um(8)); });
+t('motor: roteador no modo automático liga duas redes', function () {
+  var m = rede(), a = m.adicionar('pc', 0, 0), s = m.adicionar('switch', 0, 0), r = m.adicionar('roteador', 0, 0), b = m.adicionar('pc', 0, 0);
+  m.ligar(a.id, s.id, 'cat5e', 10); m.ligar(s.id, r.id, 'cat5e', 10); m.ligar(r.id, b.id, 'cat5e', 10);
+  m.projeto.envios.push({ id: 'e1', tipo: 'ping', de: a.id, para: b.id, repeticoes: 2, intervalo: 0.001 });
+  var sim = rodar(m), f = sim.medicoes().fluxos.e1; assert.strictEqual(f.entregues, 2); assert.strictEqual(f.rtts.length, 2);
+  perto(f.atrasoMedio, 3 * (512 / 1e9 + 10 / 2e8), 1e-12); perto(f.rtts[0], 2 * 3 * (512 / 1e9 + 10 / 2e8), 1e-12); });
+t('motor: sem rota e porta sem cabo viram descarte com motivo', function () {
+  var m = rede(), a = m.adicionar('pc', 0, 0), b = m.adicionar('pc', 0, 0), c = m.adicionar('pc', 0, 0); m.ligar(a.id, b.id);
+  m.projeto.envios.push({ id: 'e1', tipo: 'pacote', de: a.id, para: c.id }, { id: 'e2', tipo: 'pacote', de: c.id, para: a.id });
+  var f = rodar(m).medicoes().fluxos; assert.strictEqual(f.e1.perdas['sem rota'], 1); assert.strictEqual(f.e2.perdas['porta sem cabo'], 1); });
+t('motor: avancarAte respeita o tempo e o orçamento; estado mostra pacotes em voo', function () {
+  var m = rede(), a = m.adicionar('pc', 0, 0), b = m.adicionar('pc', 0, 0); m.ligar(a.id, b.id, 'cat5e', 100);
+  m.projeto.envios.push({ id: 'e1', tipo: 'pacote', de: a.id, para: b.id, tamanho: 1500 });
+  var sim = BC.motor.criar(m.projeto); sim.avancarAte(4e-6); var st = sim.estado(); assert.strictEqual(st.emVoo.length, 1); assert.strictEqual(sim.medicoes().fluxos.e1.entregues, 0);
+  var r = sim.avancarAte(1, 1); assert.strictEqual(r.parou, 'orcamento'); sim.avancarAte(1); assert.strictEqual(sim.medicoes().fluxos.e1.entregues, 1); assert.strictEqual(sim.estado().emVoo.length, 0); });
 console.log(ok + ' testes passaram');

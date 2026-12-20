@@ -1,0 +1,317 @@
+/* Motor de simulação por eventos discretos (sem DOM). Seção 6 da especificação.
+   Uso: var sim = BC.motor.criar(projeto); sim.avancarAte(t, orcamento); sim.medicoes(); sim.registro; sim.estado(). */
+(function (raiz) {
+  'use strict';
+  var BC = raiz.BC = raiz.BC || {};
+  var C = function () { return BC.catalogo; };
+
+  var TAM_ACK = 64, TAM_PING = 64, TAM_UDP = 1000, JAM_BITS = 32, SLOT_BITS = 512, MAX_TENTATIVAS = 16;
+
+  function criar(projeto, opcoes) {
+    opcoes = opcoes || {};
+    var U = BC.util, rng = U.criarRNG((projeto.simulacao && projeto.simulacao.semente) || 1), heap = U.criarHeap();
+    var agora = 0, registro = [], limiteReg = opcoes.limiteRegistro || 200000, idPacote = 0, processados = 0;
+    var disp = {}, portas = {}, enlaces = [], voo = {}, fluxos = {}, dominios = [];
+
+    function log(ev, dados) { if (registro.length < limiteReg) { dados.t = agora; dados.ev = ev; registro.push(dados); } }
+    function agendar(t, f) { heap.inserir(t, f); }
+
+    /* ---------- Construção ---------- */
+    projeto.dispositivos.forEach(function (d) {
+      var t = C().dispositivo(d.tipo);
+      disp[d.id] = { id: d.id, nome: d.nome, tipo: d.tipo, comp: t.comportamento, mac: d.config.mac, portas: [], tabela: {} };
+      d.portas.forEach(function (p) {
+        var port = { chave: d.id + '/' + p.id, dev: d.id, pid: p.id, nic: p.nic, fila: p.fila, fifo: [], ocupada: false, enlace: null, par: null, dom: null,
+          mac: t.comportamento === 'roteador' ? d.id + '/' + p.id : d.config.mac, tentativas: 0, st: { filaMax: 0, descartes: 0, colisoes: 0, enviados: 0 } };
+        portas[port.chave] = port; disp[d.id].portas.push(port);
+      });
+    });
+    function taxaDe(c) {
+      var da = projeto.dispositivos.filter(function (x) { return x.id === c.a[0]; })[0], db = projeto.dispositivos.filter(function (x) { return x.id === c.b[0]; })[0];
+      var na = da.portas.filter(function (p) { return p.id === c.a[1]; })[0].nic, nb = db.portas.filter(function (p) { return p.id === c.b[1]; })[0].nic;
+      var cap = C().capacidadeCabo(c.tipo, c.comprimento);
+      return { taxa: Math.min(na, nb, cap.taxa), perdaErro: cap.perdaErro };
+    }
+    projeto.cabos.forEach(function (c) {
+      var r = taxaDe(c), pa = portas[c.a[0] + '/' + c.a[1]], pb = portas[c.b[0] + '/' + c.b[1]];
+      if (!pa || !pb) return;
+      var e = { id: c.id, a: pa, b: pb, taxa: r.taxa, perdaErro: r.perdaErro, prop: c.comprimento / C().VELOCIDADE_SINAL, comprimento: c.comprimento };
+      enlaces.push(e); pa.enlace = e; pb.enlace = e; pa.par = pb; pb.par = pa;
+    });
+
+    /* Domínios de colisão: hubs ligados entre si formam um canal compartilhado (meio duplex). */
+    (function () {
+      var visto = {};
+      Object.keys(disp).forEach(function (id) {
+        if (disp[id].comp !== 'hub' || visto[id]) return;
+        var hubs = [], fila = [id], membros = [], cabos = [];
+        visto[id] = 1;
+        while (fila.length) {
+          var h = fila.pop(); hubs.push(h);
+          disp[h].portas.forEach(function (p) {
+            if (!p.enlace) return;
+            if (cabos.indexOf(p.enlace) < 0) cabos.push(p.enlace);
+            var o = p.par;
+            if (disp[o.dev].comp === 'hub') { if (!visto[o.dev]) { visto[o.dev] = 1; fila.push(o.dev); } }
+            else if (membros.indexOf(o) < 0) membros.push(o);
+          });
+        }
+        var taxa = Math.min.apply(null, cabos.map(function (e) { return e.taxa; })) || 0;
+        /* Atraso de propagação entre membros: menor caminho pelo grafo de cabos do domínio. */
+        var nos = {}, arestas = [];
+        cabos.forEach(function (e) { arestas.push([disp[e.a.dev].comp === 'hub' ? e.a.dev : e.a.chave, disp[e.b.dev].comp === 'hub' ? e.b.dev : e.b.chave, e.prop]); });
+        function dist(de) {
+          var d = {}; d[de] = 0; var pend = [de];
+          while (pend.length) {
+            pend.sort(function (x, y) { return d[x] - d[y]; });
+            var u = pend.shift();
+            arestas.forEach(function (a) {
+              var v = a[0] === u ? a[1] : a[1] === u ? a[0] : null;
+              if (v !== null && (d[v] === undefined || d[u] + a[2] < d[v])) { d[v] = d[u] + a[2]; pend.push(v); }
+            });
+          }
+          return d;
+        }
+        var props = {};
+        membros.forEach(function (m) { props[m.chave] = dist(m.chave); });
+        var dom = { membros: membros, taxa: taxa, txs: [], prop: function (a, b) { return props[a.chave][b.chave] || 0; }, hubs: hubs };
+        membros.forEach(function (m) { m.dom = dom; });
+        dominios.push(dom);
+      });
+    })();
+
+    /* Segmentos L2 e rotas automáticas dos roteadores (BFS bipartido hosts/roteadores x segmentos). */
+    var seg = {}, rotas = {};
+    (function () {
+      var pai = {};
+      function achar(x) { while (pai[x] !== x) { pai[x] = pai[pai[x]]; x = pai[x]; } return x; }
+      Object.keys(disp).forEach(function (id) { if (disp[id].comp === 'hub' || disp[id].comp === 'switch') pai[id] = id; });
+      function l2(p) { return pai[p.dev] !== undefined; }
+      enlaces.forEach(function (e) { if (l2(e.a) && l2(e.b)) pai[achar(e.a.dev)] = achar(e.b.dev); });
+      enlaces.forEach(function (e) {
+        var s = (l2(e.a) || l2(e.b)) ? 'L2:' + achar(l2(e.a) ? e.a.dev : e.b.dev) : 'c:' + e.id;
+        [e.a, e.b].forEach(function (p) { if (!l2(p)) seg[p.chave] = s; });
+      });
+      var segs = {};
+      Object.keys(seg).forEach(function (k) { var p = portas[k]; (segs[seg[k]] = segs[seg[k]] || []).push(p); });
+      /* Para cada host destino, calcula onde cada roteador deve mandar. */
+      Object.keys(disp).forEach(function (hid) {
+        var h = disp[hid]; if (h.comp !== 'host') return;
+        var pd = h.portas.filter(function (p) { return seg[p.chave]; })[0]; if (!pd) return;
+        var r = rotas[hid] = { routers: {}, segDest: seg[pd.chave], macDest: pd.mac, dist: {} };
+        var fila = [{ s: seg[pd.chave], prox: pd.mac, d: 0 }], visto = {};
+        visto[seg[pd.chave]] = 1;
+        while (fila.length) {
+          var cur = fila.shift();
+          (segs[cur.s] || []).forEach(function (pr) {
+            var rt = disp[pr.dev]; if (rt.comp !== 'roteador' || r.routers[rt.id]) return;
+            r.routers[rt.id] = { saida: pr, l2dst: cur.prox, d: cur.d + 1 };
+            rt.portas.forEach(function (p2) {
+              var s2 = seg[p2.chave]; if (!s2 || visto[s2]) return;
+              visto[s2] = 1; fila.push({ s: s2, prox: p2.mac, d: cur.d + 1 });
+            });
+          });
+        }
+      });
+    })();
+
+    /* ---------- Medições ---------- */
+    function fluxo(id) {
+      return fluxos[id] || (fluxos[id] = { id: id, enviados: 0, entregues: 0, bytesEntregues: 0, perdas: {}, atrasoSoma: 0, atrasoMin: Infinity, atrasoMax: 0, primeiroEnvio: null, ultimaEntrega: null, rtts: [] });
+    }
+    function descartar(q, motivo, p) {
+      var f = fluxo(q.fluxo); f.perdas[motivo] = (f.perdas[motivo] || 0) + 1;
+      if (p) p.st.descartes++;
+      log('descarte', { pacote: q.id, fluxo: q.fluxo, motivo: motivo, onde: p ? p.chave : null });
+    }
+
+    /* ---------- Transmissão ---------- */
+    function clonar(q, mudar) { var n = {}; for (var k in q) n[k] = q[k]; for (var m in mudar) n[m] = mudar[m]; return n; }
+    function enfileirar(p, q) {
+      if (!p.enlace) return descartar(q, 'porta sem cabo', p);
+      if (p.enlace.taxa <= 0) return descartar(q, 'cabo fora de alcance', p);
+      if (p.fifo.length >= p.fila) return descartar(q, 'fila cheia', p);
+      p.fifo.push(q);
+      if (p.fifo.length > p.st.filaMax) p.st.filaMax = p.fifo.length;
+      log('enfileirou', { pacote: q.id, fluxo: q.fluxo, onde: p.chave, fila: p.fifo.length });
+      if (!p.ocupada) iniciar(p);
+    }
+    function iniciar(p) {
+      p.ocupada = true;
+      if (p.dom) return tentarHub(p);
+      var q = p.fifo[0], e = p.enlace, dur = q.tamanho * 8 / e.taxa, t0 = agora, destino = p.par;
+      var vid = ++idPacote + 'v'; voo[vid] = { id: q.id, fluxo: q.fluxo, tipo: q.tipo, tamanho: q.tamanho, enlace: e.id, de: p.chave, para: destino.chave, t0: t0, txDur: dur, prop: e.prop, seq: q.seq };
+      log('tx', { pacote: q.id, fluxo: q.fluxo, onde: p.chave, dur: dur });
+      agendar(t0 + dur, function () { p.fifo.shift(); p.ocupada = false; p.st.enviados++; if (p.fifo.length) iniciar(p); });
+      agendar(t0 + dur + e.prop, function () {
+        delete voo[vid];
+        if (e.perdaErro > 0 && rng() < e.perdaErro) return descartar(q, 'erro no cabo', p);
+        receber(destino, q);
+      });
+    }
+
+    /* Hub: CSMA/CD 1-persistente com colisão, jam e recuo exponencial binário. */
+    function tentarHub(p) {
+      var dom = p.dom, ocupadoAte = 0, colisoes = [];
+      dom.txs = dom.txs.filter(function (x) { return x.fim + 2e-3 > agora; });
+      dom.txs.forEach(function (x) {
+        if (x.p === p) return;
+        var pr = dom.prop(x.p, p), chega = x.inicio + pr, fimAqui = x.fim + pr;
+        if (agora < chega - 1e-15) colisoes.push(x); else if (agora < fimAqui - 1e-15) ocupadoAte = Math.max(ocupadoAte, fimAqui);
+      });
+      if (!colisoes.length && ocupadoAte > agora) { agendar(ocupadoAte, function () { tentarHub(p); }); return; }
+      var q = p.fifo[0], dur = q.tamanho * 8 / dom.taxa;
+      var tx = { p: p, q: q, inicio: agora, fim: agora + dur, colidiu: false, tok: 0 };
+      dom.txs.push(tx);
+      log('tx', { pacote: q.id, fluxo: q.fluxo, onde: p.chave, dur: dur, dominio: true });
+      var jam = JAM_BITS / dom.taxa;
+      colisoes.forEach(function (x) {
+        log('colisao', { entre: [p.chave, x.p.chave] });
+        [[tx, x], [x, tx]].forEach(function (par) {
+          var a = par[0], b = par[1];
+          a.colidiu = true;
+          if (a.fechado) return;
+          var detecta = Math.max(agora, b.inicio + dom.prop(b.p, a.p)), fimNovo = Math.min(a.fim, detecta + jam);
+          if (fimNovo < a.fim || !a.agendado) { a.fim = fimNovo; a.tok++; agendarFim(a); }
+        });
+      });
+      if (!tx.agendado) agendarFim(tx);
+    }
+    function agendarFim(tx) {
+      var tok = tx.tok, dom = tx.p.dom, p = tx.p; tx.agendado = true;
+      agendar(Math.max(tx.fim, agora), function () {
+        if (tok !== tx.tok) return;
+        tx.fechado = true;
+        if (tx.colidiu) {
+          p.tentativas++; p.st.colisoes++;
+          if (p.tentativas > MAX_TENTATIVAS) {
+            p.fifo.shift(); p.tentativas = 0; p.ocupada = false; descartar(tx.q, 'excesso de colisões', p);
+            if (p.fifo.length) iniciar(p);
+            return;
+          }
+          var k = Math.min(p.tentativas, 10), espera = Math.floor(rng() * Math.pow(2, k)) * SLOT_BITS / dom.taxa;
+          log('recuo', { onde: p.chave, tentativa: p.tentativas, espera: espera });
+          agendar(agora + espera, function () { tentarHub(p); });
+          return;
+        }
+        p.fifo.shift(); p.tentativas = 0; p.ocupada = false; p.st.enviados++;
+        dom.membros.forEach(function (m) {
+          if (m === p) return;
+          agendar(tx.fim + dom.prop(p, m), function () { if (tx.colidiu) return; if (m.enlace && m.enlace.perdaErro > 0 && rng() < m.enlace.perdaErro) return descartar(tx.q, 'erro no cabo', m); receber(m, clonar(tx.q)); });
+        });
+        if (p.fifo.length) iniciar(p);
+      });
+    }
+
+    /* ---------- Dispositivos ---------- */
+    function receber(p, q) {
+      var d = disp[p.dev];
+      log('chegada', { pacote: q.id, fluxo: q.fluxo, onde: p.chave });
+      if (d.comp === 'switch') return switchRecebe(d, p, q);
+      if (d.comp === 'hub') return;
+      if (q.l2dst !== p.mac) { log('ignorado', { pacote: q.id, fluxo: q.fluxo, onde: p.chave }); return; }
+      if (d.comp === 'roteador') return roteadorRecebe(d, p, q);
+      hostRecebe(d, q);
+    }
+    function switchRecebe(sw, p, q) {
+      if (sw.tabela[q.l2src] !== p.pid) { sw.tabela[q.l2src] = p.pid; log('aprendeu', { onde: sw.id, mac: q.l2src, porta: p.pid }); }
+      var saida = sw.tabela[q.l2dst];
+      if (saida !== undefined) {
+        if (saida === p.pid) { log('filtrado', { pacote: q.id, fluxo: q.fluxo, onde: sw.id }); return; }
+        enfileirar(portas[sw.id + '/' + saida], clonar(q));
+      } else sw.portas.forEach(function (o) { if (o !== p && o.enlace) enfileirar(o, clonar(q)); });
+    }
+    function roteadorRecebe(r, p, q) {
+      var rt = rotas[q.destino]; var info = rt && rt.routers[r.id];
+      if (q.ttl - 1 <= 0) return descartar(q, 'TTL expirado', p);
+      if (!info) return descartar(q, 'sem rota', p);
+      enfileirar(info.saida, clonar(q, { ttl: q.ttl - 1, l2src: info.saida.mac, l2dst: info.l2dst }));
+    }
+    function hostRecebe(h, q) {
+      if (q.destino !== h.id) return descartar(q, 'destino errado', null);
+      var f = fluxo(q.fluxo);
+      if (q.tipo === 'pong') { var rtt = agora - q.t0; f.rtts.push(rtt); log('pong', { fluxo: q.fluxo, rtt: rtt }); return; }
+      entregue(q, f);
+      if (q.tipo === 'ping') enviar(h.id, q.origem, { fluxo: q.fluxo, tipo: 'pong', tamanho: TAM_PING, t0: q.t0, seq: q.seq, semContar: true });
+    }
+    function entregue(q, f) {
+      f.entregues++; f.bytesEntregues += q.tamanho; f.ultimaEntrega = agora;
+      var at = agora - q.tCriacao; f.atrasoSoma += at; if (at < f.atrasoMin) f.atrasoMin = at; if (at > f.atrasoMax) f.atrasoMax = at;
+      log('entregue', { pacote: q.id, fluxo: q.fluxo, atraso: at });
+    }
+
+    /* Envia um pacote do host `de` para o host `para` (decide o próximo salto pelo modo automático). */
+    function enviar(de, para, base) {
+      var h = disp[de], rt = rotas[para], f = fluxo(base.fluxo);
+      var q = { id: ++idPacote, fluxo: base.fluxo, seq: base.seq || 0, tipo: base.tipo, tamanho: base.tamanho, origem: de, destino: para, l2src: null, l2dst: null, ttl: 64, tCriacao: agora, t0: base.t0 !== undefined ? base.t0 : agora };
+      if (!base.semContar) { f.enviados++; if (f.primeiroEnvio === null) f.primeiroEnvio = agora; }
+      var saida = h.portas.filter(function (p) { return p.enlace && seg[p.chave]; })[0];
+      if (!saida || !rt) return descartar(q, saida ? 'sem rota' : 'porta sem cabo', saida || null);
+      var s = seg[saida.chave], l2dst = null;
+      if (s === rt.segDest) l2dst = rt.macDest;
+      else {
+        var melhor = null;
+        Object.keys(rt.routers).forEach(function (rid) {
+          var info = rt.routers[rid], pr = disp[rid].portas.filter(function (p) { return seg[p.chave] === s; })[0];
+          if (pr && (!melhor || info.d < melhor.d)) melhor = { d: info.d, mac: pr.mac };
+        });
+        if (melhor) l2dst = melhor.mac;
+      }
+      if (!l2dst) return descartar(q, 'sem rota', saida);
+      q.l2src = saida.mac; q.l2dst = l2dst;
+      log('envio', { pacote: q.id, fluxo: q.fluxo, de: de, para: para, tipo: q.tipo });
+      enfileirar(saida, q);
+    }
+
+    /* ---------- Envios do projeto (fase 1: pacote único, ping, fluxo UDP contínuo) ---------- */
+    (projeto.envios || []).forEach(function (e, i) {
+      var id = e.id || ('e' + (i + 1)); fluxo(id);
+      var t0 = e.inicio || 0;
+      if (e.tipo === 'pacote') agendar(t0, function () { enviar(e.de, e.para, { fluxo: id, tipo: 'dados', tamanho: e.tamanho || TAM_UDP }); });
+      else if (e.tipo === 'ping') {
+        var n = e.repeticoes || 1, iv = e.intervalo || 1;
+        for (var k = 0; k < n; k++) (function (k) { agendar(t0 + k * iv, function () { enviar(e.de, e.para, { fluxo: id, tipo: 'ping', tamanho: TAM_PING, seq: k + 1 }); }); })(k);
+      } else if (e.tipo === 'fluxo') {
+        var tam = e.tamanhoPacote || TAM_UDP, dt = tam * 8 / e.taxa, dur = e.duracao || (projeto.simulacao && projeto.simulacao.fim) || 10, total = Math.floor(dur / dt + 1e-9);
+        (function gerar(k) {
+          if (k >= total) return;
+          agendar(t0 + k * dt, function () { enviar(e.de, e.para, { fluxo: id, tipo: 'dados', tamanho: tam, seq: k + 1 }); gerar(k + 1); });
+        })(0);
+      }
+    });
+
+    /* ---------- Execução ---------- */
+    function avancarAte(t, orcamento) {
+      var n = 0;
+      for (;;) {
+        var prox = heap.espiar();
+        if (!prox || prox.t > t) { agora = Math.max(agora, t); return { processados: n, parou: prox ? 'tempo' : 'fim' }; }
+        if (orcamento && n >= orcamento) return { processados: n, parou: 'orcamento' };
+        heap.remover(); agora = prox.t; prox.dado(); n++; processados++;
+      }
+    }
+    function rodarAteFim(limite) { var r = avancarAte(limite === undefined ? 1e9 : limite); return r; }
+    function medicoes() {
+      var out = { fluxos: {}, portas: {} };
+      Object.keys(fluxos).forEach(function (id) {
+        var f = fluxos[id], dur = f.ultimaEntrega !== null && f.primeiroEnvio !== null ? f.ultimaEntrega - f.primeiroEnvio : 0;
+        out.fluxos[id] = { enviados: f.enviados, entregues: f.entregues, bytesEntregues: f.bytesEntregues, perdas: f.perdas, perdidos: Object.keys(f.perdas).reduce(function (s, k) { return s + f.perdas[k]; }, 0),
+          atrasoMedio: f.entregues ? f.atrasoSoma / f.entregues : null, atrasoMin: f.entregues ? f.atrasoMin : null, atrasoMax: f.entregues ? f.atrasoMax : null,
+          vazao: dur > 0 ? f.bytesEntregues * 8 / dur : null, primeiroEnvio: f.primeiroEnvio, ultimaEntrega: f.ultimaEntrega, rtts: f.rtts };
+      });
+      Object.keys(portas).forEach(function (k) { var p = portas[k]; if (p.enlace) out.portas[k] = { filaMax: p.st.filaMax, descartes: p.st.descartes, colisoes: p.st.colisoes, enviados: p.st.enviados }; });
+      return out;
+    }
+    function estado() {
+      var emVoo = Object.keys(voo).map(function (k) { return voo[k]; });
+      var filas = {}; Object.keys(portas).forEach(function (k) { if (portas[k].fifo.length) filas[k] = portas[k].fifo.map(function (q) { return q.id; }); });
+      return { t: agora, emVoo: emVoo, filas: filas };
+    }
+    return {
+      get agora() { return agora; }, registro: registro, avancarAte: avancarAte, rodarAteFim: rodarAteFim, medicoes: medicoes, estado: estado,
+      tabelaSwitch: function (id) { return disp[id] ? disp[id].tabela : null; }, enlaces: enlaces, dominios: dominios
+    };
+  }
+  BC.motor = { criar: criar };
+  if (typeof module !== 'undefined' && module.exports) module.exports = BC;
+})(typeof window !== 'undefined' ? window : globalThis);
