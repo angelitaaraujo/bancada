@@ -17,6 +17,7 @@
   <script src="js/motor.js" defer></script>
   <script src="js/desenho.js" defer></script>
   <script src="js/painel.js" defer></script>
+  <script src="js/tempo.js" defer></script>
   <script src="js/paineis.js" defer></script>
   <script src="js/app.js" defer></script>
 </head>
@@ -45,9 +46,9 @@
     <span class="salvo" id="salvo">Salvo ✓</span>
   </header>
   <div class="vistas" role="tablist" aria-label="Vistas">
-    <button type="button" role="tab" aria-selected="true" class="ativo">Lógica</button>
+    <button type="button" role="tab" id="v-logica" aria-selected="true" class="ativo">Lógica</button>
     <button type="button" role="tab" disabled title="Chega na fase 2">Planta</button>
-    <button type="button" role="tab" disabled title="Chega no próximo lote">Tempo</button>
+    <button type="button" role="tab" id="v-tempo" aria-selected="false" title="Simula e anima os pacotes na rede">Tempo</button>
     <span class="rotulo">Escala:</span>
     <button type="button" class="ativo" aria-pressed="true">Prédio</button>
     <button type="button" disabled title="Chega na fase 2" aria-pressed="false">Acesso</button>

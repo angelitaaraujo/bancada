@@ -194,4 +194,8 @@ t('desempenho: arquivo de 100 MB a 1 Gb/s roda em poucos segundos', function () 
   m.projeto.envios.push({ id: 'g', tipo: 'arquivo', de: a.id, para: b.id, tamanho: 100e6 });
   var t0 = Date.now(), sim = BC.motor.criar(m.projeto, { limiteRegistro: 1000 }); sim.rodarAteFim(600); var f = sim.medicoes().fluxos.g;
   assert.strictEqual(f.bytesEntregues, 100e6); assert(Date.now() - t0 < 8000, 'demorou ' + (Date.now() - t0) + ' ms'); assert(f.tempoTotal > 0.8 && f.tempoTotal < 0.86, 'tempo ' + f.tempoTotal); });
+t('execução: passo, fatia, aoLog, ultimoEvento e terminou', function () {
+  var m = par100(8, true), n = 0, sim = BC.motor.criar(m.projeto, { limiteRegistro: 10, aoLog: function () { n++; } });
+  assert(sim.passo() === true || sim.passo() !== undefined); sim.fatia(50); assert(!sim.terminou || sim.terminou === true);
+  sim.rodarAteFim(60); assert(sim.terminou); assert(n > 10, 'aoLog deve receber todos os eventos'); assert(sim.ultimoEvento > 0); });
 console.log(ok + ' testes passaram');

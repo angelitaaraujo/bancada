@@ -14,7 +14,8 @@
     cb = cb || {};
     var svg = s('svg', { 'class': 'tela', role: 'application', 'aria-label': 'Área de trabalho da rede. Use Tab para percorrer os dispositivos e as setas para movê-los.' });
     var defs = s('defs', {}, svg);
-    var vista = s('g', {}, svg), gCabos = s('g', {}, vista), gDisp = s('g', {}, vista), gPrev = s('g', { 'aria-hidden': 'true', 'pointer-events': 'none' }, vista);
+    var vista = s('g', {}, svg), gCabos = s('g', {}, vista), gDisp = s('g', {}, vista), gPrev = s('g', { 'aria-hidden': 'true', 'pointer-events': 'none' }, vista), gAnim = s('g', { 'aria-hidden': 'true', 'pointer-events': 'none' }, vista);
+    function so() { return cb.somenteLeitura && cb.somenteLeitura(); }
     area.insertBefore(svg, area.firstChild);
     var z = 1, tx = 0, ty = 0, sel = null, selCabo = null, origem = null, ultimo = { x: 0, y: 0 }, arraste = null, mundoMov = false;
     function ferr() { return cb.ferramenta ? cb.ferramenta() : 'selecionar'; }
@@ -89,7 +90,7 @@
         arraste = { tipo: 'cabo-clique', id: alvo.getAttribute('data-id'), ini: foto(ev) };
       } else if (alvo) {
         var d = modelo.dispositivo(alvo.getAttribute('data-id')), m = mundo(ev);
-        arraste = { tipo: 'disp', id: d.id, dx: d.x - m.x, dy: d.y - m.y, ini: foto(ev), antes: false };
+        arraste = { tipo: so() ? 'disp-so' : 'disp', id: d.id, dx: d.x - m.x, dy: d.y - m.y, ini: foto(ev), antes: false };
         if (sel !== d.id) selecionar(d.id);
       } else if (alvoCabo && ferr() !== 'cabo') {
         arraste = { tipo: 'cabo-sel', id: alvoCabo.getAttribute('data-cabo'), ini: foto(ev) };
@@ -110,7 +111,7 @@
       var dist = Math.abs(ev.clientX - arraste.ini.x) + Math.abs(ev.clientY - arraste.ini.y);
       if (dist < 4 && !mundoMov) return;
       mundoMov = true;
-      if (arraste.tipo === 'cabo-clique' || arraste.tipo === 'cabo-sel') return;
+      if (arraste.tipo === 'cabo-clique' || arraste.tipo === 'cabo-sel' || arraste.tipo === 'disp-so') return;
       if (arraste.tipo === 'disp') {
         if (!arraste.antes) { modelo.iniciarMovimento(); arraste.antes = true; }
         var m = mundo(ev); modelo.mover(arraste.id, m.x + arraste.dx, m.y + arraste.dy, true); render();
@@ -158,6 +159,7 @@
       if (ev.key === '0') { ajustar(); ev.preventDefault(); return; }
       if (!alvo) return;
       var id = alvo.getAttribute('data-id'), d = modelo.dispositivo(id), passo = ev.shiftKey ? 40 : 8;
+      if (so() && (ev.key.indexOf('Arrow') === 0 || ev.key === 'Delete' || ev.key === 'Backspace')) return;
       var mv = { ArrowLeft: [-passo, 0], ArrowRight: [passo, 0], ArrowUp: [0, -passo], ArrowDown: [0, passo] }[ev.key];
       if (mv) { ev.preventDefault(); modelo.mover(id, d.x + mv[0], d.y + mv[1]); render(); sel = id; focarSel(); if (cb.aoSelecionar) cb.aoSelecionar(modelo.dispositivo(id)); }
       else if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); if (ferr() === 'cabo' && cb.aoCliqueDisp) cb.aoCliqueDisp(id); else { selecionar(id); focarSel(); } }
@@ -187,7 +189,7 @@
       }).observe(svg);
     }
     render(); aplicar();
-    return { render: render, selecionar: selecionar, selecionarCabo: selecionarCabo, definirOrigem: definirOrigem, selecionadoCabo: function () { return selCabo; }, selecionado: function () { return sel; }, zoom: zoom, ajustar: ajustar, centro: centro, svg: svg, focarSel: focarSel };
+    return { camada: gAnim, defs: defs, ns: NS, mk: s, render: render, selecionar: selecionar, selecionarCabo: selecionarCabo, definirOrigem: definirOrigem, selecionadoCabo: function () { return selCabo; }, selecionado: function () { return sel; }, zoom: zoom, ajustar: ajustar, centro: centro, svg: svg, focarSel: focarSel };
   }
   BC.desenho = { criar: criar };
 })();

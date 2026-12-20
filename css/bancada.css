@@ -49,7 +49,7 @@ main { flex: 1; display: grid; grid-template-columns: var(--lp, 200px) 10px minm
 .item svg { width: 40px; height: 40px; }
 .area { position: relative; background: var(--bg); background-image: radial-gradient(var(--borda) 1px, transparent 1px); background-size: 24px 24px; min-width: 0; }
 .area .vazio { position: absolute; inset: 0; display: grid; place-items: center; color: var(--suave); text-align: center; padding: 1rem; }
-.rodape { background: var(--painel); color: var(--suave); height: var(--ar, 96px); min-height: 0; overflow: hidden; }
+.rodape { background: var(--painel); color: var(--suave); height: var(--ar, 190px); min-height: 0; overflow: hidden; }
 #avisos { position: absolute; left: -9999px; }
 .item svg { background:#eef3f8; border-radius:8px; padding:2px; }
 .rodape .painel-corpo { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .3rem .8rem; height: calc(100% - 44px); }
@@ -138,3 +138,16 @@ html[data-tema="contraste"] .area { background-image: none; }
 .menu-ctx button { display: flex; align-items: center; gap: .5rem; text-align: left; border: 0; border-radius: 4px; min-height: 44px; }
 .menu-ctx button:hover, .menu-ctx button:focus { background: var(--acento); color: var(--acento-texto); }
 .menu-ctx .menu-tit { padding: .3rem .5rem; font-size: .85rem; color: var(--suave); }
+
+/* Vista Tempo */
+.rodape .painel-corpo { flex-wrap: wrap; align-items: flex-start; overflow: auto; }
+.tempo-ctl { flex: 1 1 100%; display: flex; flex-direction: column; gap: .3rem; min-width: 0; color: var(--texto); }
+.tempo-ctl[hidden] { display: none; }
+.tempo-linha { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
+.tempo-linha select { min-height: 44px; border: 1px solid var(--borda); border-radius: 6px; background: var(--painel); color: var(--texto); font: inherit; padding: 0 .4rem; }
+#t-barra { flex: 1 1 220px; min-height: 44px; accent-color: var(--acento); }
+#t-hora { font-variant-numeric: tabular-nums; }
+.registro { max-height: 9rem; overflow: auto; margin: .2rem 0; padding-left: 2rem; font-size: .85rem; }
+.com-tempo > #rodape { display: none; }
+.em-simulacao .paleta .item, .em-simulacao .ferramentas button, .em-simulacao .ferramentas select { opacity: .5; pointer-events: none; }
+.vistas button[aria-selected="true"] { background: var(--acento); color: var(--acento-texto); border-color: var(--acento); }

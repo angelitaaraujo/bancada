@@ -33,6 +33,7 @@
     if (d.categoria !== cat) { cat = d.categoria; paleta.appendChild(el('h2', {}, cat)); grade = el('div', { 'class': 'itens' }); paleta.appendChild(grade); }
     var b = el('button', { type: 'button', 'class': 'item', 'data-tipo': d.id, 'aria-pressed': 'false', title: d.dica }, BC.icones.svg(d.id, 40) + '<span>' + d.nome + '</span>');
     b.addEventListener('click', function (ev) {
+      if (tempo.ativo()) { aviso('Volte à vista Lógica para editar a rede'); return; }
       if (ev.detail === 0) { /* teclado: coloca no centro, com deslocamento para não empilhar */
         var c = desenho.centro(); ofset = (ofset + 1) % 8; colocar(d.id, c.x + ofset * 30 - 100, c.y + ofset * 20 - 60);
       } else if (ev.ctrlKey || ev.metaKey) armar(d.id, true);
@@ -60,7 +61,8 @@
     aoSelecionarCabo: function (c) { if (c) pn.cabo(c); else pn.vazio(); },
     aoCliqueDisp: cliqueCabo,
     aoMenu: menuContexto,
-    aoToqueVazio: function (x, y) { if (!armado) return false; colocar(armado, x, y); return true; },
+    somenteLeitura: function () { return tempo.ativo(); },
+    aoToqueVazio: function (x, y) { if (!armado || tempo.ativo()) return false; colocar(armado, x, y); return true; },
     aoRemover: function (d) { aviso(d.nome + ' apagado'); }
   });
   $('z-mais').addEventListener('click', function () { desenho.zoom(1.2); });
@@ -125,11 +127,12 @@
   }
 
   /* ---------- Desfazer, refazer, apagar ---------- */
-  function desfazer() { if (modelo.desfazer()) { desenho.render(); pn.atualizar(); aviso('Desfeito'); } else aviso('Nada para desfazer'); }
-  function refazer() { if (modelo.refazer()) { desenho.render(); pn.atualizar(); aviso('Refeito'); } else aviso('Nada para refazer'); }
+  function desfazer() { if (bloqueado()) return; if (modelo.desfazer()) { desenho.render(); pn.atualizar(); aviso('Desfeito'); } else aviso('Nada para desfazer'); }
+  function refazer() { if (bloqueado()) return; if (modelo.refazer()) { desenho.render(); pn.atualizar(); aviso('Refeito'); } else aviso('Nada para refazer'); }
   $('b-desfazer').addEventListener('click', desfazer);
   $('b-refazer').addEventListener('click', refazer);
   $('b-apagar').addEventListener('click', function () {
+    if (bloqueado()) return;
     var id = desenho.selecionado(); if (!id) { aviso('Selecione um dispositivo para apagar'); return; }
     var d = modelo.dispositivo(id); modelo.remover(id); desenho.selecionar(null); aviso(d.nome + ' apagado');
   });
@@ -147,6 +150,7 @@
   modelo.aoMudar(autosalvar);
   marcarSalvo();
   $('b-novo').addEventListener('click', function () {
+    if (bloqueado()) return;
     if (modelo.projeto.dispositivos.length && !window.confirm('Começar um projeto novo? Dá para desfazer logo em seguida.')) return;
     modelo.novo(); desenho.selecionar(null); aviso('Projeto novo');
   });
@@ -154,7 +158,7 @@
     var blob = new Blob([modelo.serializar()], { type: 'application/json' }), a = el('a', { href: URL.createObjectURL(blob), download: 'projeto.bancada' });
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000); aviso('Arquivo projeto.bancada baixado');
   });
-  $('b-abrir').addEventListener('click', function () { $('arquivo').click(); });
+  $('b-abrir').addEventListener('click', function () { if (!bloqueado()) $('arquivo').click(); });
   $('arquivo').addEventListener('change', function (ev) {
     var f = ev.target.files[0]; if (!f) return;
     var r = new FileReader();
@@ -172,6 +176,31 @@
     var novo = ordemTemas[(ordemTemas.indexOf(P.dados.tema) + 1) % 3];
     P.definir('tema', novo); sincronizarPainel(); aviso('Tema ' + nomesTemas[novo]);
   });
+
+  /* ---------- Vistas: Lógica (editar) e Tempo (simular) ---------- */
+  var tempo = BC.tempo.criar({ modelo: modelo, desenho: desenho, aviso: aviso, area: area, corpo: document.querySelector('#painel-rodape .painel-corpo'), exemplo: exemploTeste });
+  function vista(v) {
+    var sim = v === 'tempo';
+    if (sim) { ferramenta('selecionar'); armar(null); fecharMenu(false); tempo.entrar(); } else tempo.sair();
+    $('v-logica').setAttribute('aria-selected', !sim); $('v-logica').classList.toggle('ativo', !sim);
+    $('v-tempo').setAttribute('aria-selected', sim); $('v-tempo').classList.toggle('ativo', sim);
+    document.body.classList.toggle('em-simulacao', sim);
+  }
+  $('v-logica').addEventListener('click', function () { vista('logica'); });
+  $('v-tempo').addEventListener('click', function () { vista('tempo'); });
+  function bloqueado() { if (tempo.ativo()) { aviso('Volte à vista Lógica para editar a rede'); return true; } return false; }
+  ['click', 'change'].forEach(function (tipo) {
+    $('lateral').addEventListener(tipo, function (ev) { if (tempo.ativo() && !(ev.target.closest && ev.target.closest('.aba'))) { ev.stopPropagation(); ev.preventDefault(); bloqueado(); } }, true);
+  });
+  function exemploTeste() {
+    if (modelo.projeto.dispositivos.length) { aviso('O exemplo só monta em projeto vazio. Use Novo antes.'); return; }
+    vista('logica');
+    var a = modelo.adicionar('pc', 380, 220), s = modelo.adicionar('switch', 560, 220), b = modelo.adicionar('pc', 740, 220);
+    modelo.ligar(a.id, s.id, 'cat6', 20); var cb = modelo.ligar(s.id, b.id, 'cat6', 20);
+    modelo.configurarPorta(b.id, 'p0', { nic: 1e8 }); modelo.configurarPorta(s.id, cb.a[1], { fila: 16 });
+    modelo.adicionarEnvio({ tipo: 'arquivo', de: a.id, para: b.id, tamanho: 10e6 });
+    desenho.render(); desenho.ajustar(); vista('tempo');
+  }
 
   /* ---------- Menu em telas estreitas ---------- */
   $('b-menu').addEventListener('click', function () {

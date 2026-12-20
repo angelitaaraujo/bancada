@@ -13,7 +13,7 @@
     var agora = 0, registro = [], limiteReg = opcoes.limiteRegistro || 200000, idPacote = 0, processados = 0;
     var disp = {}, portas = {}, enlaces = [], voo = {}, fluxos = {}, dominios = [];
 
-    function log(ev, dados) { if (registro.length < limiteReg) { dados.t = agora; dados.ev = ev; registro.push(dados); } }
+    function log(ev, dados) { dados.t = agora; dados.ev = ev; if (opcoes.aoLog) opcoes.aoLog(dados); if (registro.length < limiteReg) registro.push(dados); }
     function agendar(t, f) { heap.inserir(t, f); }
 
     /* ---------- Construção ---------- */
@@ -151,7 +151,7 @@
       p.ocupada = true;
       if (p.dom) return tentarHub(p);
       var q = p.fifo[0], e = p.enlace, dur = q.tamanho * 8 / e.taxa, t0 = agora, destino = p.par;
-      var vid = ++idPacote + 'v'; voo[vid] = { id: q.id, fluxo: q.fluxo, tipo: q.tipo, tamanho: q.tamanho, enlace: e.id, de: p.chave, para: destino.chave, t0: t0, txDur: dur, prop: e.prop, seq: q.seq };
+      var vid = ++idPacote + 'v'; voo[vid] = { id: q.id, fluxo: q.fluxo, tipo: q.tipo, tamanho: q.tamanho, enlace: e.id, de: p.chave, para: destino.chave, t0: t0, txDur: dur, prop: e.prop, seq: q.seq, proto: q.proto, retrans: !!q.retrans };
       log('tx', { pacote: q.id, fluxo: q.fluxo, onde: p.chave, dur: dur });
       agendar(t0 + dur, function () { tirar(p); p.ocupada = false; p.st.enviados++; if (p.fifo.length) iniciar(p); });
       agendar(t0 + dur + e.prop, function () {
@@ -255,7 +255,7 @@
     /* Envia um pacote do host `de` para o host `para` (decide o próximo salto pelo modo automático). */
     function enviar(de, para, base) {
       var h = disp[de], rt = rotas[para], f = fluxo(base.fluxo);
-      var q = { id: ++idPacote, fluxo: base.fluxo, seq: base.seq || 0, tipo: base.tipo, tamanho: base.tamanho, origem: de, destino: para, l2src: null, l2dst: null, ttl: 64, tCriacao: agora, t0: base.t0 !== undefined ? base.t0 : agora, proto: base.proto || null, carga: base.carga || base.tamanho };
+      var q = { id: ++idPacote, fluxo: base.fluxo, seq: base.seq || 0, tipo: base.tipo, tamanho: base.tamanho, origem: de, destino: para, l2src: null, l2dst: null, ttl: 64, tCriacao: agora, t0: base.t0 !== undefined ? base.t0 : agora, proto: base.proto || null, carga: base.carga || base.tamanho, retrans: !!base.retrans };
       if (!base.semContar) { f.enviados++; if (f.primeiroEnvio === null) f.primeiroEnvio = agora; }
       var saida = h.portas.filter(function (p) { return p.enlace && seg[p.chave]; })[0];
       if (!saida || !rt) return descartar(q, saida ? 'sem rota' : 'porta sem cabo', saida || null);
@@ -287,7 +287,7 @@
       var carga = Math.min(MSS, s.tamanho - (seq - 1) * MSS), retrans = seq <= s.max, f = fluxo(s.id);
       if (retrans) { f.retransmissoes++; s.retrans[seq] = true; log('retransmissao', { fluxo: s.id, seq: seq }); } else s.max = seq;
       s.envio[seq] = agora;
-      enviar(s.de, s.para, { fluxo: s.id, tipo: 'dados', proto: 'tcp', seq: seq, tamanho: carga + CAB_TCP, carga: carga, semContar: retrans });
+      enviar(s.de, s.para, { fluxo: s.id, tipo: 'dados', proto: 'tcp', seq: seq, tamanho: carga + CAB_TCP, carga: carga, semContar: retrans, retrans: retrans });
       if (!s.timerAtivo) armar(s);
     }
     function tcpEnviar(s) {
@@ -374,16 +374,23 @@
     });
 
     /* ---------- Execução ---------- */
+    var ultimo = 0;
+    function passo() {
+      var prox = heap.espiar(); if (!prox) return false;
+      heap.remover(); agora = prox.t; ultimo = prox.t; prox.dado(); processados++; return true;
+    }
     function avancarAte(t, orcamento) {
       var n = 0;
       for (;;) {
         var prox = heap.espiar();
         if (!prox || prox.t > t) { agora = Math.max(agora, t); return { processados: n, parou: prox ? 'tempo' : 'fim' }; }
         if (orcamento && n >= orcamento) return { processados: n, parou: 'orcamento' };
-        heap.remover(); agora = prox.t; prox.dado(); n++; processados++;
+        passo(); n++;
       }
     }
-    function rodarAteFim(limite) { var r = avancarAte(limite === undefined ? 1e9 : limite); return r; }
+    /* Processa até n eventos sem olhar o relógio (para cálculos em fatias). */
+    function fatia(n) { var i = 0; while (i < n && passo()) i++; return { processados: i, fim: heap.espiar() === null }; }
+    function rodarAteFim(limite) { var lim = limite === undefined ? 1e9 : limite, n = 0; for (;;) { var prox = heap.espiar(); if (!prox || prox.t > lim) return { processados: n, parou: prox ? 'limite' : 'fim' }; passo(); n++; } }
     function medicoes() {
       var out = { fluxos: {}, portas: {} };
       Object.keys(fluxos).forEach(function (id) {
@@ -399,11 +406,11 @@
     }
     function estado() {
       var emVoo = Object.keys(voo).map(function (k) { return voo[k]; });
-      var filas = {}; Object.keys(portas).forEach(function (k) { if (portas[k].fifo.length) filas[k] = portas[k].fifo.map(function (q) { return q.id; }); });
+      var filas = {}; Object.keys(portas).forEach(function (k) { if (portas[k].fifo.length) filas[k] = portas[k].fifo.map(function (q) { return { id: q.id, fluxo: q.fluxo, tipo: q.tipo }; }); });
       return { t: agora, emVoo: emVoo, filas: filas };
     }
     return {
-      get agora() { return agora; }, registro: registro, avancarAte: avancarAte, rodarAteFim: rodarAteFim, medicoes: medicoes, estado: estado,
+      get agora() { return agora; }, get ultimoEvento() { return ultimo; }, get terminou() { return heap.espiar() === null; }, passo: passo, fatia: fatia, registro: registro, avancarAte: avancarAte, rodarAteFim: rodarAteFim, medicoes: medicoes, estado: estado,
       tabelaSwitch: function (id) { return disp[id] ? disp[id].tabela : null; }, enlaces: enlaces, dominios: dominios
     };
   }

@@ -1,0 +1,250 @@
+/* Vista Tempo: animação dos pacotes, controles de tempo, filas, descartes, registro em texto. */
+(function () {
+  'use strict';
+  var BC = window.BC;
+  var ORCAMENTO_MS = 9, LIMITE_TREM = 40;
+  var VELOCIDADES = [['auto', 'Automático'], [1e-6, '1 µs'], [1e-5, '10 µs'], [1e-4, '100 µs'], [1e-3, '1 ms'], [1e-2, '10 ms'], [1e-1, '100 ms'], [1, '1 s'], [10, '10 s'], [60, '1 min']];
+  var INTERESSANTES = { descarte: 1, colisao: 1, retransmissao: 1, 'retransmissao-rapida': 1, timeout: 1, 'arquivo-concluido': 1 };
+  var NO_REGISTRO = { envio: 1, descarte: 1, colisao: 1, retransmissao: 1, 'retransmissao-rapida': 1, timeout: 1, 'arquivo-inicio': 1, 'arquivo-concluido': 1, pong: 1, aprendeu: 1 };
+
+  function criar(ctx) {
+    var modelo = ctx.modelo, desenho = ctx.desenho, U = BC.util, P = BC.prefs, area = ctx.area, corpo = ctx.corpo;
+    var ativo = false, proj = null, sim = null, prev = null, tFim = null, alvo = 0, tela = 0, tocando = false, escalaSel = 'auto', irAoFim = false, buscando = false;
+    var marcas = [], texto = [], ultimoQuadro = null, ultimaUI = 0, anunciar = false, idxFluxo = {}, nomes = {}, pos = {}, cabosPorPorta = {}, cabosPorId = {};
+    var camada = desenho.camada, mk = desenho.mk;
+
+    /* ---------- Controles (HTML no rodapé) ---------- */
+    var ui = document.createElement('div'); ui.className = 'tempo-ctl'; ui.hidden = true;
+    ui.innerHTML =
+      '<div class="tempo-linha" role="group" aria-label="Controles da simulação">' +
+      '<button type="button" id="t-recomecar" title="Volta ao tempo zero">⏮ Recomeçar</button>' +
+      '<button type="button" id="t-tocar" aria-pressed="false" title="Toca a animação (espaço)">▶ Tocar</button>' +
+      '<button type="button" id="t-passo" title="Avança meio segundo de tela">⏭ Passo</button>' +
+      '<button type="button" id="t-evento" title="Pula para o próximo descarte, colisão, retransmissão ou fim de arquivo">⏩ Próximo evento interessante</button>' +
+      '<button type="button" id="t-fim" title="Calcula e vai até o fim da simulação">⏭⏭ Ir ao fim</button>' +
+      '<label for="t-vel">1 s na tela =</label><select id="t-vel" title="Quanto tempo de simulação passa a cada segundo da tela">' +
+      VELOCIDADES.map(function (v) { return '<option value="' + v[0] + '">' + v[1] + (v[0] === 'auto' ? '' : ' de simulação') + '</option>'; }).join('') + '</select>' +
+      '<button type="button" id="t-exemplo" title="Monta uma rede de teste com um arquivo de 10 MB (provisório)">Exemplo de teste</button></div>' +
+      '<div class="tempo-linha"><label for="t-barra" class="so-leitor">Posição no tempo</label><input type="range" id="t-barra" min="0" max="1000" value="0" disabled aria-valuetext="0 s">' +
+      '<output id="t-hora" aria-live="off">t = 0 s</output><span id="t-prog" class="suave"></span></div>' +
+      '<details id="t-registro"><summary>Registro de eventos (texto)</summary><label><input type="checkbox" id="t-voz"> Anunciar descartes, colisões e fim a leitores de tela</label><ol id="t-lista" class="registro" reversed></ol></details>';
+    corpo.insertBefore(ui, corpo.firstChild);
+    function $(id) { return ui.querySelector('#' + id); }
+
+    /* ---------- Pré-cálculo de nomes e posições ---------- */
+    function preparar() {
+      nomes = {}; pos = {}; cabosPorPorta = {}; cabosPorId = {}; idxFluxo = {};
+      proj.dispositivos.forEach(function (d) { nomes[d.id] = d.nome; pos[d.id] = { x: d.x, y: d.y }; });
+      proj.cabos.forEach(function (c) { cabosPorId[c.id] = c; cabosPorPorta[c.a[0] + '/' + c.a[1]] = c; cabosPorPorta[c.b[0] + '/' + c.b[1]] = c; });
+      proj.envios.forEach(function (e, i) { idxFluxo[e.id] = i; });
+      definirPadroes();
+    }
+    function nomePorta(k) { var d = k && k.split('/')[0]; return d && nomes[d] ? nomes[d] : String(k); }
+
+    /* ---------- Formas e padrões (nunca só cor) ---------- */
+    function definirPadroes() {
+      var defs = desenho.defs, velho = defs.querySelectorAll('.pat-fluxo'); velho.forEach(function (n) { n.remove(); });
+      for (var i = 0; i < 8; i++) {
+        var st = P.estiloFluxo(i), pt = mk('pattern', { id: 'pf-' + i, 'class': 'pat-fluxo', width: 6, height: 6, patternUnits: 'userSpaceOnUse' }, defs);
+        var fundo = st.padrao === 'vazado' ? 'var(--painel)' : st.cor;
+        mk('rect', { width: 6, height: 6, fill: fundo }, pt);
+        var tr = 'var(--contorno-fluxo)', sw = { stroke: tr, 'stroke-width': 1.2, fill: 'none' };
+        if (st.padrao === 'listrado') mk('path', Object.assign({ d: 'M1.5 0V6M4.5 0V6' }, sw), pt);
+        else if (st.padrao === 'pontilhado') { mk('circle', { cx: 1.5, cy: 1.5, r: 0.9, fill: tr }, pt); mk('circle', { cx: 4.5, cy: 4.5, r: 0.9, fill: tr }, pt); }
+        else if (st.padrao === 'xadrez') { mk('rect', { width: 3, height: 3, fill: tr }, pt); mk('rect', { x: 3, y: 3, width: 3, height: 3, fill: tr }, pt); }
+        else if (st.padrao === 'diagonal') mk('path', Object.assign({ d: 'M0 6L6 0M-1 1L1 -1M5 7L7 5' }, sw), pt);
+        else if (st.padrao === 'ondulado') mk('path', Object.assign({ d: 'M0 2Q1.5 0 3 2T6 2M0 5Q1.5 3 3 5T6 5' }, sw), pt);
+        else if (st.padrao === 'grade') mk('path', Object.assign({ d: 'M0 3H6M3 0V6' }, sw), pt);
+        else if (st.padrao === 'vazado') mk('circle', { cx: 3, cy: 3, r: 1, fill: st.cor }, pt);
+      }
+    }
+    function forma(nome, x, y, r, atributos, pai) {
+      var a = Object.assign({}, atributos), e;
+      function poligono(pts) { return mk('polygon', Object.assign({ points: pts.map(function (q) { return (x + q[0] * r).toFixed(1) + ',' + (y + q[1] * r).toFixed(1); }).join(' ') }, a), pai); }
+      if (nome === 'circulo') e = mk('circle', Object.assign({ cx: x, cy: y, r: r }, a), pai);
+      else if (nome === 'quadrado') e = mk('rect', Object.assign({ x: x - r, y: y - r, width: 2 * r, height: 2 * r }, a), pai);
+      else if (nome === 'triangulo') e = poligono([[0, -1.2], [1.1, 0.9], [-1.1, 0.9]]);
+      else if (nome === 'losango') e = poligono([[0, -1.3], [1.1, 0], [0, 1.3], [-1.1, 0]]);
+      else if (nome === 'hexagono') e = poligono([[1.1, 0], [0.55, 0.95], [-0.55, 0.95], [-1.1, 0], [-0.55, -0.95], [0.55, -0.95]]);
+      else if (nome === 'cruz') e = poligono([[0.4, -1.1], [0.4, -0.4], [1.1, -0.4], [1.1, 0.4], [0.4, 0.4], [0.4, 1.1], [-0.4, 1.1], [-0.4, 0.4], [-1.1, 0.4], [-1.1, -0.4], [-0.4, -0.4], [-0.4, -1.1]]);
+      else if (nome === 'estrela') { var pts = []; for (var i = 0; i < 10; i++) { var ang = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? 0.5 : 1.25; pts.push([Math.cos(ang) * rr, Math.sin(ang) * rr]); } e = poligono(pts); }
+      else e = mk('path', Object.assign({ d: 'M' + (x - r * 0.4) + ' ' + (y - r) + 'A' + r + ' ' + r + ' 0 1 0 ' + (x - r * 0.4) + ' ' + (y + r) + 'A' + r * 0.8 + ' ' + r * 0.8 + ' 0 0 1 ' + (x - r * 0.4) + ' ' + (y - r) + 'Z' }, a), pai);
+      return e;
+    }
+
+    /* ---------- Desenho de um quadro ---------- */
+    function limpar() { while (camada.firstChild) camada.removeChild(camada.firstChild); }
+    function lerp(a, b, f) { return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f }; }
+    function estiloDe(fluxoId) { var i = idxFluxo[fluxoId]; return P.estiloFluxo(i === undefined ? 0 : i); }
+    function simbolo(v, x, y) {
+      var st = estiloDe(v.fluxo), ack = v.tipo === 'ack' || v.tipo === 'pong', r = ack ? 4.5 : 7.5, g = mk('g', {}, camada);
+      var atr = ack ? { fill: 'var(--painel)', stroke: st.cor, 'stroke-width': 2.2 } : { fill: 'url(#pf-' + (idxFluxo[v.fluxo] || 0) % 8 + ')', stroke: 'var(--contorno-fluxo)', 'stroke-width': 1.6 };
+      if (v.retrans) atr['stroke-dasharray'] = '3 2';
+      forma(st.forma, x, y, r, atr, g);
+      if (!ack) { var t = mk('text', { x: x, y: y + 3, 'text-anchor': 'middle', 'font-size': 8, 'font-weight': 700, fill: 'var(--contorno-fluxo)', stroke: 'var(--painel)', 'stroke-width': 2.2, 'paint-order': 'stroke' }, g); t.textContent = st.numero; }
+      return g;
+    }
+    function posNaPorta(chave, dist, lado) {
+      var c = cabosPorPorta[chave], d = chave.split('/')[0]; if (!c || !pos[d]) return pos[d] || null;
+      var outro = c.a[0] === d ? c.b[0] : c.a[0], a = pos[d], b = pos[outro], dx = b.x - a.x, dy = b.y - a.y, n = Math.hypot(dx, dy) || 1;
+      return { x: a.x + dx / n * dist + (-dy / n) * lado, y: a.y + dy / n * dist + (dx / n) * lado, ux: dx / n, uy: dy / n };
+    }
+    function desenhar() {
+      limpar();
+      var est = sim.estado(), grupos = {};
+      est.emVoo.forEach(function (v) { (grupos[v.enlace + '|' + v.de] = grupos[v.enlace + '|' + v.de] || []).push(v); });
+      Object.keys(grupos).forEach(function (k) {
+        var lista = grupos[k], v0 = lista[0], c = cabosPorId[v0.enlace]; if (!c) return;
+        var de = pos[v0.de.split('/')[0]], para = pos[v0.para.split('/')[0]];
+        var dx = para.x - de.x, dy = para.y - de.y, n = Math.hypot(dx, dy) || 1, sinal = v0.de < v0.para ? 1 : -1, off = { x: -dy / n * 6 * sinal, y: dx / n * 6 * sinal };
+        var A = { x: de.x + off.x, y: de.y + off.y }, B = { x: para.x + off.x, y: para.y + off.y };
+        if (lista.length > LIMITE_TREM) {
+          var fr = lista.map(function (v) { return Math.max(0, Math.min(1, (tela - v.t0) / (v.txDur + v.prop))); }), f0 = Math.min.apply(null, fr), f1 = Math.max.apply(null, fr);
+          var p0 = lerp(A, B, f0), p1 = lerp(A, B, f1), st = estiloDe(v0.fluxo);
+          mk('line', { x1: p0.x, y1: p0.y, x2: p1.x, y2: p1.y, stroke: st.cor, 'stroke-width': 13, 'stroke-linecap': 'round' }, camada);
+          mk('line', { x1: p0.x, y1: p0.y, x2: p1.x, y2: p1.y, stroke: 'var(--contorno-fluxo)', 'stroke-width': 2, 'stroke-dasharray': '4 3', 'stroke-linecap': 'round' }, camada);
+          var m = lerp(p0, p1, 0.5), w = 44; mk('rect', { x: m.x - w / 2, y: m.y - 17, width: w, height: 15, rx: 4, fill: 'var(--painel)', stroke: 'var(--borda)' }, camada);
+          var tx = mk('text', { x: m.x, y: m.y - 6, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--texto)' }, camada); tx.textContent = '×' + lista.length;
+        } else lista.forEach(function (v) {
+          var f = Math.max(0, Math.min(1, (tela - v.t0) / (v.txDur + v.prop))), p = lerp(A, B, f); simbolo(v, p.x, p.y);
+        });
+      });
+      Object.keys(est.filas).forEach(function (k) {
+        var fila = est.filas[k], o = posNaPorta(k, 42, 20); if (!o) return;
+        var max = 10, mostrar = fila.slice(0, max);
+        mostrar.forEach(function (q, i) {
+          var st = estiloDe(q.fluxo), bx = o.x, by = o.y - i * 9;
+          forma(st.forma, bx, by, 3.6, { fill: q.tipo === 'ack' || q.tipo === 'pong' ? 'var(--painel)' : st.cor, stroke: 'var(--contorno-fluxo)', 'stroke-width': 1 }, camada);
+        });
+        var rot = mk('text', { x: o.x + 9, y: o.y + 3, 'font-size': 10, fill: 'var(--texto)', stroke: 'var(--painel)', 'stroke-width': 3, 'paint-order': 'stroke' }, camada);
+        rot.textContent = fila.length + (fila.length > max ? ' na fila' : '');
+      });
+      var janela = Math.max(escala() * 1.5, 1e-9);
+      marcas.forEach(function (m) {
+        if (m.t > tela || tela - m.t > janela) return;
+        var o = m.tipo === 'descarte' ? posNaPorta(m.onde, 26, 0) : meioCabo(m.onde); if (!o) return;
+        var g = mk('g', {}, camada);
+        mk('circle', { cx: o.x, cy: o.y, r: 11, fill: 'var(--painel)', stroke: 'var(--destaque)', 'stroke-width': 2.5 }, g);
+        var t = mk('text', { x: o.x, y: o.y + 5, 'text-anchor': 'middle', 'font-size': 15, 'font-weight': 700, fill: 'var(--texto)' }, g); t.textContent = m.tipo === 'descarte' ? '✕' : '⚡';
+      });
+    }
+    function meioCabo(chave) { var c = cabosPorPorta[chave]; if (!c) return null; var a = pos[c.a[0]], b = pos[c.b[0]]; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; }
+
+    /* ---------- Eventos do motor (texto e marcas) ---------- */
+    function frase(e) {
+      var h = U.fmtTempo(e.t) + ' — ';
+      switch (e.ev) {
+        case 'envio': return h + nomes[e.de] + ' enviou ' + (e.tipo === 'ping' ? 'um ping' : e.tipo === 'pong' ? 'a resposta do ping' : 'um pacote') + ' para ' + nomes[e.para] + ' (envio ' + (idxFluxo[e.fluxo] + 1) + ')';
+        case 'descarte': return h + 'pacote do envio ' + (idxFluxo[e.fluxo] + 1) + ' descartado em ' + nomePorta(e.onde) + ': ' + e.motivo;
+        case 'colisao': return h + 'colisão entre ' + nomePorta(e.entre[0]) + ' e ' + nomePorta(e.entre[1]);
+        case 'retransmissao': return h + 'segmento ' + e.seq + ' do envio ' + (idxFluxo[e.fluxo] + 1) + ' retransmitido';
+        case 'retransmissao-rapida': return h + '3 ACKs repetidos: retransmissão rápida do segmento ' + e.seq + ' (envio ' + (idxFluxo[e.fluxo] + 1) + ')';
+        case 'timeout': return h + 'tempo esgotado no envio ' + (idxFluxo[e.fluxo] + 1) + ': volta a enviar do segmento ' + e.base;
+        case 'arquivo-inicio': return h + 'envio ' + (idxFluxo[e.fluxo] + 1) + ': arquivo de ' + U.fmtTamanho(e.bytes, BC.emBits) + ' começou (' + e.segmentos + ' segmentos)';
+        case 'arquivo-concluido': return h + 'envio ' + (idxFluxo[e.fluxo] + 1) + ': arquivo recebido por completo';
+        case 'pong': return h + 'resposta do ping do envio ' + (idxFluxo[e.fluxo] + 1) + ' chegou, RTT ' + U.fmtTempo(e.rtt);
+        case 'aprendeu': return h + nomes[e.onde] + ' aprendeu que ' + e.mac + ' está na porta ' + e.porta;
+      }
+      return h + e.ev;
+    }
+    function aoLog(e) {
+      if (!ativo) return;
+      if (e.ev === 'descarte' && e.onde) marcas.push({ t: e.t, tipo: 'descarte', onde: e.onde });
+      else if (e.ev === 'colisao') marcas.push({ t: e.t, tipo: 'colisao', onde: e.entre[0] });
+      if (marcas.length > 400) marcas.splice(0, 200);
+      if (NO_REGISTRO[e.ev]) { texto.push(frase(e)); if (texto.length > 60) texto.shift(); if (anunciar && INTERESSANTES[e.ev]) ctx.aviso(frase(e)); }
+      if (buscando && INTERESSANTES[e.ev] && !achado) achado = e;
+    }
+    var achado = null;
+
+    /* ---------- Simulação ---------- */
+    function criarSim() { sim = BC.motor.criar(proj, { limiteRegistro: 1, aoLog: aoLog }); marcas = []; texto = []; tela = 0; achado = null; }
+    function escala() {
+      if (escalaSel !== 'auto') return +escalaSel;
+      var tip = 1e-3; proj.cabos.forEach(function (c) { var r = ctx.modelo.taxaCabo(c); if (r.taxa > 0) tip = Math.min(tip, 1500 * 8 / r.taxa + c.comprimento / 2e8); });
+      return Math.max(1e-9, tip / 1.5);
+    }
+    function iniciarPrevisao() {
+      tFim = null; prev = BC.motor.criar(proj, { limiteRegistro: 1 });
+    }
+    function velocidade(ms) { var t0 = performance.now(); return function () { return performance.now() - t0 < ms; }; }
+    function avancar(ate, ms) {
+      var ok = velocidade(ms);
+      while (sim.agora < ate && ok()) { var r = sim.avancarAte(ate, 4000); if (r.parou !== 'orcamento') break; }
+      tela = sim.agora;
+      return sim.agora >= ate;
+    }
+
+    function quadro(agoraMs) {
+      if (!ativo) return;
+      var dt = ultimoQuadro === null ? 0 : Math.min(0.1, (agoraMs - ultimoQuadro) / 1000); ultimoQuadro = agoraMs;
+      var reduzir = P.dados.movimento;
+      if (prev && tFim === null) { var f = prev.fatia(15000), t0 = performance.now(); while (!f.fim && performance.now() - t0 < 3) f = prev.fatia(15000); if (f.fim) { tFim = prev.ultimoEvento; $('t-barra').disabled = false; $('t-prog').textContent = ''; } else $('t-prog').textContent = 'calculando a duração…'; }
+      if (buscando) procurar();
+      else if (irAoFim) { var parou = true; if (!sim.terminou) { var ok = velocidade(ORCAMENTO_MS); while (!sim.terminou && ok()) sim.fatia(4000); parou = sim.terminou; } if (parou) { irAoFim = false; alvo = tela = sim.ultimoEvento; tocando = false; aviso('Simulação concluída em ' + U.fmtTempo(sim.ultimoEvento)); } else { tela = sim.agora; $('t-prog').textContent = 'calculando… ' + U.fmtTempo(sim.agora); } }
+      else {
+        if (tocando && !reduzir) { alvo += dt * escala(); if (tFim !== null && alvo > tFim) { alvo = tFim; } }
+        if (alvo < sim.agora - 1e-15) { criarSim(); }
+        avancar(alvo, ORCAMENTO_MS);
+        if (tocando && tFim !== null && sim.agora >= tFim) { tocando = false; atualizarBotoes(); aviso('Simulação concluída em ' + U.fmtTempo(tFim)); }
+      }
+      desenhar();
+      if (agoraMs - ultimaUI > 100) { ultimaUI = agoraMs; atualizarUI(); }
+      requestAnimationFrame(quadro);
+    }
+    function aviso(t) { ctx.aviso(t); }
+    function atualizarUI() {
+      var b = $('t-barra'); if (tFim !== null && !b.matches(':active')) { b.value = tFim > 0 ? Math.round(1000 * Math.min(1, tela / tFim)) : 0; }
+      $('t-hora').textContent = 't = ' + U.fmtTempo(tela) + (tFim !== null ? ' de ' + U.fmtTempo(tFim) : '');
+      b.setAttribute('aria-valuetext', U.fmtTempo(tela));
+      var lista = $('t-lista'), det = $('t-registro'); if (det.open) { lista.innerHTML = ''; texto.slice().reverse().forEach(function (tx) { var li = document.createElement('li'); li.textContent = tx; lista.appendChild(li); }); }
+    }
+    function atualizarBotoes() {
+      var b = $('t-tocar'), reduzir = P.dados.movimento;
+      b.setAttribute('aria-pressed', tocando); b.textContent = tocando ? '⏸ Pausar' : '▶ Tocar'; b.disabled = !!reduzir;
+      b.title = reduzir ? 'Reduzir movimento está ligado: use Passo ou Próximo evento' : 'Toca a animação (espaço)';
+    }
+
+    /* Procura o próximo descarte, colisão, retransmissão ou fim de arquivo, evento a evento. */
+    function procurar() {
+      var ok = velocidade(ORCAMENTO_MS * 1.5), n = 0;
+      while (!achado && !sim.terminou && ok()) { for (var i = 0; i < 500 && !achado && sim.passo(); i++) n++; }
+      if (achado) { buscando = false; alvo = tela = sim.agora; tocando = false; atualizarBotoes(); $('t-prog').textContent = ''; aviso(frase(achado)); achado = null; return; }
+      if (sim.terminou) { buscando = false; tocando = false; $('t-prog').textContent = ''; aviso('Não há mais eventos interessantes adiante'); alvo = tela = sim.ultimoEvento; return; }
+      tela = sim.agora; $('t-prog').textContent = 'procurando… ' + U.fmtTempo(sim.agora);
+    }
+
+    /* ---------- Ligações dos botões ---------- */
+    $('t-tocar').addEventListener('click', function () { tocando = !tocando; atualizarBotoes(); aviso(tocando ? 'Tocando' : 'Pausado em ' + U.fmtTempo(tela)); });
+    $('t-recomecar').addEventListener('click', function () { tocando = false; irAoFim = false; buscando = false; alvo = 0; criarSim(); atualizarBotoes(); aviso('Voltou ao tempo zero'); });
+    $('t-passo').addEventListener('click', function () { tocando = false; alvo = Math.max(alvo, tela) + escala() * 0.5; if (tFim !== null) alvo = Math.min(alvo, tFim); atualizarBotoes(); aviso('Passo de ' + U.fmtTempo(escala() * 0.5)); });
+    $('t-evento').addEventListener('click', function () { tocando = false; irAoFim = false; if (alvo < sim.agora) criarSim(); achado = null; buscando = true; atualizarBotoes(); });
+    $('t-fim').addEventListener('click', function () { tocando = false; buscando = false; if (alvo < sim.agora) criarSim(); irAoFim = true; atualizarBotoes(); });
+    $('t-vel').addEventListener('change', function (ev) { escalaSel = ev.target.value; aviso('Velocidade: 1 s na tela = ' + (escalaSel === 'auto' ? 'automático' : U.fmtTempo(+escalaSel))); });
+    $('t-barra').addEventListener('input', function (ev) { if (tFim === null) return; tocando = false; irAoFim = false; buscando = false; alvo = tFim * (+ev.target.value) / 1000; atualizarBotoes(); });
+    $('t-voz').addEventListener('change', function (ev) { anunciar = ev.target.checked; });
+    document.addEventListener('keydown', function (ev) {
+      if (!ativo || ev.key !== ' ' || /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(ev.target.tagName) || ev.target.closest && ev.target.closest('[data-id]')) return;
+      ev.preventDefault(); $('t-tocar').click();
+    });
+    $('t-exemplo').addEventListener('click', function () { if (ctx.exemplo) ctx.exemplo(); });
+    P.ouvintes.push(function (k) { if (ativo && (k === 'paleta' || k === 'tudo')) definirPadroes(); if (ativo) atualizarBotoes(); });
+
+    /* ---------- Entrar e sair ---------- */
+    function entrar() {
+      if (ativo) return;
+      proj = JSON.parse(JSON.stringify(modelo.projeto)); preparar(); criarSim(); iniciarPrevisao();
+      ativo = true; tocando = false; irAoFim = false; buscando = false; alvo = 0; ultimoQuadro = null; ui.hidden = false;
+      $('t-barra').disabled = true; $('t-barra').value = 0; atualizarBotoes(); atualizarUI();
+      ctx.corpo.classList.add('com-tempo'); requestAnimationFrame(quadro);
+      aviso(proj.envios.length ? 'Vista Tempo: ' + proj.envios.length + ' envio(s). Aperte Tocar.' : 'Vista Tempo: ainda não há envios. A ferramenta de envio chega no próximo lote; por enquanto use "Exemplo de teste".');
+    }
+    function sair() {
+      if (!ativo) return; ativo = false; tocando = false; limpar(); ui.hidden = true; ctx.corpo.classList.remove('com-tempo'); sim = null; prev = null;
+    }
+    function reiniciar() { if (!ativo) return; var t = alvo; proj = JSON.parse(JSON.stringify(modelo.projeto)); preparar(); criarSim(); iniciarPrevisao(); alvo = 0; }
+    return { entrar: entrar, sair: sair, ativo: function () { return ativo; }, reiniciar: reiniciar, estado: function () { return { tela: tela, tFim: tFim, tocando: tocando, alvo: alvo }; },
+      _irPara: function (t) { alvo = t; }, _sim: function () { return sim; } };
+  }
+  BC.tempo = { criar: criar };
+})();

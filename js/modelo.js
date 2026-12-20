@@ -92,6 +92,10 @@
       avisar('cabos');
       return c;
     }
+    function adicionarEnvio(e) {
+      antes(); var envio = Object.assign({ id: proxId('e'), tipo: 'pacote', inicio: 0 }, e); proj.envios.push(envio); avisar('envios'); return envio;
+    }
+    function removerEnvio(id) { antes(); proj.envios = proj.envios.filter(function (e) { return e.id !== id; }); avisar('envios'); }
     function cabo(id) { for (var i = 0; i < proj.cabos.length; i++) if (proj.cabos[i].id === id) return proj.cabos[i]; return null; }
     function alterarCabo(id, campos) {
       var c = cabo(id); if (!c) return; antes();
@@ -145,7 +149,7 @@
     return {
       get projeto() { return proj; },
       dispositivo: disp, adicionar: adicionar, mover: mover, renomear: renomear, remover: remover,
-      ligar: ligar, removerCabo: removerCabo, cabo: cabo, alterarCabo: alterarCabo, configurarPorta: configurarPorta, trocar: trocar, portaLivre: portaLivre, taxaCabo: taxaCabo,
+      ligar: ligar, removerCabo: removerCabo, adicionarEnvio: adicionarEnvio, removerEnvio: removerEnvio, cabo: cabo, alterarCabo: alterarCabo, configurarPorta: configurarPorta, trocar: trocar, portaLivre: portaLivre, taxaCabo: taxaCabo,
       desfazer: desfazer, refazer: refazer, podeDesfazer: function () { return passado.length > 0; }, podeRefazer: function () { return futuro.length > 0; },
       iniciarMovimento: antes, serializar: function () { return JSON.stringify(proj, null, 1); },
       carregar: carregar, novo: novo, aoMudar: function (f) { ouvintes.push(f); }
