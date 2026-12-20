@@ -126,7 +126,7 @@ html[data-tema="contraste"] .area { background-image: none; }
 .area.modo-cabo .tela { cursor: cell; }
 .cabo { cursor: pointer; } .cabo .acerto { stroke-linecap: round; }
 .disp.origem .moldura { stroke: var(--destaque); stroke-dasharray: 6 4; stroke-width: 4; }
-.abas { display: flex; gap: .3rem; margin: .4rem 0; }
+.abas { display: flex; flex-wrap: wrap; gap: .3rem; margin: .4rem 0; }
 .aba[aria-selected="true"] { background: var(--acento); color: var(--acento-texto); border-color: var(--acento); }
 .lateral h3 { font-size: .95rem; margin: .8rem 0 .2rem; }
 .lateral select, .lateral input[type=number] { width: 100%; min-height: 44px; padding: .3rem; border: 1px solid var(--borda); border-radius: 6px; background: var(--painel); color: var(--texto); font: inherit; }

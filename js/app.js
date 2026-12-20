@@ -72,7 +72,7 @@
   /* ---------- Painel do item e ferramentas ---------- */
   var envios = BC.envios.criar({ modelo: modelo, aviso: aviso, lateral: $('lateral'), corpo: document.querySelector('#painel-rodape .painel-corpo'),
     marcar: function (id) { desenho.definirOrigem(id); }, fecharForm: function () { pn.atualizar(); } });
-  var pn = BC.painel.criar($('lateral'), modelo, { desenho: desenho, aviso: aviso, permitido: function (t) { return !atividade || atividade.tipoPermitido(t); },
+  var pn = BC.painel.criar($('lateral'), modelo, { desenho: desenho, aviso: aviso, tabelas: function (id) { return tempo.tabelas(id); }, permitido: function (t) { return !atividade || atividade.tipoPermitido(t); },
     novoEnvio: function (id) { envios.formulario(null, { de: id }); }, editarEnvio: function (id) { envios.formulario(id); } });
   function ferramenta(f) {
     ferr = f; origemCabo = null; desenho.definirOrigem(null);
@@ -135,6 +135,7 @@
   /* ---------- Desfazer, refazer, apagar ---------- */
   function desfazer() { if (bloqueado()) return; if (modelo.desfazer()) { desenho.render(); pn.atualizar(); aviso('Desfeito'); } else aviso('Nada para desfazer'); }
   function refazer() { if (bloqueado()) return; if (modelo.refazer()) { desenho.render(); pn.atualizar(); aviso('Refeito'); } else aviso('Nada para refazer'); }
+  $('b-ip').addEventListener('click', function () { if (bloqueado()) return; var r = modelo.enderecarAutomatico(); desenho.render(); pn.atualizarTabelas && pn.atualizarTabelas(); aviso('Endereços IP preenchidos.'); });
   $('b-desfazer').addEventListener('click', desfazer);
   $('b-refazer').addEventListener('click', refazer);
   $('b-apagar').addEventListener('click', function () {
@@ -185,7 +186,7 @@
 
   /* ---------- Vistas: Lógica (editar) e Tempo (simular) ---------- */
   var analise = BC.analise.criar({ modelo: modelo, lateral: $('lateral'), corpo: document.querySelector('#painel-rodape .painel-corpo'), aviso: aviso, fechar: function () { pn.atualizar(); } });
-  var tempo = BC.tempo.criar({ modelo: modelo, desenho: desenho, aviso: aviso, area: area, corpo: document.querySelector('#painel-rodape .painel-corpo'), envios: envios, analise: analise });
+  var tempo = BC.tempo.criar({ modelo: modelo, desenho: desenho, aviso: aviso, area: area, corpo: document.querySelector('#painel-rodape .painel-corpo'), envios: envios, analise: analise, aoTick: function () { pn.atualizarTabelas(); } });
   function vista(v) {
     var sim = v === 'tempo';
     if (sim) { ferramenta('selecionar'); armar(null); fecharMenu(false); tempo.entrar(); } else tempo.sair();

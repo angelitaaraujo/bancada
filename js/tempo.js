@@ -5,7 +5,7 @@
   var ORCAMENTO_MS = 9, LIMITE_TREM = 40;
   var VELOCIDADES = [['auto', 'Automático'], [1e-6, '1 µs'], [1e-5, '10 µs'], [1e-4, '100 µs'], [1e-3, '1 ms'], [1e-2, '10 ms'], [1e-1, '100 ms'], [1, '1 s'], [10, '10 s'], [60, '1 min']];
   var INTERESSANTES = { descarte: 1, colisao: 1, retransmissao: 1, 'retransmissao-rapida': 1, timeout: 1, 'arquivo-concluido': 1 };
-  var NO_REGISTRO = { envio: 1, descarte: 1, colisao: 1, retransmissao: 1, 'retransmissao-rapida': 1, timeout: 1, 'arquivo-inicio': 1, 'arquivo-concluido': 1, pong: 1, aprendeu: 1 };
+  var NO_REGISTRO = { 'arp-pedido': 1, 'arp-resposta': 1, envio: 1, descarte: 1, colisao: 1, retransmissao: 1, 'retransmissao-rapida': 1, timeout: 1, 'arquivo-inicio': 1, 'arquivo-concluido': 1, pong: 1, aprendeu: 1 };
 
   function criar(ctx) {
     var modelo = ctx.modelo, desenho = ctx.desenho, U = BC.util, P = BC.prefs, area = ctx.area, corpo = ctx.corpo;
@@ -79,12 +79,13 @@
     function lerp(a, b, f) { return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f }; }
     function estiloDe(fluxoId) { var i = idxFluxo[fluxoId]; return P.estiloFluxo(i === undefined ? 0 : i); }
     function simbolo(v, x, y) {
-      var st = estiloDe(v.fluxo), ack = v.tipo === 'ack' || v.tipo === 'pong', r = ack ? 4.5 : 7.5, g = mk('g', { 'data-voo': v.id, 'pointer-events': 'all', style: 'cursor:pointer' }, camada);
+      var st = estiloDe(v.fluxo), arpv = v.tipo === 'arp', ack = v.tipo === 'ack' || v.tipo === 'pong' || arpv, r = ack ? (arpv ? 6 : 4.5) : 7.5, g = mk('g', { 'data-voo': v.id, 'pointer-events': 'all', style: 'cursor:pointer' }, camada);
       if (ctx.analise && ctx.analise.pacoteAberto() === v.id) mk('circle', { cx: x, cy: y, r: r + 6, fill: 'none', stroke: 'var(--destaque)', 'stroke-width': 3 }, g);
       mk('circle', { cx: x, cy: y, r: r + 7, fill: 'transparent' }, g);
       var atr = ack ? { fill: 'var(--painel)', stroke: st.cor, 'stroke-width': 2.2 } : { fill: 'url(#pf-' + (idxFluxo[v.fluxo] || 0) % 8 + ')', stroke: 'var(--contorno-fluxo)', 'stroke-width': 1.6 };
       if (v.retrans) atr['stroke-dasharray'] = '3 2';
       forma(st.forma, x, y, r, atr, g);
+      if (arpv) { var ta = mk('text', { x: x, y: y - 9, 'text-anchor': 'middle', 'font-size': 9, 'font-weight': 700, fill: 'var(--texto)', stroke: 'var(--painel)', 'stroke-width': 2.4, 'paint-order': 'stroke' }, g); ta.textContent = 'ARP'; }
       if (!ack) { var t = mk('text', { x: x, y: y + 3, 'text-anchor': 'middle', 'font-size': 8, 'font-weight': 700, fill: 'var(--contorno-fluxo)', stroke: 'var(--painel)', 'stroke-width': 2.2, 'paint-order': 'stroke' }, g); t.textContent = st.numero; }
       return g;
     }
@@ -157,6 +158,8 @@
         case 'arquivo-inicio': return h + 'envio ' + (idxFluxo[e.fluxo] + 1) + ': arquivo de ' + U.fmtTamanho(e.bytes, BC.emBits) + ' começou (' + e.segmentos + ' segmentos)';
         case 'arquivo-concluido': return h + 'envio ' + (idxFluxo[e.fluxo] + 1) + ': arquivo recebido por completo';
         case 'pong': return h + 'resposta do ping do envio ' + (idxFluxo[e.fluxo] + 1) + ' chegou, RTT ' + U.fmtTempo(e.rtt);
+        case 'arp-pedido': return h + nomes[e.de] + ' pergunta em broadcast: "quem tem o IP ' + e.ip + '?" (ARP)';
+        case 'arp-resposta': return h + nomes[e.de] + ' responde ao ARP: o IP ' + e.ip + ' está em ' + e.mac;
         case 'aprendeu': return h + nomes[e.onde] + ' aprendeu que ' + e.mac + ' está na porta ' + e.porta;
       }
       return h + e.ev;
@@ -211,6 +214,7 @@
       var b = $('t-barra'); if (tFim !== null && !b.matches(':active')) { b.value = tFim > 0 ? Math.round(1000 * Math.min(1, tela / tFim)) : 0; }
       $('t-hora').textContent = 't = ' + U.fmtTempo(tela) + (tFim !== null ? ' de ' + U.fmtTempo(tFim) : '');
       b.setAttribute('aria-valuetext', U.fmtTempo(tela));
+      if (ctx.aoTick) ctx.aoTick();
       if (ctx.analise && sim) ctx.analise.atualizar({ med: sim.medicoes(), t: tela, terminou: sim.terminou && sim.agora >= sim.ultimoEvento });
       if (ctx.envios && sim) ctx.envios.progresso({ med: sim.medicoes(), t: tela, terminou: sim.terminou && sim.agora >= sim.ultimoEvento });
       var lista = $('t-lista'), det = $('t-registro'); if (det.open) { lista.innerHTML = ''; texto.slice().reverse().forEach(function (tx) { var li = document.createElement('li'); li.textContent = tx; lista.appendChild(li); }); }
@@ -270,7 +274,7 @@
       if (!ativo) return; ativo = false; tocando = false; limpar(); ui.hidden = true; ctx.corpo.classList.remove('com-tempo'); if (ctx.envios) ctx.envios.progresso(null); if (ctx.analise) { ctx.analise.fecharPacote(); ctx.analise.zerar(); } sim = null; prev = null;
     }
     function reiniciar() { if (!ativo) return; var t = alvo; proj = JSON.parse(JSON.stringify(modelo.projeto)); preparar(); criarSim(); iniciarPrevisao(); alvo = 0; }
-    return { entrar: entrar, sair: sair, ativo: function () { return ativo; }, reiniciar: reiniciar, estado: function () { return { tela: tela, tFim: tFim, tocando: tocando, alvo: alvo }; },
+    return { tabelas: function (id) { return sim ? { t: sim.agora, mac: sim.tabelaSwitch(id), arp: sim.tabelaARP(id), rotas: sim.tabelaRotas(id) } : null; }, entrar: entrar, sair: sair, ativo: function () { return ativo; }, reiniciar: reiniciar, estado: function () { return { tela: tela, tFim: tFim, tocando: tocando, alvo: alvo }; },
       _irPara: function (t) { alvo = t; }, _sim: function () { return sim; } };
   }
   BC.tempo = { criar: criar };

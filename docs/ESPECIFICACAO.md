@@ -307,3 +307,12 @@ Painel **Acessibilidade** (botão fixo no cabeçalho, atalho Alt+A). Preferênci
 - **Telas pequenas** (largura < 900 px): painéis começam colapsados; ao abrir um, ele sobrepõe a área de trabalho como gaveta (com botão fechar e Esc); abaixo de 600 px só um painel aberto por vez. O menu superior quebra em linha ou vira botão "Menu". Nada fica cortado e a página não precisa de rolagem horizontal; zoom de 200% continua utilizável (WCAG 1.4.10).
 - Preferências (larguras e estado colapsado) salvas em localStorage, por usuário, fora do arquivo `.bancada`. Mudar o tamanho de um painel nunca reinicia nem pausa a simulação; a área SVG se ajusta (ResizeObserver) mantendo o centro da vista.
 - Respeita "Reduzir movimento": a abertura/fechamento dos painéis é instantânea.
+
+## 16. IPv4 e ARP (L13)
+
+- Porta: `ip` (texto) e `prefixo` (0–32). Dispositivo: `config.gateway`, `config.modoRota` (`automatico`|`manual`), `config.rotas` `[{rede, prefixo, proximoSalto}]`.
+- O motor entra em **modo IP** quando alguma porta tem IP; sem IP, continua o modo anterior (roteador por BFS).
+- ARP: pedido em broadcast `ff:ff:ff:ff:ff:ff`, resposta direta, tabela por dispositivo, fila de espera (32), 3 tentativas a cada 1 s. Roteador: MAC por interface `02:bc:01:PP:HH:LL`.
+- Roteador: rotas conectadas + manuais + (se não manual) automáticas; escolhe o prefixo mais longo; TTL.
+- Motivos de descarte: sem endereço IP, destino sem endereço IP, sem gateway, ARP sem resposta, sem rota.
+- API: `tabelaARP`, `tabelaRotas`, `modoIP`; `BC.ip` (conversões, `conferir`), `BC.enderecos.automatico`.

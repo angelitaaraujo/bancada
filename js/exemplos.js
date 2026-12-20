@@ -62,6 +62,16 @@
             { id: 'v4', tipo: 'entregueTudo', texto: 'O arquivo chegou inteiro', dica: 'Veja na vista Tempo se há perdas ou cabos longos demais.' }] };
         return fim(m);
       } },
+    { id: 'duas-redes', nome: 'Duas redes e um roteador (IP e ARP)', nivel: 'Técnico e Graduação',
+      descricao: 'Dois computadores em sub-redes diferentes, ligados por um roteador. Dê play na vista Tempo: veja o ARP (pergunta em broadcast e resposta) antes do primeiro ping, e a aba Tabelas dos equipamentos. O primeiro ping demora mais que o segundo: por quê?',
+      montar: function () {
+        var m = nova('Duas redes e um roteador');
+        var a = m.adicionar('pc', 220, 260), s1 = m.adicionar('switch', 420, 260), r = m.adicionar('roteador', 620, 260), s2 = m.adicionar('switch', 820, 260), b = m.adicionar('pc', 1020, 260);
+        m.ligar(a.id, s1.id, 'cat6', 10); m.ligar(s1.id, r.id, 'cat6', 10); m.ligar(r.id, s2.id, 'cat6', 10); m.ligar(s2.id, b.id, 'cat6', 10);
+        m.enderecarAutomatico();
+        m.adicionarEnvio({ tipo: 'ping', de: a.id, para: b.id, repeticoes: 3, intervalo: 1 });
+        return fim(m);
+      } },
     { id: 'angelcorp', nome: 'AngelCorp simplificada (matriz e filial)', nivel: 'Técnico e Graduação',
       descricao: 'Matriz com servidor e computadores, filial com dois computadores e um enlace de 10 Mb/s entre os roteadores (a Internet virá nas próximas fases). Quem limita o backup da filial para a matriz? E o ping?',
       montar: function () {

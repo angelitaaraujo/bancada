@@ -19,6 +19,36 @@
       return (o ? o.nome : '?') + ' · ' + nomeCabo(c.tipo) + ' · ' + c.comprimento + ' m · ' + U.fmtTaxa(r.taxa);
     }
 
+    function secaoIP(d, t) {
+      var comp = t ? t.comportamento : 'host', I = BC.ip;
+      if (comp === 'hub' || comp === 'switch') return '<h3>Endereço IP</h3><p class="suave">' + esc(t.nome) + ' trabalha só na camada de enlace (ou abaixo): não tem endereço IP.</p>';
+      var h = '<h3>Endereço IP</h3><p class="suave">Cada interface precisa de um endereço e de uma máscara. Equipamentos na mesma rede têm o mesmo prefixo. Para sair da rede, o computador usa o gateway.</p><ul class="portas">';
+      d.portas.forEach(function (pt) {
+        h += '<li><label for="pn-ip-' + pt.id + '">Porta ' + (+pt.id.slice(1) + 1) + ': endereço IP</label><input type="text" id="pn-ip-' + pt.id + '" data-ip="' + pt.id + '" inputmode="decimal" placeholder="192.168.1.10" value="' + esc(pt.ip || '') + '">' +
+          '<label for="pn-pf-' + pt.id + '">Máscara (24 ou 255.255.255.0)</label><input type="text" id="pn-pf-' + pt.id + '" data-pref="' + pt.id + '" value="' + (pt.ip ? esc(pt.prefixo === undefined ? 24 : pt.prefixo) : '') + '">' +
+          (pt.ip && pt.prefixo !== undefined && I.lerPrefixo(pt.prefixo) !== null ? '<div class="suave">Máscara ' + I.mascaraTexto(pt.prefixo) + ' · rede ' + I.paraTexto(I.rede(pt.ip, pt.prefixo) || 0) + '/' + pt.prefixo + '</div>' : '') + '</li>';
+      });
+      h += '</ul><p class="alerta" id="pn-ip-erro" role="alert" hidden></p>';
+      if (comp === 'host') h += '<label for="pn-gw">Gateway (roteador desta rede)</label><input type="text" id="pn-gw" placeholder="192.168.1.1" value="' + esc(d.config.gateway || '') + '">';
+      else {
+        h += '<label for="pn-modo">Rotas do roteador</label><select id="pn-modo"><option value="automatico"' + (d.config.modoRota !== 'manual' ? ' selected' : '') + '>Automático (aprende as redes vizinhas)</option><option value="manual"' + (d.config.modoRota === 'manual' ? ' selected' : '') + '>Manual (só o que eu escrever)</option></select>';
+        var rs = d.config.rotas || [];
+        h += '<h4>Rotas escritas por você</h4><ul class="portas">' + (rs.length ? rs.map(function (r, i) { return '<li>' + esc(r.rede) + '/' + esc(r.prefixo) + ' via ' + esc(r.via) + ' <button type="button" data-rdel="' + i + '" aria-label="Apagar a rota ' + esc(r.rede) + '/' + esc(r.prefixo) + '">Apagar</button></li>'; }).join('') : '<li class="suave">Nenhuma. A rota padrão é 0.0.0.0 com máscara 0.</li>') + '</ul>' +
+          '<label for="pn-r-rede">Nova rota: rede de destino</label><input type="text" id="pn-r-rede" placeholder="192.168.3.0"><label for="pn-r-pf">Máscara</label><input type="text" id="pn-r-pf" placeholder="24"><label for="pn-r-via">Próximo salto (via)</label><input type="text" id="pn-r-via" placeholder="192.168.2.2"><button type="button" id="pn-r-ok">Adicionar rota</button>';
+      }
+      return h;
+    }
+    function tabelas(d) {
+      var tb = ctx.tabelas ? ctx.tabelas(d.id) : null, t = BC.catalogo.dispositivo(d.tipo);
+      if (!tb) return '<p class="suave">As tabelas são montadas durante a simulação. Abra a vista <strong>Tempo</strong> e toque a animação: aqui aparecerão o que ' + esc(d.nome) + ' aprendeu.</p>';
+      var h = '<p class="suave">Estado no tempo ' + esc(BC.util.fmtTempo(tb.t)) + '.</p>';
+      if (t && t.comportamento === 'switch') { var ks = Object.keys(tb.mac || {}); h += '<h3>Tabela de endereços MAC</h3>' + (ks.length ? '<table class="med"><thead><tr><th scope="col">MAC</th><th scope="col">Porta</th></tr></thead><tbody>' + ks.map(function (k) { return '<tr><td>' + esc(k) + '</td><td>' + (+String(tb.mac[k]).slice(1) + 1) + '</td></tr>'; }).join('') + '</tbody></table>' : '<p>Ainda vazia: o switch aprende quando vê quadros passando.</p>'); }
+      if (t && (t.comportamento === 'host' || t.comportamento === 'roteador')) {
+        var as = Object.keys(tb.arp || {}); h += '<h3>Tabela ARP (IP → MAC)</h3>' + (as.length ? '<table class="med"><thead><tr><th scope="col">IP</th><th scope="col">MAC</th></tr></thead><tbody>' + as.map(function (k) { return '<tr><td>' + esc(k) + '</td><td>' + esc(tb.arp[k]) + '</td></tr>'; }).join('') + '</tbody></table>' : '<p>Ainda vazia: o ARP pergunta "quem tem este IP?" quando precisa.</p>');
+      }
+      if (t && t.comportamento === 'roteador') h += '<h3>Tabela de rotas</h3>' + (tb.rotas && tb.rotas.length ? '<table class="med"><thead><tr><th scope="col">Rede</th><th scope="col">Próximo salto</th><th scope="col">Porta</th><th scope="col">Origem</th></tr></thead><tbody>' + tb.rotas.map(function (r) { return '<tr><td>' + esc(r.rede) + '/' + r.prefixo + '</td><td>' + esc(r.via || 'direto') + '</td><td>' + (+String(r.porta).slice(1) + 1) + '</td><td>' + esc(r.tipo) + '</td></tr>'; }).join('') + '</tbody></table>' : '<p>Sem rotas (a rede não tem endereços IP).</p>');
+      return h;
+    }
     function dispositivo(d) {
       tema = { tipo: 'disp', id: d.id };
       var t = BC.catalogo.dispositivo(d.tipo), p = modelo.projeto, ligados = {};
@@ -27,7 +57,8 @@
         '<button type="button" role="tab" id="aba-fisico" aria-selected="' + (aba === 'fisico') + '" class="aba">Físico</button>' +
         '<button type="button" role="tab" id="aba-config" aria-selected="' + (aba === 'config') + '" class="aba">Configuração</button>' +
         '<button type="button" role="tab" id="aba-trafego" aria-selected="' + (aba === 'trafego') + '" class="aba">Tráfego</button>' +
-        '<button type="button" role="tab" id="aba-camadas" aria-selected="' + (aba === 'camadas') + '" class="aba">Camadas</button></div>';
+        '<button type="button" role="tab" id="aba-camadas" aria-selected="' + (aba === 'camadas') + '" class="aba">Camadas</button>' +
+        '<button type="button" role="tab" id="aba-tabelas" aria-selected="' + (aba === 'tabelas') + '" class="aba">Tabelas</button></div>';
       if (aba === 'fisico') {
         h += '<div role="tabpanel" aria-labelledby="aba-fisico"><label for="pn-nome">Nome</label><input type="text" id="pn-nome" maxlength="30" value="' + esc(d.nome) + '">' +
           '<label for="pn-trocar">Trocar por…</label><div class="linha"><select id="pn-trocar">' +
@@ -47,6 +78,8 @@
             '<button type="button" id="pn-lig-ok">Ligar</button>';
         } else h += '<p class="suave">' + (livre ? 'Não há outro dispositivo com porta livre para ligar.' : 'Todas as portas deste dispositivo estão em uso.') + '</p>';
         h += '<p><button type="button" id="pn-apagar">Apagar dispositivo</button></p></div>';
+      } else if (aba === 'tabelas') {
+        h += '<div role="tabpanel" aria-labelledby="aba-tabelas"><div id="tab-conteudo">' + tabelas(d) + '</div></div>';
       } else if (aba === 'camadas') {
         h += '<div role="tabpanel" aria-labelledby="aba-camadas"><p class="suave">Em quais camadas ' + esc(d.nome) + ' trabalha. Camadas OSI e, ao lado, a família TCP/IP.</p><ol class="camadas" reversed>';
         BC.catalogo.ficha(d.tipo).slice().reverse().forEach(function (c) {
@@ -63,7 +96,7 @@
         h += '<div role="tabpanel" aria-labelledby="aba-config"><dl><dt>Tipo</dt><dd>' + esc(t ? t.nome : d.tipo) + '</dd><dt>Camadas em que atua</dt><dd>' + (t ? t.camadas.join(', ') : '') +
           '</dd><dt>Endereço MAC</dt><dd>' + esc(d.config.mac) + '</dd></dl><p>' + esc(t ? t.dica : '') + '</p><h3>Fila de saída por porta</h3><p class="suave">Quantos pacotes cabem esperando para sair. Fila pequena perde pacotes mais cedo.</p><ul class="portas">';
         d.portas.forEach(function (pt) { h += '<li><label for="pn-fila-' + pt.id + '">Porta ' + (+pt.id.slice(1) + 1) + ': pacotes na fila</label><input type="number" id="pn-fila-' + pt.id + '" data-porta="' + pt.id + '" min="1" max="1000" value="' + pt.fila + '"></li>'; });
-        h += '</ul></div>';
+        h += '</ul>' + secaoIP(d, t) + '</div>';
       }
       corpo.innerHTML = h; ligarDispositivo(d);
     }
@@ -74,6 +107,35 @@
       $('aba-config').addEventListener('click', function () { aba = 'config'; dispositivo(d); $('aba-config').focus(); });
       $('aba-trafego').addEventListener('click', function () { aba = 'trafego'; dispositivo(d); $('aba-trafego').focus(); });
       $('aba-camadas').addEventListener('click', function () { aba = 'camadas'; dispositivo(d); $('aba-camadas').focus(); });
+      $('aba-tabelas').addEventListener('click', function () { aba = 'tabelas'; dispositivo(d); $('aba-tabelas').focus(); });
+      corpo.querySelectorAll('input[data-ip]').forEach(function (inp) {
+        inp.addEventListener('change', function () {
+          var id = inp.getAttribute('data-ip'), pf = $('pn-pf-' + id), erro = $('pn-ip-erro'), pt = modelo.dispositivo(d.id).portas.filter(function (x) { return x.id === id; })[0];
+          if (inp.value.trim() === '') { modelo.configurarPorta(d.id, id, { ip: '' }); dispositivo(modelo.dispositivo(d.id)); ctx.aviso('Endereço IP removido'); return; }
+          var prefixo = pf.value.trim() === '' ? (pt.prefixo === undefined ? 24 : pt.prefixo) : BC.ip.lerPrefixo(pf.value), msg = BC.ip.conferir(inp.value.trim(), prefixo);
+          if (msg) { erro.textContent = msg; erro.hidden = false; ctx.aviso(msg); return; }
+          modelo.configurarPorta(d.id, id, { ip: inp.value.trim(), prefixo: prefixo }); dispositivo(modelo.dispositivo(d.id)); ctx.aviso('Endereço IP guardado'); var e = $('pn-ip-' + id); if (e) e.focus();
+        });
+      });
+      corpo.querySelectorAll('input[data-pref]').forEach(function (inp) {
+        inp.addEventListener('change', function () {
+          var id = inp.getAttribute('data-pref'), pt = modelo.dispositivo(d.id).portas.filter(function (x) { return x.id === id; })[0], erro = $('pn-ip-erro'), prefixo = BC.ip.lerPrefixo(inp.value);
+          if (prefixo === null) { erro.textContent = 'Máscara inválida. Use um número de 0 a 32 ou algo como 255.255.255.0.'; erro.hidden = false; ctx.aviso(erro.textContent); return; }
+          if (!pt.ip) { erro.textContent = 'Escreva primeiro o endereço IP.'; erro.hidden = false; return; }
+          var msg = BC.ip.conferir(pt.ip, prefixo); if (msg) { erro.textContent = msg; erro.hidden = false; ctx.aviso(msg); return; }
+          modelo.configurarPorta(d.id, id, { prefixo: prefixo }); dispositivo(modelo.dispositivo(d.id)); ctx.aviso('Máscara guardada'); var e = $('pn-pf-' + id); if (e) e.focus();
+        });
+      });
+      var gw = $('pn-gw'); if (gw) gw.addEventListener('change', function () {
+        if (gw.value.trim() && !BC.ip.valido(gw.value.trim())) { ctx.aviso('O gateway precisa ser um endereço IP válido, como 192.168.1.1'); return; }
+        modelo.configurarDispositivo(d.id, { gateway: gw.value }); ctx.aviso('Gateway guardado'); });
+      var modo = $('pn-modo'); if (modo) modo.addEventListener('change', function () { modelo.configurarDispositivo(d.id, { modoRota: modo.value }); ctx.aviso(modo.value === 'manual' ? 'Rotas manuais: só as redes ligadas e as que você escrever' : 'Rotas automáticas'); });
+      var rok = $('pn-r-ok'); if (rok) rok.addEventListener('click', function () {
+        var rede = $('pn-r-rede').value.trim(), pf = BC.ip.lerPrefixo($('pn-r-pf').value), via = $('pn-r-via').value.trim();
+        if (!BC.ip.valido(rede) || pf === null || !BC.ip.valido(via)) { ctx.aviso('Preencha rede, máscara e próximo salto com valores válidos.'); return; }
+        var dd = modelo.dispositivo(d.id); modelo.configurarDispositivo(d.id, { rotas: (dd.config.rotas || []).concat([{ rede: rede, prefixo: pf, via: via }]) }); dispositivo(modelo.dispositivo(d.id)); ctx.aviso('Rota adicionada'); });
+      corpo.querySelectorAll('[data-rdel]').forEach(function (b) { b.addEventListener('click', function () {
+        var dd = modelo.dispositivo(d.id), rs = (dd.config.rotas || []).slice(); rs.splice(+b.getAttribute('data-rdel'), 1); modelo.configurarDispositivo(d.id, { rotas: rs }); dispositivo(modelo.dispositivo(d.id)); ctx.aviso('Rota apagada'); }); });
       var ne = $('pn-novo-envio'); if (ne) ne.addEventListener('click', function () { if (ctx.novoEnvio) ctx.novoEnvio(d.id); });
       corpo.querySelectorAll('.editar-envio').forEach(function (b) { b.addEventListener('click', function () { if (ctx.editarEnvio) ctx.editarEnvio(b.getAttribute('data-envio')); }); });
       var nome = $('pn-nome');
@@ -119,13 +181,18 @@
       $('pc-apagar').addEventListener('click', function () { modelo.removerCabo(c.id); ctx.desenho.selecionarCabo(null); vazio(); ctx.aviso('Cabo apagado'); });
     }
 
+    function atualizarTabelas() {
+      if (tema.tipo !== 'disp' || aba !== 'tabelas') return; var d = modelo.dispositivo(tema.id), alvo = corpo.querySelector('#tab-conteudo'); if (!d || !alvo) return;
+      if (corpo.contains(document.activeElement) && document.activeElement.tagName !== 'BODY' && document.activeElement.closest && document.activeElement.closest('#tab-conteudo')) return;
+      alvo.innerHTML = tabelas(d);
+    }
     function atual() {
       if (tema.tipo === 'disp' && modelo.dispositivo(tema.id)) dispositivo(modelo.dispositivo(tema.id));
       else if (tema.tipo === 'cabo' && modelo.cabo(tema.id)) cabo(modelo.cabo(tema.id));
       else vazio();
     }
     vazio();
-    return { dispositivo: dispositivo, cabo: cabo, vazio: vazio, atualizar: atual };
+    return { dispositivo: dispositivo, cabo: cabo, vazio: vazio, atualizar: atual, atualizarTabelas: atualizarTabelas };
   }
   BC.painel = { criar: criar };
 })();

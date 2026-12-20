@@ -120,7 +120,22 @@
       antes();
       if (campos.nic) p.nic = campos.nic;
       if (campos.fila) p.fila = Math.max(1, Math.min(1000, Math.round(+campos.fila) || p.fila));
+      if (campos.ip !== undefined) { if (campos.ip === '' || campos.ip === null) { delete p.ip; delete p.prefixo; } else p.ip = String(campos.ip).trim(); }
+      if (campos.prefixo !== undefined && campos.prefixo !== null) p.prefixo = +campos.prefixo;
       avisar('cabos');
+    }
+    /* Gateway, modo de rotas e rotas estáticas (roteador). */
+    function configurarDispositivo(id, campos) {
+      var d = disp(id); if (!d) return;
+      if (d.trava === 'travado') { bloquear(d.nome + ' está travado pela atividade'); return; }
+      antes();
+      if (campos.gateway !== undefined) d.config.gateway = String(campos.gateway || '').trim();
+      if (campos.modoRota !== undefined) d.config.modoRota = campos.modoRota === 'manual' ? 'manual' : 'automatico';
+      if (campos.rotas !== undefined) d.config.rotas = campos.rotas;
+      avisar('cabos');
+    }
+    function enderecarAutomatico(opc) {
+      antes(); var r = BC.enderecos.automatico(proj, opc); avisar('cabos'); return r;
     }
     /* Troca o tipo mantendo posição, nome (se era automático) e os cabos que ainda couberem nas portas. */
     function trocar(id, novoTipo) {
@@ -130,7 +145,7 @@
       antes();
       var base = ABREV[d.tipo] || d.tipo, automatico = new RegExp('^' + base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\d+$').test(d.nome);
       var velhas = d.portas, portas = [];
-      for (var i = 0; i < t.portas; i++) portas.push({ id: 'p' + i, nic: t.nic, fila: velhas[i] ? velhas[i].fila : 64 });
+      for (var i = 0; i < t.portas; i++) { var np = { id: 'p' + i, nic: t.nic, fila: velhas[i] ? velhas[i].fila : 64 }; if (velhas[i] && velhas[i].ip) { np.ip = velhas[i].ip; np.prefixo = velhas[i].prefixo; } portas.push(np); }
       var antesN = proj.cabos.length;
       proj.cabos = proj.cabos.filter(function (c) {
         return !((c.a[0] === id && +c.a[1].slice(1) >= t.portas) || (c.b[0] === id && +c.b[1].slice(1) >= t.portas));
@@ -162,7 +177,7 @@
     return {
       get projeto() { return proj; },
       dispositivo: disp, adicionar: adicionar, mover: mover, renomear: renomear, remover: remover,
-      ligar: ligar, removerCabo: removerCabo, adicionarEnvio: adicionarEnvio, alterarEnvio: alterarEnvio, envio: envio, removerEnvio: removerEnvio, cabo: cabo, alterarCabo: alterarCabo, configurarPorta: configurarPorta, trocar: trocar, portaLivre: portaLivre, taxaCabo: taxaCabo,
+      ligar: ligar, removerCabo: removerCabo, adicionarEnvio: adicionarEnvio, alterarEnvio: alterarEnvio, envio: envio, removerEnvio: removerEnvio, cabo: cabo, alterarCabo: alterarCabo, configurarPorta: configurarPorta, configurarDispositivo: configurarDispositivo, enderecarAutomatico: enderecarAutomatico, trocar: trocar, portaLivre: portaLivre, taxaCabo: taxaCabo,
       desfazer: desfazer, refazer: refazer, podeDesfazer: function () { return passado.length > 0; }, podeRefazer: function () { return futuro.length > 0; },
       iniciarMovimento: antes, serializar: function () { return JSON.stringify(proj, null, 1); },
       carregar: carregar, novo: novo, aoBloqueio: function (f) { bloqueioOuv.push(f); }, travadoDisp: travadoDisp, aoMudar: function (f) { ouvintes.push(f); }

@@ -4,6 +4,8 @@ var assert = require('assert');
 var BC = require('../js/util.js');
 require('../js/catalogo.js');
 require('../js/icones.js');
+require('../js/ip.js');
+require('../js/enderecos.js');
 require('../js/modelo.js');
 require('../js/motor.js');
 require('../js/verificacoes.js');
@@ -224,4 +226,40 @@ t('entrega: código, histórico encadeado, adulteração e cifra RSA+AES', async
   var ad2 = JSON.parse(JSON.stringify(arq)); ad2.aluno.nome = 'Ano'; assert(!E.verificar(ad2).ok);
   var claro = JSON.parse(await E.decifrar(arq.entrega.cifra, priv)); assert.strictEqual(claro.aluno.matricula, '123'); assert.strictEqual(E.canonico(claro), E.canonico(E.semEntrega(arq)));
   assert(E.tempoDeTrabalho([{ t: 0 }, { t: 5000 }, { t: 5000 + 3600e3 }]) === 5); });
+function duasRedes() {
+  var m = rede(), a = m.adicionar('pc', 0, 0), s1 = m.adicionar('switch', 0, 0), r = m.adicionar('roteador', 0, 0), s2 = m.adicionar('switch', 0, 0), b = m.adicionar('pc', 0, 0);
+  m.ligar(a.id, s1.id, 'cat6', 10); m.ligar(s1.id, r.id, 'cat6', 10); m.ligar(r.id, s2.id, 'cat6', 10); m.ligar(s2.id, b.id, 'cat6', 10);
+  return { m: m, a: a, b: b, r: r };
+}
+function cadeia() {
+  var m = rede(), a = m.adicionar('pc', 0, 0), r1 = m.adicionar('roteador', 0, 0), r2 = m.adicionar('roteador', 0, 0), b = m.adicionar('pc', 0, 0);
+  m.ligar(a.id, r1.id, 'cat6', 10); m.ligar(r1.id, r2.id, 'cat6', 10); m.ligar(r2.id, b.id, 'cat6', 10); return { m: m, a: a, b: b, r1: r1, r2: r2 };
+}
+t('IP: endereçamento automático dá uma rede por segmento e gateway', function () {
+  var x = duasRedes(), res = BC.enderecos.automatico(x.m.projeto); assert.strictEqual(res.segmentos, 2); assert.strictEqual(res.hosts, 2);
+  var pa = x.m.dispositivo(x.a.id), pb = x.m.dispositivo(x.b.id); assert(/^192\.168\.1\.\d+$/.test(pa.portas[0].ip)); assert(/^192\.168\.2\.\d+$/.test(pb.portas[0].ip)); assert.strictEqual(pa.config.gateway, '192.168.1.1'); assert.strictEqual(pb.config.gateway, '192.168.2.1'); });
+t('IP: ping entre sub-redes usa ARP em cada trecho e dá RTT', function () {
+  var x = duasRedes(); BC.enderecos.automatico(x.m.projeto);
+  x.m.projeto.envios.push({ id: 'p', tipo: 'ping', de: x.a.id, para: x.b.id, repeticoes: 2, intervalo: 0.5 });
+  var sim = BC.motor.criar(x.m.projeto, { limiteRegistro: 5000 }); sim.rodarAteFim(10); var f = sim.medicoes().fluxos.p;
+  assert.strictEqual(sim.modoIP, true); assert.strictEqual(f.rtts.length, 2, JSON.stringify(f.perdas));
+  assert(f.rtts[0] > f.rtts[1], '1º ping demora mais por causa do ARP: ' + f.rtts); /* tabelas ARP preenchidas */
+  var arps = sim.registro.filter(function (e) { return e.ev === 'arp-pedido'; }).length; assert.strictEqual(arps, 2, 'pedidos ARP: ' + arps);
+  assert(sim.tabelaARP(x.a.id)['192.168.1.1']); assert(sim.tabelaARP(x.r.id)['192.168.1.10']); assert(sim.tabelaRotas(x.r.id).length === 2); });
+t('IP: sem gateway, sem rota e ARP sem resposta descartam com motivo', function () {
+  var x = duasRedes(); BC.enderecos.automatico(x.m.projeto); x.m.projeto.envios.push({ id: 'p', tipo: 'pacote', de: x.a.id, para: x.b.id });
+  x.m.dispositivo(x.a.id).config.gateway = ''; var f = rodar(x.m).medicoes().fluxos.p; assert.strictEqual(f.perdas['sem gateway'], 1);
+  var y = cadeia(); BC.enderecos.automatico(y.m.projeto); y.m.projeto.envios.push({ id: 'p', tipo: 'pacote', de: y.a.id, para: y.b.id });
+  assert.strictEqual(rodar(y.m).medicoes().fluxos.p.entregues, 1); y.m.dispositivo(y.r1.id).config.modoRota = 'manual'; var g = rodar(y.m).medicoes().fluxos.p; assert.strictEqual(g.perdas['sem rota'], 1);
+  y.m.dispositivo(y.r1.id).config.rotas = [{ rede: '192.168.3.0', prefixo: 24, via: '192.168.2.2' }]; y.m.dispositivo(y.r2.id).config.modoRota = 'automatico'; assert.strictEqual(rodar(y.m).medicoes().fluxos.p.entregues, 1);
+  var z = duasRedes(); BC.enderecos.automatico(z.m.projeto); z.m.projeto.envios.push({ id: 'p', tipo: 'pacote', de: z.a.id, para: z.b.id });
+  z.m.dispositivo(z.a.id).config.gateway = '192.168.1.99'; var h2 = rodar(z.m).medicoes().fluxos.p; assert.strictEqual(h2.perdas['ARP sem resposta'], 1); });
+t('IP: rota manual funciona e TCP atravessa o roteador', function () {
+  var x = duasRedes(); BC.enderecos.automatico(x.m.projeto); x.m.dispositivo(x.r.id).config.modoRota = 'manual'; x.m.projeto.envios.push({ id: 'f', tipo: 'arquivo', de: x.a.id, para: x.b.id, tamanho: 200000 });
+  var y = duasRedes(); BC.enderecos.automatico(y.m.projeto); y.m.projeto.envios.push({ id: 'f', tipo: 'arquivo', de: y.a.id, para: y.b.id, tamanho: 200000 });
+  var f = rodar(y.m).medicoes().fluxos.f; assert.strictEqual(f.bytesEntregues, 200000); });
+t('ip.js: máscara, rede e conferência', function () {
+  var I = BC.ip; assert.strictEqual(I.lerPrefixo('255.255.255.0'), 24); assert.strictEqual(I.lerPrefixo('/26'), 26); assert.strictEqual(I.lerPrefixo('255.0.255.0'), null);
+  assert(I.mesmaRede('10.0.0.5', 24, '10.0.0.200')); assert(!I.mesmaRede('10.0.0.5', 25, '10.0.0.200')); assert.strictEqual(I.mascaraTexto(20), '255.255.240.0');
+  assert(I.conferir('10.0.0.0', 24)); assert(I.conferir('10.0.0.255', 24)); assert(!I.conferir('10.0.0.1', 24)); assert(I.conferir('300.1.1.1', 24)); });
 Promise.all(pend).then(function () { console.log(ok + ' testes passaram'); });
