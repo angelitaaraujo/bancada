@@ -86,13 +86,13 @@
       if (ev.button !== 0) return;
       var alvo = ev.target.closest && ev.target.closest('[data-id]'), alvoCabo = ev.target.closest && ev.target.closest('[data-cabo]');
       mundoMov = false;
-      if (alvo && ferr() === 'cabo') {
+      if (alvo && (ferr() === 'cabo' || ferr() === 'envio')) {
         arraste = { tipo: 'cabo-clique', id: alvo.getAttribute('data-id'), ini: foto(ev) };
       } else if (alvo) {
         var d = modelo.dispositivo(alvo.getAttribute('data-id')), m = mundo(ev);
         arraste = { tipo: so() ? 'disp-so' : 'disp', id: d.id, dx: d.x - m.x, dy: d.y - m.y, ini: foto(ev), antes: false };
         if (sel !== d.id) selecionar(d.id);
-      } else if (alvoCabo && ferr() !== 'cabo') {
+      } else if (alvoCabo && ferr() !== 'cabo' && ferr() !== 'envio') {
         arraste = { tipo: 'cabo-sel', id: alvoCabo.getAttribute('data-cabo'), ini: foto(ev) };
       } else {
         arraste = { tipo: 'pan', x: ev.clientX, y: ev.clientY, tx: tx, ty: ty, ini: foto(ev) };
@@ -162,7 +162,7 @@
       if (so() && (ev.key.indexOf('Arrow') === 0 || ev.key === 'Delete' || ev.key === 'Backspace')) return;
       var mv = { ArrowLeft: [-passo, 0], ArrowRight: [passo, 0], ArrowUp: [0, -passo], ArrowDown: [0, passo] }[ev.key];
       if (mv) { ev.preventDefault(); modelo.mover(id, d.x + mv[0], d.y + mv[1]); render(); sel = id; focarSel(); if (cb.aoSelecionar) cb.aoSelecionar(modelo.dispositivo(id)); }
-      else if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); if (ferr() === 'cabo' && cb.aoCliqueDisp) cb.aoCliqueDisp(id); else { selecionar(id); focarSel(); } }
+      else if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); if ((ferr() === 'cabo' || ferr() === 'envio') && cb.aoCliqueDisp) cb.aoCliqueDisp(id); else { selecionar(id); focarSel(); } }
       else if (ev.key === 'Delete' || ev.key === 'Backspace') { ev.preventDefault(); modelo.remover(id); selecionar(null); if (cb.aoRemover) cb.aoRemover(d); }
     });
     svg.addEventListener('focusin', function (ev) {

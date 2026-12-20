@@ -46,7 +46,7 @@
     if (ev.key === 'Escape' && !$('menu-ctx')) {
       if (origemCabo) { origemCabo = null; desenho.definirOrigem(null); aviso('Ligação cancelada'); }
       else if (armado) { armar(null); aviso('Colocação cancelada'); }
-      else if (ferr === 'cabo') { ferramenta('selecionar'); aviso('Ferramenta Selecionar'); }
+      else if (ferr === 'cabo' || ferr === 'envio') { ferramenta('selecionar'); aviso('Ferramenta Selecionar'); }
     }
     if (campo) return;
     if ((ev.ctrlKey || ev.metaKey) && (ev.key === 'z' || ev.key === 'Z')) { ev.preventDefault(); desfazer(); }
@@ -70,17 +70,23 @@
   $('z-ajustar').addEventListener('click', function () { desenho.ajustar(); });
 
   /* ---------- Painel do item e ferramentas ---------- */
-  var pn = BC.painel.criar($('lateral'), modelo, { desenho: desenho, aviso: aviso });
+  var envios = BC.envios.criar({ modelo: modelo, aviso: aviso, lateral: $('lateral'), corpo: document.querySelector('#painel-rodape .painel-corpo'),
+    marcar: function (id) { desenho.definirOrigem(id); }, fecharForm: function () { pn.atualizar(); } });
+  var pn = BC.painel.criar($('lateral'), modelo, { desenho: desenho, aviso: aviso,
+    novoEnvio: function (id) { envios.formulario(null, { de: id }); }, editarEnvio: function (id) { envios.formulario(id); } });
   function ferramenta(f) {
     ferr = f; origemCabo = null; desenho.definirOrigem(null);
-    $('f-selecionar').setAttribute('aria-pressed', f === 'selecionar'); $('f-cabo').setAttribute('aria-pressed', f === 'cabo');
+    envios.cancelar(); desenho.definirOrigem(null);
+    $('f-selecionar').setAttribute('aria-pressed', f === 'selecionar'); $('f-cabo').setAttribute('aria-pressed', f === 'cabo'); $('f-envio').setAttribute('aria-pressed', f === 'envio');
     $('f-tipo-cabo').hidden = f !== 'cabo'; $('f-tipo-cabo-r').hidden = f !== 'cabo';
-    area.classList.toggle('modo-cabo', f === 'cabo');
+    area.classList.toggle('modo-cabo', f === 'cabo' || f === 'envio');
     if (f === 'cabo') armar(null);
   }
   $('f-selecionar').addEventListener('click', function () { ferramenta('selecionar'); aviso('Ferramenta Selecionar'); });
   $('f-cabo').addEventListener('click', function () { ferramenta(ferr === 'cabo' ? 'selecionar' : 'cabo'); if (ferr === 'cabo') aviso('Ferramenta Cabo: clique no primeiro dispositivo e depois no segundo. Esc termina.'); });
+  $('f-envio').addEventListener('click', function () { ferramenta(ferr === 'envio' ? 'selecionar' : 'envio'); if (ferr === 'envio') aviso('Ferramenta Envio: clique no emissor e depois no receptor. Esc termina.'); });
   function cliqueCabo(id) {
+    if (ferr === 'envio') { envios.cliqueDisp(id); return; }
     var d = modelo.dispositivo(id);
     if (!origemCabo) { origemCabo = id; desenho.definirOrigem(id); aviso('Origem: ' + d.nome + '. Escolha o outro dispositivo.'); return; }
     if (origemCabo === id) { origemCabo = null; desenho.definirOrigem(null); aviso('Ligação cancelada'); return; }
@@ -178,13 +184,14 @@
   });
 
   /* ---------- Vistas: Lógica (editar) e Tempo (simular) ---------- */
-  var tempo = BC.tempo.criar({ modelo: modelo, desenho: desenho, aviso: aviso, area: area, corpo: document.querySelector('#painel-rodape .painel-corpo'), exemplo: exemploTeste });
+  var tempo = BC.tempo.criar({ modelo: modelo, desenho: desenho, aviso: aviso, area: area, corpo: document.querySelector('#painel-rodape .painel-corpo'), exemplo: exemploTeste, envios: envios });
   function vista(v) {
     var sim = v === 'tempo';
     if (sim) { ferramenta('selecionar'); armar(null); fecharMenu(false); tempo.entrar(); } else tempo.sair();
     $('v-logica').setAttribute('aria-selected', !sim); $('v-logica').classList.toggle('ativo', !sim);
     $('v-tempo').setAttribute('aria-selected', sim); $('v-tempo').classList.toggle('ativo', sim);
     document.body.classList.toggle('em-simulacao', sim);
+    envios.bloquear(sim); if (sim) envios.progresso({ med: { fluxos: {} }, t: 0, terminou: false });
   }
   $('v-logica').addEventListener('click', function () { vista('logica'); });
   $('v-tempo').addEventListener('click', function () { vista('tempo'); });

@@ -25,7 +25,8 @@
       p.cabos.forEach(function (c) { if (c.a[0] === d.id) ligados[c.a[1]] = c; if (c.b[0] === d.id) ligados[c.b[1]] = c; });
       var h = '<h2>' + esc(d.nome) + '</h2><div role="tablist" aria-label="Abas do item" class="abas">' +
         '<button type="button" role="tab" id="aba-fisico" aria-selected="' + (aba === 'fisico') + '" class="aba">Físico</button>' +
-        '<button type="button" role="tab" id="aba-config" aria-selected="' + (aba === 'config') + '" class="aba">Configuração</button></div>';
+        '<button type="button" role="tab" id="aba-config" aria-selected="' + (aba === 'config') + '" class="aba">Configuração</button>' +
+        '<button type="button" role="tab" id="aba-trafego" aria-selected="' + (aba === 'trafego') + '" class="aba">Tráfego</button></div>';
       if (aba === 'fisico') {
         h += '<div role="tabpanel" aria-labelledby="aba-fisico"><label for="pn-nome">Nome</label><input type="text" id="pn-nome" maxlength="30" value="' + esc(d.nome) + '">' +
           '<label for="pn-trocar">Trocar por…</label><div class="linha"><select id="pn-trocar">' +
@@ -45,6 +46,12 @@
             '<button type="button" id="pn-lig-ok">Ligar</button>';
         } else h += '<p class="suave">' + (livre ? 'Não há outro dispositivo com porta livre para ligar.' : 'Todas as portas deste dispositivo estão em uso.') + '</p>';
         h += '<p><button type="button" id="pn-apagar">Apagar dispositivo</button></p></div>';
+      } else if (aba === 'trafego') {
+        var meus = p.envios.map(function (e, i) { return { e: e, i: i }; }).filter(function (x) { return x.e.de === d.id || x.e.para === d.id; });
+        h += '<div role="tabpanel" aria-labelledby="aba-trafego"><p class="suave">Envios em que ' + esc(d.nome) + ' é emissor ou receptor.</p>';
+        if (meus.length) { h += '<ul class="trafego">'; meus.forEach(function (x) { var o = modelo.dispositivo(x.e.de === d.id ? x.e.para : x.e.de); h += '<li>Envio ' + (x.i + 1) + ': ' + (x.e.de === d.id ? 'envia para ' : 'recebe de ') + esc(o ? o.nome : '?') + ' <button type="button" data-envio="' + x.e.id + '" class="editar-envio">Editar</button></li>'; }); h += '</ul>'; }
+        else h += '<p>Nenhum envio.</p>';
+        h += '<p><button type="button" id="pn-novo-envio">Novo envio a partir daqui</button></p></div>';
       } else {
         h += '<div role="tabpanel" aria-labelledby="aba-config"><dl><dt>Tipo</dt><dd>' + esc(t ? t.nome : d.tipo) + '</dd><dt>Camadas em que atua</dt><dd>' + (t ? t.camadas.join(', ') : '') +
           '</dd><dt>Endereço MAC</dt><dd>' + esc(d.config.mac) + '</dd></dl><p>' + esc(t ? t.dica : '') + '</p><h3>Fila de saída por porta</h3><p class="suave">Quantos pacotes cabem esperando para sair. Fila pequena perde pacotes mais cedo.</p><ul class="portas">';
@@ -58,6 +65,9 @@
       function acao(f) { return function (ev) { var foco = ev.target.id; f(ev); if (modelo.dispositivo(d.id)) { dispositivo(modelo.dispositivo(d.id)); var e = foco && $(foco); if (e) e.focus(); } }; }
       $('aba-fisico').addEventListener('click', function () { aba = 'fisico'; dispositivo(d); $('aba-fisico').focus(); });
       $('aba-config').addEventListener('click', function () { aba = 'config'; dispositivo(d); $('aba-config').focus(); });
+      $('aba-trafego').addEventListener('click', function () { aba = 'trafego'; dispositivo(d); $('aba-trafego').focus(); });
+      var ne = $('pn-novo-envio'); if (ne) ne.addEventListener('click', function () { if (ctx.novoEnvio) ctx.novoEnvio(d.id); });
+      corpo.querySelectorAll('.editar-envio').forEach(function (b) { b.addEventListener('click', function () { if (ctx.editarEnvio) ctx.editarEnvio(b.getAttribute('data-envio')); }); });
       var nome = $('pn-nome');
       if (nome) {
         nome.addEventListener('change', function (ev) { modelo.renomear(d.id, ev.target.value); ctx.desenho.render(); dispositivo(modelo.dispositivo(d.id)); ctx.aviso('Nome alterado'); $('pn-nome').focus(); });

@@ -181,7 +181,7 @@
       var reduzir = P.dados.movimento;
       if (prev && tFim === null) { var f = prev.fatia(15000), t0 = performance.now(); while (!f.fim && performance.now() - t0 < 3) f = prev.fatia(15000); if (f.fim) { tFim = prev.ultimoEvento; $('t-barra').disabled = false; $('t-prog').textContent = ''; } else $('t-prog').textContent = 'calculando a duração…'; }
       if (buscando) procurar();
-      else if (irAoFim) { var parou = true; if (!sim.terminou) { var ok = velocidade(ORCAMENTO_MS); while (!sim.terminou && ok()) sim.fatia(4000); parou = sim.terminou; } if (parou) { irAoFim = false; alvo = tela = sim.ultimoEvento; tocando = false; aviso('Simulação concluída em ' + U.fmtTempo(sim.ultimoEvento)); } else { tela = sim.agora; $('t-prog').textContent = 'calculando… ' + U.fmtTempo(sim.agora); } }
+      else if (irAoFim) { var parou = true; if (!sim.terminou) { var ok = velocidade(ORCAMENTO_MS); while (!sim.terminou && ok()) sim.fatia(4000); parou = sim.terminou; } if (parou) { irAoFim = false; $('t-prog').textContent = ''; alvo = tela = sim.ultimoEvento; tocando = false; aviso('Simulação concluída em ' + U.fmtTempo(sim.ultimoEvento)); } else { tela = sim.agora; $('t-prog').textContent = 'calculando… ' + U.fmtTempo(sim.agora); } }
       else {
         if (tocando && !reduzir) { alvo += dt * escala(); if (tFim !== null && alvo > tFim) { alvo = tFim; } }
         if (alvo < sim.agora - 1e-15) { criarSim(); }
@@ -197,6 +197,7 @@
       var b = $('t-barra'); if (tFim !== null && !b.matches(':active')) { b.value = tFim > 0 ? Math.round(1000 * Math.min(1, tela / tFim)) : 0; }
       $('t-hora').textContent = 't = ' + U.fmtTempo(tela) + (tFim !== null ? ' de ' + U.fmtTempo(tFim) : '');
       b.setAttribute('aria-valuetext', U.fmtTempo(tela));
+      if (ctx.envios && sim) ctx.envios.progresso({ med: sim.medicoes(), t: tela, terminou: sim.terminou && sim.agora >= sim.ultimoEvento });
       var lista = $('t-lista'), det = $('t-registro'); if (det.open) { lista.innerHTML = ''; texto.slice().reverse().forEach(function (tx) { var li = document.createElement('li'); li.textContent = tx; lista.appendChild(li); }); }
     }
     function atualizarBotoes() {
@@ -228,19 +229,20 @@
       ev.preventDefault(); $('t-tocar').click();
     });
     $('t-exemplo').addEventListener('click', function () { if (ctx.exemplo) ctx.exemplo(); });
-    P.ouvintes.push(function (k) { if (ativo && (k === 'paleta' || k === 'tudo')) definirPadroes(); if (ativo) atualizarBotoes(); });
+    P.ouvintes.push(function (k) { if (k === 'paleta' || k === 'tudo') definirPadroes(); if (ativo) atualizarBotoes(); });
+    definirPadroes();
 
     /* ---------- Entrar e sair ---------- */
     function entrar() {
       if (ativo) return;
       proj = JSON.parse(JSON.stringify(modelo.projeto)); preparar(); criarSim(); iniciarPrevisao();
-      ativo = true; tocando = false; irAoFim = false; buscando = false; alvo = 0; ultimoQuadro = null; ui.hidden = false;
+      ativo = true; if (ctx.envios) ctx.envios.progresso(null); tocando = false; irAoFim = false; buscando = false; alvo = 0; ultimoQuadro = null; ui.hidden = false;
       $('t-barra').disabled = true; $('t-barra').value = 0; atualizarBotoes(); atualizarUI();
       ctx.corpo.classList.add('com-tempo'); requestAnimationFrame(quadro);
-      aviso(proj.envios.length ? 'Vista Tempo: ' + proj.envios.length + ' envio(s). Aperte Tocar.' : 'Vista Tempo: ainda não há envios. A ferramenta de envio chega no próximo lote; por enquanto use "Exemplo de teste".');
+      aviso(proj.envios.length ? 'Vista Tempo: ' + proj.envios.length + ' envio(s). Aperte Tocar.' : 'Vista Tempo: ainda não há envios. Volte à vista Lógica e use a ferramenta Envio.');
     }
     function sair() {
-      if (!ativo) return; ativo = false; tocando = false; limpar(); ui.hidden = true; ctx.corpo.classList.remove('com-tempo'); sim = null; prev = null;
+      if (!ativo) return; ativo = false; tocando = false; limpar(); ui.hidden = true; ctx.corpo.classList.remove('com-tempo'); if (ctx.envios) ctx.envios.progresso(null); sim = null; prev = null;
     }
     function reiniciar() { if (!ativo) return; var t = alvo; proj = JSON.parse(JSON.stringify(modelo.projeto)); preparar(); criarSim(); iniciarPrevisao(); alvo = 0; }
     return { entrar: entrar, sair: sair, ativo: function () { return ativo; }, reiniciar: reiniciar, estado: function () { return { tela: tela, tFim: tFim, tocando: tocando, alvo: alvo }; },

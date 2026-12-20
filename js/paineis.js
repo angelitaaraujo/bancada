@@ -4,7 +4,7 @@
   'use strict';
   var BC = window.BC = window.BC || {};
   var CHAVE = 'bancada-paineis', ESTREITA = window.matchMedia('(max-width: 899px)'), MUITO_ESTREITA = window.matchMedia('(max-width: 599px)');
-  var MIN = 160, FAIXA = 52, MIN_RODAPE = 64, PADRAO = { lp: 200, ll: 280, ar: 190, cp: false, cl: false, cr: false };
+  var MIN = 160, FAIXA = 52, MIN_RODAPE = 64, PADRAO = { lp: 200, ll: 280, ar: 260, cp: false, cl: false, cr: false };
   var st = Object.assign({}, PADRAO);
   try { var s = JSON.parse(localStorage.getItem(CHAVE) || '{}'); Object.keys(PADRAO).forEach(function (k) { if (s[k] !== undefined) st[k] = s[k]; }); } catch (e) { /* padrão */ }
 
