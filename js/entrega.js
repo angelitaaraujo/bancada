@@ -2,9 +2,10 @@
 (function (raiz) {
   'use strict';
   var BC = raiz.BC = raiz.BC || {};
-  /* Chave pública PROVISÓRIA (a privada não existe). A professora gera a dela em bancada-professora/chaves.html e cola aqui. */
+  /* Chave pública PROVISÓRIA (a privada não existe). A professora gera a dela em bancada-professora/chaves.html e cola na linha CHAVE_PUBLICA_DA_PROFESSORA. */
   var CHAVE_PUBLICA_PROVISORIA = {"kty":"RSA","n":"2KavaWxIqeBx2BNZwESyEX67YV3xve3MoVTKD0vbsM3pATDgWcVxN3E3Kaf_iI8xG-AjzNpUfTRpXZuREmSC_l1cBJx-tn8WeJlHEECYme08k0KH40jySSebzZx43llUTEYR_HON-Fzrjj06OdOLp3v2QPypg043UV84i8hMZ5QPGMCkEwbhy2FMlGOK8_AnPlSmBMeTp9mhXbbnDdfnskAP8Pj0Kp80_WJdrdhjAZlF6mb9YuTuDtqco5bRXCXO2bL2BAEOG_-H9F4LTkrpsbKsMtXMvh5eQ6ofiN5Rwz2gdiJG8LrvXiRgo3oWkA6I0VpGU9iGr7uqjlFYPajaBQ","e":"AQAB"};
-  var CHAVE_PUBLICA = CHAVE_PUBLICA_PROVISORIA, PROVISORIA = true;
+  var CHAVE_PUBLICA_DA_PROFESSORA = null;
+  var CHAVE_PUBLICA = CHAVE_PUBLICA_DA_PROFESSORA || CHAVE_PUBLICA_PROVISORIA, PROVISORIA = !CHAVE_PUBLICA_DA_PROFESSORA;
   var MAX_HISTORICO = 400;
 
   function canonico(v) {
@@ -92,7 +93,7 @@
   }
 
   BC.entrega = { canonico: canonico, hashEstado: hashEstado, estado: estado, elo: elo, verificarHistorico: verificarHistorico, tempoDeTrabalho: tempoDeTrabalho, criarRegistro: criarRegistro,
-    cifrar: cifrar, decifrar: decifrar, entregar: entregar, verificar: verificar, semEntrega: semEntrega, CHAVE_PUBLICA_PROVISORIA: CHAVE_PUBLICA_PROVISORIA, get provisoria() { return CHAVE_PUBLICA === CHAVE_PUBLICA_PROVISORIA; },
+    cifrar: cifrar, decifrar: decifrar, entregar: entregar, verificar: verificar, semEntrega: semEntrega, CHAVE_PUBLICA_PROVISORIA: CHAVE_PUBLICA_PROVISORIA, get provisoria() { return PROVISORIA; },
     definirChavePublica: function (k) { CHAVE_PUBLICA = k; PROVISORIA = false; } };
   if (typeof module !== 'undefined' && module.exports) module.exports = BC;
 })(typeof window !== 'undefined' ? window : globalThis);
