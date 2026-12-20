@@ -77,14 +77,51 @@
     }
     function ligar(idA, idB, tipoCabo, comprimento) {
       if (idA === idB) throw new Error('Não dá para ligar um dispositivo nele mesmo');
+      if (!disp(idA) || !disp(idB)) throw new Error('Dispositivo não encontrado');
       var pa = portaLivre(idA), pb = portaLivre(idB);
       if (!pa) throw new Error('Sem porta livre em ' + disp(idA).nome);
       if (!pb) throw new Error('Sem porta livre em ' + disp(idB).nome);
+      var comp = Math.max(1, Math.round(comprimento || 10));
+      if (!tipoCabo || tipoCabo === 'auto') {
+        var na = disp(idA).portas.filter(function (p) { return p.id === pa; })[0].nic, nb = disp(idB).portas.filter(function (p) { return p.id === pb; })[0].nic;
+        tipoCabo = BC.catalogo.caboAutomatico(na, nb, comp);
+      }
       antes();
-      var c = { id: proxId('c'), tipo: tipoCabo || 'cat6', a: [idA, pa], b: [idB, pb], comprimento: comprimento || 10 };
+      var c = { id: proxId('c'), tipo: tipoCabo, a: [idA, pa], b: [idB, pb], comprimento: comp };
       proj.cabos.push(c);
       avisar('cabos');
       return c;
+    }
+    function cabo(id) { for (var i = 0; i < proj.cabos.length; i++) if (proj.cabos[i].id === id) return proj.cabos[i]; return null; }
+    function alterarCabo(id, campos) {
+      var c = cabo(id); if (!c) return; antes();
+      if (campos.tipo && BC.catalogo.cabo(campos.tipo)) c.tipo = campos.tipo;
+      if (campos.comprimento !== undefined) c.comprimento = Math.max(1, Math.min(10000, Math.round(+campos.comprimento) || c.comprimento));
+      avisar('cabos');
+    }
+    function configurarPorta(id, portaId, campos) {
+      var d = disp(id); if (!d) return;
+      var p = d.portas.filter(function (x) { return x.id === portaId; })[0]; if (!p) return; antes();
+      if (campos.nic) p.nic = campos.nic;
+      if (campos.fila) p.fila = Math.max(1, Math.min(1000, Math.round(+campos.fila) || p.fila));
+      avisar('cabos');
+    }
+    /* Troca o tipo mantendo posição, nome (se era automático) e os cabos que ainda couberem nas portas. */
+    function trocar(id, novoTipo) {
+      var d = disp(id), t = BC.catalogo.dispositivo(novoTipo); if (!d || !t) throw new Error('Troca inválida');
+      if (d.tipo === novoTipo) return { removidos: 0 };
+      antes();
+      var base = ABREV[d.tipo] || d.tipo, automatico = new RegExp('^' + base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\d+$').test(d.nome);
+      var velhas = d.portas, portas = [];
+      for (var i = 0; i < t.portas; i++) portas.push({ id: 'p' + i, nic: t.nic, fila: velhas[i] ? velhas[i].fila : 64 });
+      var antesN = proj.cabos.length;
+      proj.cabos = proj.cabos.filter(function (c) {
+        return !((c.a[0] === id && +c.a[1].slice(1) >= t.portas) || (c.b[0] === id && +c.b[1].slice(1) >= t.portas));
+      });
+      d.tipo = novoTipo; d.portas = portas;
+      if (automatico) { d.nome = ''; d.nome = nomeNovo(novoTipo); }
+      avisar('tudo');
+      return { removidos: antesN - proj.cabos.length };
     }
     function removerCabo(id) { antes(); proj.cabos = proj.cabos.filter(function (c) { return c.id !== id; }); avisar('cabos'); }
 
@@ -108,7 +145,7 @@
     return {
       get projeto() { return proj; },
       dispositivo: disp, adicionar: adicionar, mover: mover, renomear: renomear, remover: remover,
-      ligar: ligar, removerCabo: removerCabo, portaLivre: portaLivre, taxaCabo: taxaCabo,
+      ligar: ligar, removerCabo: removerCabo, cabo: cabo, alterarCabo: alterarCabo, configurarPorta: configurarPorta, trocar: trocar, portaLivre: portaLivre, taxaCabo: taxaCabo,
       desfazer: desfazer, refazer: refazer, podeDesfazer: function () { return passado.length > 0; }, podeRefazer: function () { return futuro.length > 0; },
       iniciarMovimento: antes, serializar: function () { return JSON.stringify(proj, null, 1); },
       carregar: carregar, novo: novo, aoMudar: function (f) { ouvintes.push(f); }

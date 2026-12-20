@@ -118,3 +118,23 @@ html[data-tema="contraste"] .area { background-image: none; }
   .paleta:not(.colapsado) .painel-corpo, .lateral:not(.colapsado) .painel-corpo { width: min(320px, calc(100vw - 112px)); }
 }
 .vistas { flex-wrap: wrap; }
+
+.ferramentas { position: absolute; left: .6rem; top: .6rem; display: flex; gap: .3rem; z-index: 2; flex-wrap: wrap; max-width: calc(100% - 15rem); }
+.ferramentas select { min-height: 44px; border: 1px solid var(--borda); border-radius: 6px; background: var(--painel); color: var(--texto); font: inherit; padding: 0 .4rem; }
+.ferramentas select[hidden] { display: none; }
+.so-leitor { position: absolute; left: -9999px; }
+.area.modo-cabo .tela { cursor: cell; }
+.cabo { cursor: pointer; } .cabo .acerto { stroke-linecap: round; }
+.disp.origem .moldura { stroke: var(--destaque); stroke-dasharray: 6 4; stroke-width: 4; }
+.abas { display: flex; gap: .3rem; margin: .4rem 0; }
+.aba[aria-selected="true"] { background: var(--acento); color: var(--acento-texto); border-color: var(--acento); }
+.lateral h3 { font-size: .95rem; margin: .8rem 0 .2rem; }
+.lateral select, .lateral input[type=number] { width: 100%; min-height: 44px; padding: .3rem; border: 1px solid var(--borda); border-radius: 6px; background: var(--painel); color: var(--texto); font: inherit; }
+.lateral .linha { display: flex; gap: .4rem; } .lateral .linha select { flex: 1; }
+.lateral ul.portas { list-style: none; padding: 0; margin: 0; } .lateral ul.portas li { border-top: 1px solid var(--borda); padding: .3rem 0; }
+.lateral .cabo-info { font-size: .85rem; margin-top: .2rem; } .suave { color: var(--suave); }
+.alerta { border-left: 4px solid var(--destaque); padding-left: .5rem; }
+.menu-ctx { position: fixed; z-index: 30; background: var(--painel); color: var(--texto); border: 2px solid var(--borda); border-radius: 8px; padding: .3rem; min-width: 210px; max-height: 80vh; overflow: auto; box-shadow: 0 4px 14px rgba(0,0,0,.35); display: flex; flex-direction: column; }
+.menu-ctx button { display: flex; align-items: center; gap: .5rem; text-align: left; border: 0; border-radius: 4px; min-height: 44px; }
+.menu-ctx button:hover, .menu-ctx button:focus { background: var(--acento); color: var(--acento-texto); }
+.menu-ctx .menu-tit { padding: .3rem .5rem; font-size: .85rem; color: var(--suave); }

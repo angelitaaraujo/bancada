@@ -17,15 +17,16 @@
   /* ---------- Paleta e colocação ---------- */
   var armado = null, ofset = 0, area = document.querySelector('.area');
   var paleta = $('paleta'), cat = null, grade = null;
-  function armar(tipo) {
-    armado = tipo;
+  var fixo = false;
+  function armar(tipo, fixar) {
+    armado = tipo; fixo = !!(tipo && fixar);
     paleta.querySelectorAll('.item').forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-tipo') === tipo); });
     area.classList.toggle('armado', !!tipo);
   }
   function colocar(tipo, x, y) {
     var d = modelo.adicionar(tipo, x, y);
-    desenho.selecionar(d.id);
-    aviso(d.nome + ' colocado');
+    aviso(d.nome + ' colocado' + (fixo ? ' (Ctrl+clique mantém o item; Esc termina)' : ''));
+    if (fixo) { desenho.render(); } else { armar(null); desenho.selecionar(d.id); }
     return d;
   }
   BC.catalogo.dispositivos.forEach(function (d) {
@@ -34,21 +35,31 @@
     b.addEventListener('click', function (ev) {
       if (ev.detail === 0) { /* teclado: coloca no centro, com deslocamento para não empilhar */
         var c = desenho.centro(); ofset = (ofset + 1) % 8; colocar(d.id, c.x + ofset * 30 - 100, c.y + ofset * 20 - 60);
-      } else armar(armado === d.id ? null : d.id);
+      } else if (ev.ctrlKey || ev.metaKey) armar(d.id, true);
+      else armar(armado === d.id && !fixo ? null : d.id, false);
     });
     grade.appendChild(b);
   });
   document.addEventListener('keydown', function (ev) {
     var campo = /^(INPUT|TEXTAREA|SELECT)$/.test(ev.target.tagName);
-    if (ev.key === 'Escape' && armado) { armar(null); aviso('Colocação cancelada'); }
+    if (ev.key === 'Escape' && !$('menu-ctx')) {
+      if (origemCabo) { origemCabo = null; desenho.definirOrigem(null); aviso('Ligação cancelada'); }
+      else if (armado) { armar(null); aviso('Colocação cancelada'); }
+      else if (ferr === 'cabo') { ferramenta('selecionar'); aviso('Ferramenta Selecionar'); }
+    }
     if (campo) return;
     if ((ev.ctrlKey || ev.metaKey) && (ev.key === 'z' || ev.key === 'Z')) { ev.preventDefault(); desfazer(); }
     if ((ev.ctrlKey || ev.metaKey) && (ev.key === 'y' || ev.key === 'Y')) { ev.preventDefault(); refazer(); }
   });
 
   /* ---------- Desenho ---------- */
+  var ferr = 'selecionar', origemCabo = null;
   var desenho = BC.desenho.criar(area, modelo, {
-    aoSelecionar: painel,
+    ferramenta: function () { return ferr; },
+    aoSelecionar: function (d) { if (d) pn.dispositivo(d); else pn.vazio(); },
+    aoSelecionarCabo: function (c) { if (c) pn.cabo(c); else pn.vazio(); },
+    aoCliqueDisp: cliqueCabo,
+    aoMenu: menuContexto,
     aoToqueVazio: function (x, y) { if (!armado) return false; colocar(armado, x, y); return true; },
     aoRemover: function (d) { aviso(d.nome + ' apagado'); }
   });
@@ -56,21 +67,66 @@
   $('z-menos').addEventListener('click', function () { desenho.zoom(1 / 1.2); });
   $('z-ajustar').addEventListener('click', function () { desenho.ajustar(); });
 
-  /* ---------- Painel do item (abas completas vêm no L03) ---------- */
-  function painel(d) {
-    var p = $('lateral');
-    if (!d) { p.innerHTML = '<h2>Item selecionado</h2><p>Nada selecionado.</p>'; return; }
-    var t = BC.catalogo.dispositivo(d.tipo), cabos = modelo.projeto.cabos.filter(function (c) { return c.a[0] === d.id || c.b[0] === d.id; });
-    p.innerHTML = '<h2>Item selecionado</h2><label for="p-nome">Nome</label><input type="text" id="p-nome" maxlength="30" value="' + esc(d.nome) + '">' +
-      '<dl><dt>Tipo</dt><dd>' + esc(t ? t.nome : d.tipo) + '</dd><dt>Camadas em que atua</dt><dd>' + (t ? t.camadas.join(', ') : '') + '</dd>' +
-      '<dt>Endereço MAC</dt><dd>' + esc(d.config.mac) + '</dd><dt>Portas</dt><dd>' + d.portas.length + ' de ' + BC.util.fmtTaxa(d.portas[0].nic) + ' (' + cabos.length + ' em uso)</dd></dl>' +
-      '<p>' + esc(t ? t.dica : '') + '</p>';
-    $('p-nome').addEventListener('change', function (ev) { modelo.renomear(d.id, ev.target.value); });
+  /* ---------- Painel do item e ferramentas ---------- */
+  var pn = BC.painel.criar($('lateral'), modelo, { desenho: desenho, aviso: aviso });
+  function ferramenta(f) {
+    ferr = f; origemCabo = null; desenho.definirOrigem(null);
+    $('f-selecionar').setAttribute('aria-pressed', f === 'selecionar'); $('f-cabo').setAttribute('aria-pressed', f === 'cabo');
+    $('f-tipo-cabo').hidden = f !== 'cabo'; $('f-tipo-cabo-r').hidden = f !== 'cabo';
+    area.classList.toggle('modo-cabo', f === 'cabo');
+    if (f === 'cabo') armar(null);
+  }
+  $('f-selecionar').addEventListener('click', function () { ferramenta('selecionar'); aviso('Ferramenta Selecionar'); });
+  $('f-cabo').addEventListener('click', function () { ferramenta(ferr === 'cabo' ? 'selecionar' : 'cabo'); if (ferr === 'cabo') aviso('Ferramenta Cabo: clique no primeiro dispositivo e depois no segundo. Esc termina.'); });
+  function cliqueCabo(id) {
+    var d = modelo.dispositivo(id);
+    if (!origemCabo) { origemCabo = id; desenho.definirOrigem(id); aviso('Origem: ' + d.nome + '. Escolha o outro dispositivo.'); return; }
+    if (origemCabo === id) { origemCabo = null; desenho.definirOrigem(null); aviso('Ligação cancelada'); return; }
+    var a = modelo.dispositivo(origemCabo), dist = Math.hypot(a.x - d.x, a.y - d.y), comp = Math.max(1, Math.round(dist / 10));
+    try { var c = modelo.ligar(origemCabo, id, $('f-tipo-cabo').value, comp); aviso('Cabo ' + (BC.catalogo.cabo(c.tipo) || {}).nome + ' de ' + c.comprimento + ' m entre ' + a.nome + ' e ' + d.nome); }
+    catch (e) { aviso(e.message); }
+    origemCabo = null; desenho.definirOrigem(null); desenho.render();
+  }
+
+  /* ---------- Menu de contexto: Trocar por… ---------- */
+  function fecharMenu(devolverFoco) {
+    var m = $('menu-ctx'); if (!m) return; var alvo = m.getAttribute('data-alvo'); m.remove();
+    if (devolverFoco) { var e = document.querySelector('[data-id="' + alvo + '"]'); if (e) e.focus(); }
+  }
+  function menuContexto(id, x, y) {
+    fecharMenu(false);
+    var d = modelo.dispositivo(id); if (!d) return;
+    var m = el('div', { id: 'menu-ctx', role: 'menu', 'aria-label': 'Ações de ' + d.nome, 'data-alvo': id, 'class': 'menu-ctx' });
+    m.appendChild(el('div', { 'class': 'menu-tit', role: 'presentation' }, 'Trocar ' + esc(d.nome) + ' por…'));
+    BC.catalogo.dispositivos.filter(function (t) { return t.id !== d.tipo; }).forEach(function (t) {
+      var b = el('button', { type: 'button', role: 'menuitem' }, BC.icones.svg(t.id, 24) + '<span>' + esc(t.nome) + '</span>');
+      b.addEventListener('click', function () {
+        var r = modelo.trocar(id, t.id); fecharMenu(false); desenho.render(); desenho.selecionar(id); desenho.focarSel();
+        aviso(modelo.dispositivo(id).nome + ' trocado' + (r.removidos ? '; ' + r.removidos + ' cabo(s) removido(s) por falta de portas' : ', cabos mantidos'));
+      });
+      m.appendChild(b);
+    });
+    var ap = el('button', { type: 'button', role: 'menuitem', 'class': 'perigo' }, '<span>Apagar ' + esc(d.nome) + '</span>');
+    ap.addEventListener('click', function () { fecharMenu(false); modelo.remover(id); desenho.selecionar(null); aviso(d.nome + ' apagado'); });
+    m.appendChild(ap);
+    document.body.appendChild(m);
+    m.style.left = Math.max(4, Math.min(x, window.innerWidth - m.offsetWidth - 4)) + 'px';
+    m.style.top = Math.max(4, Math.min(y, window.innerHeight - m.offsetHeight - 4)) + 'px';
+    var itens = m.querySelectorAll('[role=menuitem]'); itens[0].focus();
+    m.addEventListener('keydown', function (ev) {
+      var i = Array.prototype.indexOf.call(itens, document.activeElement);
+      if (ev.key === 'ArrowDown') { ev.preventDefault(); itens[(i + 1) % itens.length].focus(); }
+      else if (ev.key === 'ArrowUp') { ev.preventDefault(); itens[(i - 1 + itens.length) % itens.length].focus(); }
+      else if (ev.key === 'Home') { ev.preventDefault(); itens[0].focus(); }
+      else if (ev.key === 'End') { ev.preventDefault(); itens[itens.length - 1].focus(); }
+      else if (ev.key === 'Escape' || ev.key === 'Tab') { ev.preventDefault(); ev.stopPropagation(); fecharMenu(true); }
+    });
+    setTimeout(function () { document.addEventListener('pointerdown', function fora(ev) { var mm = $('menu-ctx'); if (mm && !mm.contains(ev.target)) { fecharMenu(false); } document.removeEventListener('pointerdown', fora); }); }, 0);
   }
 
   /* ---------- Desfazer, refazer, apagar ---------- */
-  function desfazer() { if (modelo.desfazer()) { desenho.render(); painel(desenho.selecionado() && modelo.dispositivo(desenho.selecionado())); aviso('Desfeito'); } else aviso('Nada para desfazer'); }
-  function refazer() { if (modelo.refazer()) { desenho.render(); painel(desenho.selecionado() && modelo.dispositivo(desenho.selecionado())); aviso('Refeito'); } else aviso('Nada para refazer'); }
+  function desfazer() { if (modelo.desfazer()) { desenho.render(); pn.atualizar(); aviso('Desfeito'); } else aviso('Nada para desfazer'); }
+  function refazer() { if (modelo.refazer()) { desenho.render(); pn.atualizar(); aviso('Refeito'); } else aviso('Nada para refazer'); }
   $('b-desfazer').addEventListener('click', desfazer);
   $('b-refazer').addEventListener('click', refazer);
   $('b-apagar').addEventListener('click', function () {

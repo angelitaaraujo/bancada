@@ -57,7 +57,15 @@
     return { taxa: taxa, perdaErro: perda };
   }
 
+  /* Cabo automático: o mais barato que sustenta a menor placa na distância pedida. */
+  function caboAutomatico(nicA, nicB, comprimento) {
+    var need = Math.min(nicA, nicB), c = comprimento || 10;
+    if (need > G) return c <= 100 ? 'cat6a' : c <= 300 ? 'fibra-multi' : 'fibra-mono';
+    return c <= 100 ? 'cat5e' : c <= 300 ? 'fibra-multi' : 'fibra-mono';
+  }
+
   BC.catalogo = {
+    caboAutomatico: caboAutomatico,
     dispositivos: dispositivos, cabos: cabos, VELOCIDADE_SINAL: VELOCIDADE_SINAL,
     dispositivo: function (id) { return porId(dispositivos, id); },
     cabo: function (id) { return porId(cabos, id); },

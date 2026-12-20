@@ -15,6 +15,7 @@
   <script src="js/prefs.js" defer></script>
   <script src="js/modelo.js" defer></script>
   <script src="js/desenho.js" defer></script>
+  <script src="js/painel.js" defer></script>
   <script src="js/paineis.js" defer></script>
   <script src="js/app.js" defer></script>
 </head>
@@ -56,6 +57,12 @@
     <div class="alca" id="alca-paleta" role="separator" tabindex="0"></div>
     <section class="area" aria-label="Área de trabalho">
       <div class="vazio"><p>Escolha um dispositivo na paleta e clique aqui para colocá-lo.<br>Com o teclado: Enter no item da paleta coloca no centro.</p></div>
+      <div class="ferramentas" role="toolbar" aria-label="Ferramentas">
+        <button type="button" id="f-selecionar" aria-pressed="true" title="Selecionar e mover dispositivos">Selecionar</button>
+        <button type="button" id="f-cabo" aria-pressed="false" title="Liga dois dispositivos: clique no primeiro e depois no segundo">Cabo</button>
+        <label for="f-tipo-cabo" id="f-tipo-cabo-r" class="so-leitor" hidden>Tipo de cabo</label>
+        <select id="f-tipo-cabo" hidden title="Automático escolhe o cabo pela velocidade das placas e pela distância"><option value="auto">Cabo automático</option><option value="cat5e">Cat5e</option><option value="cat6">Cat6</option><option value="cat6a">Cat6A</option><option value="fibra-multi">Fibra multimodo</option><option value="fibra-mono">Fibra monomodo</option></select>
+      </div>
       <div class="zoom" role="group" aria-label="Zoom"><button type="button" id="z-menos" title="Diminuir (-)" aria-label="Diminuir zoom">−</button><button type="button" id="z-mais" title="Aumentar (+)" aria-label="Aumentar zoom">+</button><button type="button" id="z-ajustar" title="Ajustar à tela (0)">Ajustar</button></div>
     </section>
     <div class="alca" id="alca-lateral" role="separator" tabindex="0"></div>

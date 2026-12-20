@@ -1,0 +1,113 @@
+/* Painel do item (lado direito): abas Físico e Configuração para dispositivos; edição de cabo. */
+(function () {
+  'use strict';
+  var BC = window.BC;
+  var NICS = [[1e7, '10 Mb/s'], [1e8, '100 Mb/s'], [1e9, '1 Gb/s'], [1e10, '10 Gb/s']];
+  function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function opcoes(lista, atual) { return lista.map(function (o) { return '<option value="' + o[0] + '"' + (String(o[0]) === String(atual) ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join(''); }
+
+  function criar(corpo, modelo, ctx) {
+    var tema = { tipo: null, id: null }, aba = 'fisico', U = BC.util;
+    function $(id) { return corpo.querySelector('#' + id); }
+    function nomeCabo(t) { var c = BC.catalogo.cabo(t); return c ? c.nome : t; }
+    function tiposCabo() { return [['auto', 'Automático']].concat(BC.catalogo.cabos.map(function (c) { return [c.id, c.nome]; })); }
+
+    function vazio() { tema = { tipo: null, id: null }; corpo.innerHTML = '<h2>Item selecionado</h2><p>Nada selecionado. Clique em um dispositivo ou em um cabo para ver e mudar suas configurações.</p>'; }
+
+    function descCabo(c, deQuem) {
+      var outro = c.a[0] === deQuem ? c.b[0] : c.a[0], o = modelo.dispositivo(outro), r = modelo.taxaCabo(c);
+      return (o ? o.nome : '?') + ' · ' + nomeCabo(c.tipo) + ' · ' + c.comprimento + ' m · ' + U.fmtTaxa(r.taxa);
+    }
+
+    function dispositivo(d) {
+      tema = { tipo: 'disp', id: d.id };
+      var t = BC.catalogo.dispositivo(d.tipo), p = modelo.projeto, ligados = {};
+      p.cabos.forEach(function (c) { if (c.a[0] === d.id) ligados[c.a[1]] = c; if (c.b[0] === d.id) ligados[c.b[1]] = c; });
+      var h = '<h2>' + esc(d.nome) + '</h2><div role="tablist" aria-label="Abas do item" class="abas">' +
+        '<button type="button" role="tab" id="aba-fisico" aria-selected="' + (aba === 'fisico') + '" class="aba">Físico</button>' +
+        '<button type="button" role="tab" id="aba-config" aria-selected="' + (aba === 'config') + '" class="aba">Configuração</button></div>';
+      if (aba === 'fisico') {
+        h += '<div role="tabpanel" aria-labelledby="aba-fisico"><label for="pn-nome">Nome</label><input type="text" id="pn-nome" maxlength="30" value="' + esc(d.nome) + '">' +
+          '<label for="pn-trocar">Trocar por…</label><div class="linha"><select id="pn-trocar">' +
+          BC.catalogo.dispositivos.filter(function (x) { return x.id !== d.tipo; }).map(function (x) { return '<option value="' + x.id + '">' + esc(x.nome) + '</option>'; }).join('') +
+          '</select><button type="button" id="pn-trocar-ok" title="Troca o tipo mantendo posição e os cabos que couberem">Trocar</button></div>' +
+          '<h3>Portas</h3><ul class="portas">';
+        d.portas.forEach(function (pt) {
+          var c = ligados[pt.id];
+          h += '<li><label for="pn-nic-' + pt.id + '">Porta ' + (+pt.id.slice(1) + 1) + ' (placa)</label><select id="pn-nic-' + pt.id + '" data-porta="' + pt.id + '">' + opcoes(NICS, pt.nic) + '</select>' +
+            (c ? '<div class="cabo-info">Cabo: ' + esc(descCabo(c, d.id)) + ' <button type="button" data-cabo="' + c.id + '" class="editar-cabo">Editar cabo</button></div>' : '<div class="cabo-info suave">Livre</div>') + '</li>';
+        });
+        h += '</ul>';
+        var livre = modelo.portaLivre(d.id), outros = p.dispositivos.filter(function (x) { return x.id !== d.id && modelo.portaLivre(x.id); });
+        if (livre && outros.length) {
+          h += '<h3>Ligar a…</h3><label for="pn-lig-dest">Dispositivo</label><select id="pn-lig-dest">' + outros.map(function (x) { return '<option value="' + x.id + '">' + esc(x.nome) + '</option>'; }).join('') + '</select>' +
+            '<label for="pn-lig-tipo">Cabo</label><select id="pn-lig-tipo">' + opcoes(tiposCabo(), 'auto') + '</select><label for="pn-lig-comp">Comprimento (m)</label><input type="number" id="pn-lig-comp" min="1" max="10000" value="10">' +
+            '<button type="button" id="pn-lig-ok">Ligar</button>';
+        } else h += '<p class="suave">' + (livre ? 'Não há outro dispositivo com porta livre para ligar.' : 'Todas as portas deste dispositivo estão em uso.') + '</p>';
+        h += '<p><button type="button" id="pn-apagar">Apagar dispositivo</button></p></div>';
+      } else {
+        h += '<div role="tabpanel" aria-labelledby="aba-config"><dl><dt>Tipo</dt><dd>' + esc(t ? t.nome : d.tipo) + '</dd><dt>Camadas em que atua</dt><dd>' + (t ? t.camadas.join(', ') : '') +
+          '</dd><dt>Endereço MAC</dt><dd>' + esc(d.config.mac) + '</dd></dl><p>' + esc(t ? t.dica : '') + '</p><h3>Fila de saída por porta</h3><p class="suave">Quantos pacotes cabem esperando para sair. Fila pequena perde pacotes mais cedo.</p><ul class="portas">';
+        d.portas.forEach(function (pt) { h += '<li><label for="pn-fila-' + pt.id + '">Porta ' + (+pt.id.slice(1) + 1) + ': pacotes na fila</label><input type="number" id="pn-fila-' + pt.id + '" data-porta="' + pt.id + '" min="1" max="1000" value="' + pt.fila + '"></li>'; });
+        h += '</ul></div>';
+      }
+      corpo.innerHTML = h; ligarDispositivo(d);
+    }
+
+    function ligarDispositivo(d) {
+      function acao(f) { return function (ev) { var foco = ev.target.id; f(ev); if (modelo.dispositivo(d.id)) { dispositivo(modelo.dispositivo(d.id)); var e = foco && $(foco); if (e) e.focus(); } }; }
+      $('aba-fisico').addEventListener('click', function () { aba = 'fisico'; dispositivo(d); $('aba-fisico').focus(); });
+      $('aba-config').addEventListener('click', function () { aba = 'config'; dispositivo(d); $('aba-config').focus(); });
+      var nome = $('pn-nome');
+      if (nome) {
+        nome.addEventListener('change', function (ev) { modelo.renomear(d.id, ev.target.value); ctx.desenho.render(); dispositivo(modelo.dispositivo(d.id)); ctx.aviso('Nome alterado'); $('pn-nome').focus(); });
+        $('pn-trocar-ok').addEventListener('click', function () {
+          var tipo = $('pn-trocar').value, r = modelo.trocar(d.id, tipo);
+          ctx.desenho.render(); dispositivo(modelo.dispositivo(d.id));
+          ctx.aviso(modelo.dispositivo(d.id).nome + ' trocado' + (r.removidos ? '; ' + r.removidos + ' cabo(s) removido(s) por falta de portas' : ', cabos mantidos'));
+          $('pn-trocar').focus();
+        });
+        corpo.querySelectorAll('select[data-porta]').forEach(function (sel) {
+          sel.addEventListener('change', acao(function () { modelo.configurarPorta(d.id, sel.getAttribute('data-porta'), { nic: +sel.value }); ctx.desenho.render(); ctx.aviso('Placa alterada para ' + U.fmtTaxa(+sel.value)); }));
+        });
+        corpo.querySelectorAll('.editar-cabo').forEach(function (b) { b.addEventListener('click', function () { ctx.desenho.selecionarCabo(b.getAttribute('data-cabo')); }); });
+        var ok = $('pn-lig-ok');
+        if (ok) ok.addEventListener('click', function () {
+          try {
+            modelo.ligar(d.id, $('pn-lig-dest').value, $('pn-lig-tipo').value, +$('pn-lig-comp').value);
+            ctx.desenho.render(); dispositivo(modelo.dispositivo(d.id)); ctx.aviso('Cabo ligado');
+          } catch (e) { ctx.aviso(e.message); }
+        });
+        $('pn-apagar').addEventListener('click', function () { var n = d.nome; modelo.remover(d.id); ctx.desenho.selecionar(null); ctx.aviso(n + ' apagado'); });
+      } else {
+        corpo.querySelectorAll('input[data-porta]').forEach(function (inp) {
+          inp.addEventListener('change', function () { modelo.configurarPorta(d.id, inp.getAttribute('data-porta'), { fila: +inp.value }); dispositivo(modelo.dispositivo(d.id)); $(inp.id).focus(); ctx.aviso('Fila alterada'); });
+        });
+      }
+    }
+
+    function cabo(c) {
+      tema = { tipo: 'cabo', id: c.id };
+      var a = modelo.dispositivo(c.a[0]), b = modelo.dispositivo(c.b[0]), r = modelo.taxaCabo(c), cat = BC.catalogo.cabo(c.tipo);
+      var h = '<h2>Cabo</h2><p>' + esc(a.nome) + ' ⇄ ' + esc(b.nome) + '</p>' +
+        '<label for="pc-tipo">Tipo</label><select id="pc-tipo">' + opcoes(BC.catalogo.cabos.map(function (x) { return [x.id, x.nome]; }), c.tipo) + '</select>' +
+        '<label for="pc-comp">Comprimento (m)</label><input type="number" id="pc-comp" min="1" max="10000" value="' + c.comprimento + '">' +
+        '<dl><dt>Velocidade efetiva</dt><dd>' + U.fmtTaxa(r.taxa) + '</dd><dt>Quem limita</dt><dd>' + esc(r.limita) + '</dd></dl>';
+      if (cat && c.comprimento > cat.alcance) h += '<p class="alerta">⚠ Passou do alcance de ' + cat.alcance + ' m deste cabo: a velocidade cai e há perda de pacotes.</p>';
+      h += '<p class="suave">' + esc(cat ? cat.dica : '') + '</p><p><button type="button" id="pc-apagar">Apagar cabo</button></p>';
+      corpo.innerHTML = h;
+      $('pc-tipo').addEventListener('change', function (ev) { modelo.alterarCabo(c.id, { tipo: ev.target.value }); ctx.desenho.render(); cabo(modelo.cabo(c.id)); $('pc-tipo').focus(); ctx.aviso('Tipo de cabo alterado'); });
+      $('pc-comp').addEventListener('change', function (ev) { modelo.alterarCabo(c.id, { comprimento: ev.target.value }); ctx.desenho.render(); cabo(modelo.cabo(c.id)); $('pc-comp').focus(); ctx.aviso('Comprimento alterado'); });
+      $('pc-apagar').addEventListener('click', function () { modelo.removerCabo(c.id); ctx.desenho.selecionarCabo(null); vazio(); ctx.aviso('Cabo apagado'); });
+    }
+
+    function atual() {
+      if (tema.tipo === 'disp' && modelo.dispositivo(tema.id)) dispositivo(modelo.dispositivo(tema.id));
+      else if (tema.tipo === 'cabo' && modelo.cabo(tema.id)) cabo(modelo.cabo(tema.id));
+      else vazio();
+    }
+    vazio();
+    return { dispositivo: dispositivo, cabo: cabo, vazio: vazio, atualizar: atual };
+  }
+  BC.painel = { criar: criar };
+})();

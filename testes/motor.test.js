@@ -60,4 +60,25 @@ t('modelo: taxa do cabo e limitante', function () {
   var m = novoM(), a = m.adicionar('pc', 0, 0), i = m.adicionar('impressora', 0, 0), c = m.ligar(a.id, i.id, 'cat6', 20);
   var r = m.taxaCabo(c); assert.strictEqual(r.taxa, 1e8); assert(/Impressora1/.test(r.limita));
   var c2 = m.ligar(m.adicionar('pc', 0, 0).id, m.adicionar('pc', 0, 0).id, 'cat5e', 130); assert.strictEqual(m.taxaCabo(c2).taxa, 1e8); assert.strictEqual(m.taxaCabo(c2).limita, 'cabo'); });
+t('cabo automático escolhe pela placa e pela distância', function () {
+  assert.strictEqual(C.caboAutomatico(1e9, 1e9, 30), 'cat5e'); assert.strictEqual(C.caboAutomatico(1e10, 1e9, 30), 'cat5e');
+  assert.strictEqual(C.caboAutomatico(1e10, 1e10, 30), 'cat6a'); assert.strictEqual(C.caboAutomatico(1e9, 1e9, 200), 'fibra-multi');
+  assert.strictEqual(C.caboAutomatico(1e9, 1e9, 2000), 'fibra-mono'); });
+t('modelo: ligar automático', function () {
+  var m = novoM(), a = m.adicionar('pc', 0, 0), s = m.adicionar('switch', 0, 0), c = m.ligar(a.id, s.id, 'auto', 25.4);
+  assert.strictEqual(c.tipo, 'cat5e'); assert.strictEqual(c.comprimento, 25); });
+t('modelo: trocar hub por switch mantém cabos e nome automático', function () {
+  var m = novoM(), h = m.adicionar('hub', 0, 0), cs = [];
+  for (var i = 0; i < 5; i++) cs.push(m.ligar(m.adicionar('pc', 0, 0).id, h.id));
+  var r = m.trocar(h.id, 'switch'); assert.strictEqual(r.removidos, 0); assert.strictEqual(m.projeto.cabos.length, 5);
+  assert.strictEqual(m.dispositivo(h.id).tipo, 'switch'); assert.strictEqual(m.dispositivo(h.id).nome, 'Switch1'); assert.strictEqual(m.dispositivo(h.id).portas[0].nic, 1e9);
+  m.desfazer(); assert.strictEqual(m.dispositivo(h.id).tipo, 'hub'); });
+t('modelo: trocar por tipo com menos portas remove cabos que não cabem', function () {
+  var m = novoM(), s = m.adicionar('switch', 0, 0);
+  for (var i = 0; i < 3; i++) m.ligar(m.adicionar('pc', 0, 0).id, s.id);
+  var r = m.trocar(s.id, 'pc'); assert.strictEqual(r.removidos, 2); assert.strictEqual(m.projeto.cabos.length, 1); });
+t('modelo: editar cabo e porta', function () {
+  var m = novoM(), a = m.adicionar('pc', 0, 0), b = m.adicionar('pc', 0, 0), c = m.ligar(a.id, b.id, 'cat5e', 10);
+  m.alterarCabo(c.id, { tipo: 'cat6a', comprimento: 250.6 }); assert.strictEqual(m.cabo(c.id).tipo, 'cat6a'); assert.strictEqual(m.cabo(c.id).comprimento, 251);
+  m.configurarPorta(a.id, 'p0', { nic: 1e7, fila: 5 }); assert.strictEqual(m.taxaCabo(c).taxa, 1e7); });
 console.log(ok + ' testes passaram');
