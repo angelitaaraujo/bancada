@@ -9,7 +9,7 @@
 
   function criar(ctx) {
     var modelo = ctx.modelo, desenho = ctx.desenho, U = BC.util, P = BC.prefs, area = ctx.area, corpo = ctx.corpo;
-    var ativo = false, proj = null, sim = null, prev = null, tFim = null, alvo = 0, tela = 0, tocando = false, escalaSel = 'auto', irAoFim = false, buscando = false;
+    var bitsFio = false, ativo = false, proj = null, sim = null, prev = null, tFim = null, alvo = 0, tela = 0, tocando = false, escalaSel = 'auto', irAoFim = false, buscando = false;
     var marcas = [], texto = [], ultimoQuadro = null, ultimaUI = 0, anunciar = false, idxFluxo = {}, nomes = {}, pos = {}, cabosPorPorta = {}, cabosPorId = {};
     var camada = desenho.camada, mk = desenho.mk;
 
@@ -24,6 +24,8 @@
       '<button type="button" id="t-fim" title="Calcula e vai até o fim da simulação">⏭⏭ Ir ao fim</button>' +
       '<label for="t-vel">1 s na tela =</label><select id="t-vel" title="Quanto tempo de simulação passa a cada segundo da tela">' +
       VELOCIDADES.map(function (v) { return '<option value="' + v[0] + '">' + v[1] + (v[0] === 'auto' ? '' : ' de simulação') + '</option>'; }).join('') + '</select>' +
+      '<button type="button" id="t-pacote" title="Pausa e abre um pacote que está no cabo: mostra as camadas (também dá para clicar no pacote)">🔍 Abrir um pacote</button>' +
+      '<label class="chk"><input type="checkbox" id="t-bits"> Bits no fio</label>' +
       '<button type="button" id="t-exemplo" title="Monta uma rede de teste com um arquivo de 10 MB (provisório)">Exemplo de teste</button></div>' +
       '<div class="tempo-linha"><label for="t-barra" class="so-leitor">Posição no tempo</label><input type="range" id="t-barra" min="0" max="1000" value="0" disabled aria-valuetext="0 s">' +
       '<output id="t-hora" aria-live="off">t = 0 s</output><span id="t-prog" class="suave"></span></div>' +
@@ -77,7 +79,9 @@
     function lerp(a, b, f) { return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f }; }
     function estiloDe(fluxoId) { var i = idxFluxo[fluxoId]; return P.estiloFluxo(i === undefined ? 0 : i); }
     function simbolo(v, x, y) {
-      var st = estiloDe(v.fluxo), ack = v.tipo === 'ack' || v.tipo === 'pong', r = ack ? 4.5 : 7.5, g = mk('g', {}, camada);
+      var st = estiloDe(v.fluxo), ack = v.tipo === 'ack' || v.tipo === 'pong', r = ack ? 4.5 : 7.5, g = mk('g', { 'data-voo': v.id, 'pointer-events': 'all', style: 'cursor:pointer' }, camada);
+      if (ctx.analise && ctx.analise.pacoteAberto() === v.id) mk('circle', { cx: x, cy: y, r: r + 6, fill: 'none', stroke: 'var(--destaque)', 'stroke-width': 3 }, g);
+      mk('circle', { cx: x, cy: y, r: r + 7, fill: 'transparent' }, g);
       var atr = ack ? { fill: 'var(--painel)', stroke: st.cor, 'stroke-width': 2.2 } : { fill: 'url(#pf-' + (idxFluxo[v.fluxo] || 0) % 8 + ')', stroke: 'var(--contorno-fluxo)', 'stroke-width': 1.6 };
       if (v.retrans) atr['stroke-dasharray'] = '3 2';
       forma(st.forma, x, y, r, atr, g);
@@ -105,7 +109,15 @@
           mk('line', { x1: p0.x, y1: p0.y, x2: p1.x, y2: p1.y, stroke: 'var(--contorno-fluxo)', 'stroke-width': 2, 'stroke-dasharray': '4 3', 'stroke-linecap': 'round' }, camada);
           var m = lerp(p0, p1, 0.5), w = 44; mk('rect', { x: m.x - w / 2, y: m.y - 17, width: w, height: 15, rx: 4, fill: 'var(--painel)', stroke: 'var(--borda)' }, camada);
           var tx = mk('text', { x: m.x, y: m.y - 6, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--texto)' }, camada); tx.textContent = '×' + lista.length;
-        } else lista.forEach(function (v) {
+        } else if (bitsFio) lista.forEach(function (v) {
+          var fr = Math.max(0, Math.min(1, (tela - v.t0) / (v.prop || 1e-12))), ca = Math.max(0, Math.min(1, (tela - v.t0 - v.txDur) / (v.prop || 1e-12))), st = estiloDe(v.fluxo), p0 = lerp(A, B, ca), p1 = lerp(A, B, fr);
+          var barra = mk('g', { 'data-voo': v.id, 'pointer-events': 'all', style: 'cursor:pointer' }, camada), ackv = v.tipo === 'ack' || v.tipo === 'pong';
+          mk('line', { x1: p0.x, y1: p0.y, x2: p1.x, y2: p1.y, stroke: 'transparent', 'stroke-width': 18 }, barra);
+          mk('line', { x1: p0.x, y1: p0.y, x2: p1.x, y2: p1.y, stroke: ackv ? 'var(--painel)' : st.cor, 'stroke-width': ackv ? 5 : 9, 'stroke-linecap': 'round', opacity: 0.9 }, barra);
+          mk('line', { x1: p0.x, y1: p0.y, x2: p1.x, y2: p1.y, stroke: ackv ? st.cor : 'var(--contorno-fluxo)', 'stroke-width': ackv ? 5 : 1.6, 'stroke-dasharray': ackv ? '' : '4 3', 'stroke-linecap': 'round', fill: 'none' }, barra);
+          var tx = mk('text', { x: p1.x, y: p1.y - 8, 'text-anchor': 'middle', 'font-size': 9, 'font-weight': 700, fill: 'var(--texto)', stroke: 'var(--painel)', 'stroke-width': 2.4, 'paint-order': 'stroke' }, barra); tx.textContent = st.numero;
+        });
+        else lista.forEach(function (v) {
           var f = Math.max(0, Math.min(1, (tela - v.t0) / (v.txDur + v.prop))), p = lerp(A, B, f); simbolo(v, p.x, p.y);
         });
       });
@@ -119,6 +131,8 @@
         var rot = mk('text', { x: o.x + 9, y: o.y + 3, 'font-size': 10, fill: 'var(--texto)', stroke: 'var(--painel)', 'stroke-width': 3, 'paint-order': 'stroke' }, camada);
         rot.textContent = fila.length + (fila.length > max ? ' na fila' : '');
       });
+      var gid = ctx.analise ? ctx.analise.gargaloCabo() : null, gm = gid ? cabosPorId[gid] : null;
+      if (gm) { var ga = pos[gm.a[0]], gb = pos[gm.b[0]], gx = (ga.x + gb.x) / 2, gy = (ga.y + gb.y) / 2 - 30, gg = mk('g', {}, camada); mk('rect', { x: gx - 40, y: gy - 12, width: 80, height: 20, rx: 5, fill: 'var(--painel)', stroke: 'var(--destaque)', 'stroke-width': 2.5 }, gg); var gt = mk('text', { x: gx, y: gy + 3, 'text-anchor': 'middle', 'font-size': 11, 'font-weight': 700, fill: 'var(--texto)' }, gg); gt.textContent = '⚠ gargalo'; }
       var janela = Math.max(escala() * 1.5, 1e-9);
       marcas.forEach(function (m) {
         if (m.t > tela || tela - m.t > janela) return;
@@ -197,6 +211,7 @@
       var b = $('t-barra'); if (tFim !== null && !b.matches(':active')) { b.value = tFim > 0 ? Math.round(1000 * Math.min(1, tela / tFim)) : 0; }
       $('t-hora').textContent = 't = ' + U.fmtTempo(tela) + (tFim !== null ? ' de ' + U.fmtTempo(tFim) : '');
       b.setAttribute('aria-valuetext', U.fmtTempo(tela));
+      if (ctx.analise && sim) ctx.analise.atualizar({ med: sim.medicoes(), t: tela, terminou: sim.terminou && sim.agora >= sim.ultimoEvento });
       if (ctx.envios && sim) ctx.envios.progresso({ med: sim.medicoes(), t: tela, terminou: sim.terminou && sim.agora >= sim.ultimoEvento });
       var lista = $('t-lista'), det = $('t-registro'); if (det.open) { lista.innerHTML = ''; texto.slice().reverse().forEach(function (tx) { var li = document.createElement('li'); li.textContent = tx; lista.appendChild(li); }); }
     }
@@ -228,6 +243,17 @@
       if (!ativo || ev.key !== ' ' || /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(ev.target.tagName) || ev.target.closest && ev.target.closest('[data-id]')) return;
       ev.preventDefault(); $('t-tocar').click();
     });
+    $('t-bits').addEventListener('change', function (ev) { bitsFio = ev.target.checked; aviso(bitsFio ? 'Bits no fio: cada pacote aparece como uma barra do tamanho que ocupa no cabo' : 'Modo ponto'); });
+    var ciclo = 0;
+    function abrir(v) { tocando = false; atualizarBotoes(); ctx.analise.abrirPacote(v); }
+    $('t-pacote').addEventListener('click', function () {
+      var em = sim.estado().emVoo.filter(function (v) { return v.tipo !== 'ack' || true; }); if (!em.length) { aviso('Não há pacote no cabo agora. Use Passo e tente de novo.'); return; }
+      abrir(em[(ciclo++) % em.length]);
+    });
+    camada.addEventListener('pointerdown', function (ev) {
+      var g = ev.target.closest && ev.target.closest('[data-voo]'); if (!g || !ativo) return;
+      ev.stopPropagation(); var id = g.getAttribute('data-voo'), v = sim.estado().emVoo.filter(function (x) { return String(x.id) === id; })[0]; if (v) abrir(v);
+    }, true);
     $('t-exemplo').addEventListener('click', function () { if (ctx.exemplo) ctx.exemplo(); });
     P.ouvintes.push(function (k) { if (k === 'paleta' || k === 'tudo') definirPadroes(); if (ativo) atualizarBotoes(); });
     definirPadroes();
@@ -242,7 +268,7 @@
       aviso(proj.envios.length ? 'Vista Tempo: ' + proj.envios.length + ' envio(s). Aperte Tocar.' : 'Vista Tempo: ainda não há envios. Volte à vista Lógica e use a ferramenta Envio.');
     }
     function sair() {
-      if (!ativo) return; ativo = false; tocando = false; limpar(); ui.hidden = true; ctx.corpo.classList.remove('com-tempo'); if (ctx.envios) ctx.envios.progresso(null); sim = null; prev = null;
+      if (!ativo) return; ativo = false; tocando = false; limpar(); ui.hidden = true; ctx.corpo.classList.remove('com-tempo'); if (ctx.envios) ctx.envios.progresso(null); if (ctx.analise) { ctx.analise.fecharPacote(); ctx.analise.zerar(); } sim = null; prev = null;
     }
     function reiniciar() { if (!ativo) return; var t = alvo; proj = JSON.parse(JSON.stringify(modelo.projeto)); preparar(); criarSim(); iniciarPrevisao(); alvo = 0; }
     return { entrar: entrar, sair: sair, ativo: function () { return ativo; }, reiniciar: reiniciar, estado: function () { return { tela: tela, tFim: tFim, tocando: tocando, alvo: alvo }; },

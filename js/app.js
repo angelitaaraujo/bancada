@@ -184,7 +184,8 @@
   });
 
   /* ---------- Vistas: Lógica (editar) e Tempo (simular) ---------- */
-  var tempo = BC.tempo.criar({ modelo: modelo, desenho: desenho, aviso: aviso, area: area, corpo: document.querySelector('#painel-rodape .painel-corpo'), exemplo: exemploTeste, envios: envios });
+  var analise = BC.analise.criar({ modelo: modelo, lateral: $('lateral'), corpo: document.querySelector('#painel-rodape .painel-corpo'), aviso: aviso, fechar: function () { pn.atualizar(); } });
+  var tempo = BC.tempo.criar({ modelo: modelo, desenho: desenho, aviso: aviso, area: area, corpo: document.querySelector('#painel-rodape .painel-corpo'), exemplo: exemploTeste, envios: envios, analise: analise });
   function vista(v) {
     var sim = v === 'tempo';
     if (sim) { ferramenta('selecionar'); armar(null); fecharMenu(false); tempo.entrar(); } else tempo.sair();
@@ -197,7 +198,7 @@
   $('v-tempo').addEventListener('click', function () { vista('tempo'); });
   function bloqueado() { if (tempo.ativo()) { aviso('Volte à vista Lógica para editar a rede'); return true; } return false; }
   ['click', 'change'].forEach(function (tipo) {
-    $('lateral').addEventListener(tipo, function (ev) { if (tempo.ativo() && !(ev.target.closest && ev.target.closest('.aba'))) { ev.stopPropagation(); ev.preventDefault(); bloqueado(); } }, true);
+    $('lateral').addEventListener(tipo, function (ev) { if (tempo.ativo() && !(ev.target.closest && ev.target.closest('.aba, #pk-fechar'))) { ev.stopPropagation(); ev.preventDefault(); bloqueado(); } }, true);
   });
   function exemploTeste() {
     if (modelo.projeto.dispositivos.length) { aviso('O exemplo só monta em projeto vazio. Use Novo antes.'); return; }
@@ -248,13 +249,13 @@
   $('a-desenho').addEventListener('change', function (ev) { P.definir('desenho', +ev.target.value); });
   $('a-padrao').addEventListener('click', function () { P.padrao(); sincronizarPainel(); aviso('Preferências voltaram ao padrão'); });
   function par(a, b) {
-    [a, b].forEach(function (x) { x.addEventListener('click', function () { a.setAttribute('aria-pressed', x === a); b.setAttribute('aria-pressed', x === b); modelo.projeto.meta.modo = (x === a ? 'tecnico' : 'graduacao'); }); });
+    [a, b].forEach(function (x) { x.addEventListener('click', function () { a.setAttribute('aria-pressed', x === a); b.setAttribute('aria-pressed', x === b); modelo.projeto.meta.modo = (x === a ? 'tecnico' : 'graduacao'); analise.modoMudou(); aviso(x === a ? 'Modo Técnico: diagnóstico' : 'Modo Graduação: previsão e fórmulas'); }); });
   }
   par($('modo-tecnico'), $('modo-graduacao'));
   var un = $('unidade');
   un.addEventListener('click', function () {
     var bits = un.getAttribute('aria-pressed') !== 'true';
     un.setAttribute('aria-pressed', bits); un.textContent = bits ? 'bits' : 'bytes';
-    BC.emBits = bits; aviso('Tamanhos em ' + (bits ? 'bits' : 'bytes'));
+    BC.emBits = bits; envios.lista(); analise.modoMudou(); aviso('Tamanhos em ' + (bits ? 'bits' : 'bytes'));
   });
 })();

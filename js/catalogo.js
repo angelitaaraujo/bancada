@@ -64,7 +64,42 @@
     return c <= 100 ? 'cat5e' : c <= 300 ? 'fibra-multi' : 'fibra-mono';
   }
 
+
+  /* Ficha de camadas por comportamento: o que o equipamento faz em cada camada e que dados guarda. */
+  var CAMADAS = [
+    { n: 1, osi: 'Física', tcp: 'Acesso à rede', nome: 'sinal no cabo' },
+    { n: 2, osi: 'Enlace', tcp: 'Acesso à rede', nome: 'quadro e endereço MAC' },
+    { n: 3, osi: 'Rede', tcp: 'Internet', nome: 'pacote e endereço IP' },
+    { n: 4, osi: 'Transporte', tcp: 'Transporte', nome: 'TCP e UDP, portas' },
+    { n: 5, osi: 'Aplicação', tcp: 'Aplicação', nome: 'o programa e os dados' }
+  ];
+  var FICHAS = {
+    host: { 1: ['Transforma bits em sinal e sinal em bits pela placa de rede.', 'Velocidade da placa (10 Mb/s a 10 Gb/s).'],
+      2: ['Monta o quadro com o MAC de origem e de destino e ignora quadros de outros.', 'Endereço MAC da placa.'],
+      3: ['Põe o endereço IP de origem e de destino e escolhe a saída (gateway).', 'Endereço IP, máscara, gateway (fase 2).'],
+      4: ['Divide o arquivo em segmentos (TCP) ou manda datagramas soltos (UDP); TCP confirma e reenvia.', 'Janela de congestionamento, números de sequência, portas.'],
+      5: ['O programa que pede ou entrega os dados (arquivo, ping, voz).', 'Os dados do usuário.'] },
+    hub: { 1: ['Repete cada sinal que chega para todas as outras portas. Não entende endereços.', 'Nada: não guarda tabela.'] },
+    switch: { 1: ['Recebe e transmite os sinais em cada porta, com a velocidade da porta.', 'Velocidade de cada porta.'],
+      2: ['Lê o MAC de destino. Aprende em que porta cada MAC está, encaminha só para a porta certa ou inunda se não conhece.', 'Tabela de endereços MAC (MAC → porta) e fila de saída por porta.'] },
+    roteador: { 1: ['Recebe e transmite sinais em cada interface.', 'Velocidade das interfaces.'],
+      2: ['Recebe o quadro e monta outro novo na saída, com os MACs do próximo salto.', 'MAC de cada interface.'],
+      3: ['Lê o IP de destino, decide a próxima interface pela tabela de rotas e diminui o TTL.', 'Tabela de rotas (fase 2) e TTL.'] }
+  };
+  FICHAS['roteador-domestico'] = Object.assign({}, FICHAS.roteador, {
+    4: ['Faz NAT: troca IP e porta de dentro pelo IP público e guarda a correspondência.', 'Tabela NAT (fase 2).'],
+    5: ['Oferece serviços simples: DHCP para dar endereços e DNS para a rede de casa.', 'Faixa DHCP, servidor DNS (fase 2).'] });
+  function ficha(tipoId) {
+    var t = porId(dispositivos, tipoId); if (!t) return [];
+    var f = FICHAS[t.comportamento === 'roteador' && t.id === 'roteador-domestico' ? 'roteador-domestico' : t.comportamento] || {};
+    return CAMADAS.map(function (c) {
+      var atua = t.camadas.indexOf(c.n) >= 0, x = f[c.n];
+      return { n: c.n, osi: c.osi, tcp: c.tcp, nome: c.nome, atua: atua, funcao: atua && x ? x[0] : 'Não atua nesta camada: passa adiante sem olhar.', dados: atua && x ? x[1] : '' };
+    });
+  }
+
   BC.catalogo = {
+    ficha: ficha, CAMADAS: CAMADAS,
     caboAutomatico: caboAutomatico,
     dispositivos: dispositivos, cabos: cabos, VELOCIDADE_SINAL: VELOCIDADE_SINAL,
     dispositivo: function (id) { return porId(dispositivos, id); },
