@@ -186,3 +186,10 @@ table.med th, table.med td { border: 1px solid var(--borda); padding: .25rem .4r
 .diag { margin: .2rem 0; padding-left: 1.2rem; }
 .tempo-linha .chk { display: inline-flex; align-items: center; gap: .3rem; min-height: 44px; }
 .envelope li { background: var(--painel); border-left: 6px solid var(--acento); }
+
+#exemplos { width: min(460px, calc(100vw - 1.2rem)); left: .6rem; right: auto; }
+.ex-lista { list-style: none; padding: 0; display: grid; gap: .6rem; }
+.ex-lista li { border: 1px solid var(--borda); border-radius: 8px; padding: .5rem .7rem; font-size: .9rem; }
+#comparar { flex: 1 1 100%; color: var(--texto); }
+#comparar summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 700; }
+#comparar .linha { display: flex; flex-wrap: wrap; gap: .4rem; }

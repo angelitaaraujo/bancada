@@ -26,7 +26,7 @@
       VELOCIDADES.map(function (v) { return '<option value="' + v[0] + '">' + v[1] + (v[0] === 'auto' ? '' : ' de simulação') + '</option>'; }).join('') + '</select>' +
       '<button type="button" id="t-pacote" title="Pausa e abre um pacote que está no cabo: mostra as camadas (também dá para clicar no pacote)">🔍 Abrir um pacote</button>' +
       '<label class="chk"><input type="checkbox" id="t-bits"> Bits no fio</label>' +
-      '<button type="button" id="t-exemplo" title="Monta uma rede de teste com um arquivo de 10 MB (provisório)">Exemplo de teste</button></div>' +
+      '</div>' +
       '<div class="tempo-linha"><label for="t-barra" class="so-leitor">Posição no tempo</label><input type="range" id="t-barra" min="0" max="1000" value="0" disabled aria-valuetext="0 s">' +
       '<output id="t-hora" aria-live="off">t = 0 s</output><span id="t-prog" class="suave"></span></div>' +
       '<details id="t-registro"><summary>Registro de eventos (texto)</summary><label><input type="checkbox" id="t-voz"> Anunciar descartes, colisões e fim a leitores de tela</label><ol id="t-lista" class="registro" reversed></ol></details>';
@@ -254,7 +254,6 @@
       var g = ev.target.closest && ev.target.closest('[data-voo]'); if (!g || !ativo) return;
       ev.stopPropagation(); var id = g.getAttribute('data-voo'), v = sim.estado().emVoo.filter(function (x) { return String(x.id) === id; })[0]; if (v) abrir(v);
     }, true);
-    $('t-exemplo').addEventListener('click', function () { if (ctx.exemplo) ctx.exemplo(); });
     P.ouvintes.push(function (k) { if (k === 'paleta' || k === 'tudo') definirPadroes(); if (ativo) atualizarBotoes(); });
     definirPadroes();
 

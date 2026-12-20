@@ -185,7 +185,7 @@
 
   /* ---------- Vistas: Lógica (editar) e Tempo (simular) ---------- */
   var analise = BC.analise.criar({ modelo: modelo, lateral: $('lateral'), corpo: document.querySelector('#painel-rodape .painel-corpo'), aviso: aviso, fechar: function () { pn.atualizar(); } });
-  var tempo = BC.tempo.criar({ modelo: modelo, desenho: desenho, aviso: aviso, area: area, corpo: document.querySelector('#painel-rodape .painel-corpo'), exemplo: exemploTeste, envios: envios, analise: analise });
+  var tempo = BC.tempo.criar({ modelo: modelo, desenho: desenho, aviso: aviso, area: area, corpo: document.querySelector('#painel-rodape .painel-corpo'), envios: envios, analise: analise });
   function vista(v) {
     var sim = v === 'tempo';
     if (sim) { ferramenta('selecionar'); armar(null); fecharMenu(false); tempo.entrar(); } else tempo.sair();
@@ -200,15 +200,23 @@
   ['click', 'change'].forEach(function (tipo) {
     $('lateral').addEventListener(tipo, function (ev) { if (tempo.ativo() && !(ev.target.closest && ev.target.closest('.aba, #pk-fechar'))) { ev.stopPropagation(); ev.preventDefault(); bloqueado(); } }, true);
   });
-  function exemploTeste() {
-    if (modelo.projeto.dispositivos.length) { aviso('O exemplo só monta em projeto vazio. Use Novo antes.'); return; }
-    vista('logica');
-    var a = modelo.adicionar('pc', 380, 220), s = modelo.adicionar('switch', 560, 220), b = modelo.adicionar('pc', 740, 220);
-    modelo.ligar(a.id, s.id, 'cat6', 20); var cb = modelo.ligar(s.id, b.id, 'cat6', 20);
-    modelo.configurarPorta(b.id, 'p0', { nic: 1e8 }); modelo.configurarPorta(s.id, cb.a[1], { fila: 16 });
-    modelo.adicionarEnvio({ tipo: 'arquivo', de: a.id, para: b.id, tamanho: 10e6 });
-    desenho.render(); desenho.ajustar(); vista('tempo');
-  }
+  /* ---------- Exemplos e Comparar ---------- */
+  var exPainel = el('section', { id: 'exemplos', 'class': 'acess', role: 'region', 'aria-labelledby': 'ex-t', hidden: '' });
+  exPainel.innerHTML = '<h2 id="ex-t">Exemplos</h2><p class="suave">Escolha um exemplo para abrir. A rede atual é trocada, mas dá para desfazer logo em seguida.</p><ul class="ex-lista"></ul><div class="linha"><button type="button" id="ex-fechar">Fechar</button></div>';
+  document.body.appendChild(exPainel);
+  BC.exemplos.lista.forEach(function (x) {
+    var li = el('li', {}, '<strong>' + esc(x.nome) + '</strong> <span class="suave">(' + esc(x.nivel) + ')</span><br>' + esc(x.descricao) + '<br>');
+    var b = el('button', { type: 'button' }, 'Abrir este exemplo'); li.appendChild(b); exPainel.querySelector('.ex-lista').appendChild(li);
+    b.addEventListener('click', function () {
+      if (bloqueado()) return;
+      modelo.carregar(x.montar()); desenho.selecionar(null); desenho.render(); desenho.ajustar(); exemplos(false); aviso('Exemplo aberto: ' + x.nome);
+    });
+  });
+  function exemplos(abrir) { exPainel.hidden = !abrir; $('b-exemplos').setAttribute('aria-expanded', abrir); if (abrir) exPainel.querySelector('button').focus(); else $('b-exemplos').focus(); }
+  $('b-exemplos').addEventListener('click', function () { exemplos(exPainel.hidden); });
+  $('ex-fechar').addEventListener('click', function () { exemplos(false); });
+  exPainel.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') { ev.stopPropagation(); exemplos(false); } });
+  BC.comparar.criar({ modelo: modelo, aviso: aviso, corpo: document.querySelector('#painel-rodape .painel-corpo') });
 
   /* ---------- Menu em telas estreitas ---------- */
   $('b-menu').addEventListener('click', function () {
