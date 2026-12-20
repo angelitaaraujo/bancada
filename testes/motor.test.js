@@ -151,4 +151,47 @@ t('motor: avancarAte respeita o tempo e o orçamento; estado mostra pacotes em v
   m.projeto.envios.push({ id: 'e1', tipo: 'pacote', de: a.id, para: b.id, tamanho: 1500 });
   var sim = BC.motor.criar(m.projeto); sim.avancarAte(4e-6); var st = sim.estado(); assert.strictEqual(st.emVoo.length, 1); assert.strictEqual(sim.medicoes().fluxos.e1.entregues, 0);
   var r = sim.avancarAte(1, 1); assert.strictEqual(r.parou, 'orcamento'); sim.avancarAte(1); assert.strictEqual(sim.medicoes().fluxos.e1.entregues, 1); assert.strictEqual(sim.estado().emVoo.length, 0); });
+
+/* ---------- TCP, arquivo, rajadas, CSV ---------- */
+function par100(fila, nicRapida) {
+  var m = rede(), a = m.adicionar('pc', 0, 0), s = m.adicionar('switch', 0, 0), b = m.adicionar('pc', 0, 0), ca = m.ligar(a.id, s.id, 'cat6', 10), cb = m.ligar(s.id, b.id, 'cat6', 10);
+  m.configurarPorta(b.id, 'p0', { nic: 1e8 }); if (!nicRapida) m.configurarPorta(a.id, 'p0', { nic: 1e8 });
+  if (fila) m.configurarPorta(s.id, cb.a[1], { fila: fila });
+  m.projeto.envios.push({ id: 'e1', tipo: 'arquivo', de: a.id, para: b.id, tamanho: 10e6, inicio: 0 }); return m;
+}
+t('tcp: 10 MB a 100 Mb/s sem perda leva cerca de 0,82 s', function () {
+  var f = rodar(par100(0, false)).medicoes().fluxos.e1;
+  assert.strictEqual(f.bytesEntregues, 10e6); assert.strictEqual(f.retransmissoes, 0); assert.strictEqual(f.timeouts, 0); assert.strictEqual(f.perdidos, 0);
+  assert(f.tempoTotal > 0.80 && f.tempoTotal < 0.86, 'tempo ' + f.tempoTotal); assert(f.vazao > 9.5e7 && f.vazao < 1e8, 'vazão ' + f.vazao); assert.strictEqual(f.enviados, f.entregues); });
+t('tcp: placa de 1 Gb/s com gargalo de 100 Mb/s e fila pequena perde, retransmite e entrega tudo', function () {
+  var f = rodar(par100(8, true), 600).medicoes().fluxos.e1;
+  assert.strictEqual(f.bytesEntregues, 10e6, 'entregou ' + f.bytesEntregues); assert(f.perdas['fila cheia'] > 0); assert(f.retransmissoes > 0);
+  assert(f.vazao < 1e8 && f.vazao > 2e7, 'vazão ' + f.vazao); assert(f.serieCwnd.length > 5); assert(f.concluidoEm >= f.ultimaEntrega); });
+t('tcp: fila grande evita perdas mas aumenta o atraso', function () {
+  var peq = rodar(par100(8, true), 600).medicoes().fluxos.e1, gra = rodar(par100(1000, true), 600).medicoes().fluxos.e1;
+  assert(gra.atrasoMedio > peq.atrasoMedio, 'atraso grande ' + gra.atrasoMedio + ' pequeno ' + peq.atrasoMedio); assert(gra.retransmissoes <= peq.retransmissoes); });
+t('tcp: com erro no cabo ainda entrega tudo (timeout e retransmissão) e é determinístico', function () {
+  function um() { var m = rede(), a = m.adicionar('pc', 0, 0), b = m.adicionar('pc', 0, 0); m.ligar(a.id, b.id, 'cat5e', 140);
+    m.projeto.envios.push({ id: 'e1', tipo: 'arquivo', de: a.id, para: b.id, tamanho: 300000 }); return rodar(m, 600).medicoes().fluxos.e1; }
+  var f = um(); assert.strictEqual(f.bytesEntregues, 300000); assert(f.retransmissoes > 0); assert.strictEqual(JSON.stringify(f), JSON.stringify(um())); });
+t('tcp: arquivo pequeno (1 segmento) e arquivo exato em múltiplos do MSS', function () {
+  var m = rede(), a = m.adicionar('pc', 0, 0), b = m.adicionar('pc', 0, 0); m.ligar(a.id, b.id);
+  m.projeto.envios.push({ id: 'p', tipo: 'arquivo', de: a.id, para: b.id, tamanho: 100 }, { id: 'q', tipo: 'arquivo', de: a.id, para: b.id, tamanho: 1460 * 4, inicio: 1 });
+  var f = rodar(m).medicoes().fluxos; assert.strictEqual(f.p.bytesEntregues, 100); assert.strictEqual(f.q.bytesEntregues, 5840); assert.strictEqual(f.q.entregues, 4); });
+t('rajadas: N pacotes a cada T segundos', function () {
+  var m = rede(), a = m.adicionar('pc', 0, 0), b = m.adicionar('pc', 0, 0); m.ligar(a.id, b.id);
+  m.projeto.envios.push({ id: 'r', tipo: 'rajadas', de: a.id, para: b.id, pacotes: 6, rajadas: 3, intervalo: 0.05 });
+  var f = rodar(m).medicoes().fluxos.r; assert.strictEqual(f.enviados, 18); assert.strictEqual(f.entregues, 18); });
+t('medições: série da fila e vazão no tempo', function () {
+  var sim = rodar(par100(1000, true), 600), med = sim.medicoes(), portas = Object.keys(med.portas).filter(function (k) { return med.portas[k].filaMax > 50; });
+  assert(portas.length > 0, 'esperava uma fila grande'); var serie = med.portas[portas[0]].serie; assert(serie.length > 3);
+  var v = BC.motor.vazaoNoTempo(med.fluxos.e1.serieEntrega, 0.1); assert(v.length >= 8); assert(Math.max.apply(null, v.map(function (x) { return x[1]; })) < 1.05e8); });
+t('csv: separador ; e vírgula decimal, duas tabelas', function () {
+  var txt = BC.motor.csv(rodar(par100(0, false)).medicoes()), linhas = txt.trim().split('\r\n');
+  assert(/^envio;enviados;/.test(linhas[0])); assert(/^e1;6850;6850;0;/.test(linhas[1]), linhas[1]); assert(linhas[1].indexOf(',') > 0); assert(txt.indexOf('porta;fila maxima') > 0); });
+t('desempenho: arquivo de 100 MB a 1 Gb/s roda em poucos segundos', function () {
+  var m = rede(), a = m.adicionar('pc', 0, 0), s = m.adicionar('switch', 0, 0), b = m.adicionar('pc', 0, 0); m.ligar(a.id, s.id, 'cat6', 10); m.ligar(s.id, b.id, 'cat6', 10);
+  m.projeto.envios.push({ id: 'g', tipo: 'arquivo', de: a.id, para: b.id, tamanho: 100e6 });
+  var t0 = Date.now(), sim = BC.motor.criar(m.projeto, { limiteRegistro: 1000 }); sim.rodarAteFim(600); var f = sim.medicoes().fluxos.g;
+  assert.strictEqual(f.bytesEntregues, 100e6); assert(Date.now() - t0 < 8000, 'demorou ' + (Date.now() - t0) + ' ms'); assert(f.tempoTotal > 0.8 && f.tempoTotal < 0.86, 'tempo ' + f.tempoTotal); });
 console.log(ok + ' testes passaram');

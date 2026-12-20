@@ -5,7 +5,7 @@
   var BC = raiz.BC = raiz.BC || {};
   var C = function () { return BC.catalogo; };
 
-  var TAM_ACK = 64, TAM_PING = 64, TAM_UDP = 1000, JAM_BITS = 32, SLOT_BITS = 512, MAX_TENTATIVAS = 16;
+  var TAM_ACK = 64, TAM_PING = 64, TAM_UDP = 1000, MSS = 1460, CAB_TCP = 40, MAX_PONTOS = 4000, JAM_BITS = 32, SLOT_BITS = 512, MAX_TENTATIVAS = 16;
 
   function criar(projeto, opcoes) {
     opcoes = opcoes || {};
@@ -22,7 +22,7 @@
       disp[d.id] = { id: d.id, nome: d.nome, tipo: d.tipo, comp: t.comportamento, mac: d.config.mac, portas: [], tabela: {} };
       d.portas.forEach(function (p) {
         var port = { chave: d.id + '/' + p.id, dev: d.id, pid: p.id, nic: p.nic, fila: p.fila, fifo: [], ocupada: false, enlace: null, par: null, dom: null,
-          mac: t.comportamento === 'roteador' ? d.id + '/' + p.id : d.config.mac, tentativas: 0, st: { filaMax: 0, descartes: 0, colisoes: 0, enviados: 0 } };
+          mac: t.comportamento === 'roteador' ? d.id + '/' + p.id : d.config.mac, tentativas: 0, serie: [[0, 0]], espera: [], st: { filaMax: 0, descartes: 0, colisoes: 0, enviados: 0 } };
         portas[port.chave] = port; disp[d.id].portas.push(port);
       });
     });
@@ -116,8 +116,15 @@
     })();
 
     /* ---------- Medições ---------- */
+    function ponto(arr, t, v) {
+      var u = arr[arr.length - 1];
+      if (u && u[0] === t) { u[1] = v; return; }
+      if (u && u[1] === v && arr.length > 1 && arr[arr.length - 2][1] === v) { u[0] = t; return; }
+      arr.push([t, v]);
+      if (arr.length > MAX_PONTOS) { var n = []; for (var i = 0; i < arr.length; i += 2) n.push(arr[i]); if (n[n.length - 1] !== arr[arr.length - 1]) n.push(arr[arr.length - 1]); arr.length = 0; Array.prototype.push.apply(arr, n); }
+    }
     function fluxo(id) {
-      return fluxos[id] || (fluxos[id] = { id: id, enviados: 0, entregues: 0, bytesEntregues: 0, perdas: {}, atrasoSoma: 0, atrasoMin: Infinity, atrasoMax: 0, primeiroEnvio: null, ultimaEntrega: null, rtts: [] });
+      return fluxos[id] || (fluxos[id] = { id: id, retransmissoes: 0, timeouts: 0, concluidoEm: null, serieCwnd: [], serieEntrega: [[0, 0]], enviados: 0, entregues: 0, bytesEntregues: 0, perdas: {}, atrasoSoma: 0, atrasoMin: Infinity, atrasoMax: 0, primeiroEnvio: null, ultimaEntrega: null, rtts: [] });
     }
     function descartar(q, motivo, p) {
       var f = fluxo(q.fluxo); f.perdas[motivo] = (f.perdas[motivo] || 0) + 1;
@@ -127,11 +134,15 @@
 
     /* ---------- Transmissão ---------- */
     function clonar(q, mudar) { var n = {}; for (var k in q) n[k] = q[k]; for (var m in mudar) n[m] = mudar[m]; return n; }
+    function tirar(p) {
+      p.fifo.shift(); ponto(p.serie, agora, p.fifo.length);
+      if (p.espera.length) { var w = p.espera; p.espera = []; w.forEach(function (f) { f(); }); }
+    }
     function enfileirar(p, q) {
       if (!p.enlace) return descartar(q, 'porta sem cabo', p);
       if (p.enlace.taxa <= 0) return descartar(q, 'cabo fora de alcance', p);
       if (p.fifo.length >= p.fila) return descartar(q, 'fila cheia', p);
-      p.fifo.push(q);
+      p.fifo.push(q); ponto(p.serie, agora, p.fifo.length);
       if (p.fifo.length > p.st.filaMax) p.st.filaMax = p.fifo.length;
       log('enfileirou', { pacote: q.id, fluxo: q.fluxo, onde: p.chave, fila: p.fifo.length });
       if (!p.ocupada) iniciar(p);
@@ -142,7 +153,7 @@
       var q = p.fifo[0], e = p.enlace, dur = q.tamanho * 8 / e.taxa, t0 = agora, destino = p.par;
       var vid = ++idPacote + 'v'; voo[vid] = { id: q.id, fluxo: q.fluxo, tipo: q.tipo, tamanho: q.tamanho, enlace: e.id, de: p.chave, para: destino.chave, t0: t0, txDur: dur, prop: e.prop, seq: q.seq };
       log('tx', { pacote: q.id, fluxo: q.fluxo, onde: p.chave, dur: dur });
-      agendar(t0 + dur, function () { p.fifo.shift(); p.ocupada = false; p.st.enviados++; if (p.fifo.length) iniciar(p); });
+      agendar(t0 + dur, function () { tirar(p); p.ocupada = false; p.st.enviados++; if (p.fifo.length) iniciar(p); });
       agendar(t0 + dur + e.prop, function () {
         delete voo[vid];
         if (e.perdaErro > 0 && rng() < e.perdaErro) return descartar(q, 'erro no cabo', p);
@@ -185,7 +196,7 @@
         if (tx.colidiu) {
           p.tentativas++; p.st.colisoes++;
           if (p.tentativas > MAX_TENTATIVAS) {
-            p.fifo.shift(); p.tentativas = 0; p.ocupada = false; descartar(tx.q, 'excesso de colisões', p);
+            tirar(p); p.tentativas = 0; p.ocupada = false; descartar(tx.q, 'excesso de colisões', p);
             if (p.fifo.length) iniciar(p);
             return;
           }
@@ -194,7 +205,7 @@
           agendar(agora + espera, function () { tentarHub(p); });
           return;
         }
-        p.fifo.shift(); p.tentativas = 0; p.ocupada = false; p.st.enviados++;
+        tirar(p); p.tentativas = 0; p.ocupada = false; p.st.enviados++;
         dom.membros.forEach(function (m) {
           if (m === p) return;
           agendar(tx.fim + dom.prop(p, m), function () { if (tx.colidiu) return; if (m.enlace && m.enlace.perdaErro > 0 && rng() < m.enlace.perdaErro) return descartar(tx.q, 'erro no cabo', m); receber(m, clonar(tx.q)); });
@@ -230,6 +241,7 @@
     function hostRecebe(h, q) {
       if (q.destino !== h.id) return descartar(q, 'destino errado', null);
       var f = fluxo(q.fluxo);
+      if (q.proto === 'tcp') { if (q.tipo === 'ack') tcpAck(q, f); else tcpDados(h, q, f); return; }
       if (q.tipo === 'pong') { var rtt = agora - q.t0; f.rtts.push(rtt); log('pong', { fluxo: q.fluxo, rtt: rtt }); return; }
       entregue(q, f);
       if (q.tipo === 'ping') enviar(h.id, q.origem, { fluxo: q.fluxo, tipo: 'pong', tamanho: TAM_PING, t0: q.t0, seq: q.seq, semContar: true });
@@ -237,13 +249,13 @@
     function entregue(q, f) {
       f.entregues++; f.bytesEntregues += q.tamanho; f.ultimaEntrega = agora;
       var at = agora - q.tCriacao; f.atrasoSoma += at; if (at < f.atrasoMin) f.atrasoMin = at; if (at > f.atrasoMax) f.atrasoMax = at;
-      log('entregue', { pacote: q.id, fluxo: q.fluxo, atraso: at });
+      log('entregue', { pacote: q.id, fluxo: q.fluxo, atraso: at }); ponto(f.serieEntrega, agora, f.bytesEntregues);
     }
 
     /* Envia um pacote do host `de` para o host `para` (decide o próximo salto pelo modo automático). */
     function enviar(de, para, base) {
       var h = disp[de], rt = rotas[para], f = fluxo(base.fluxo);
-      var q = { id: ++idPacote, fluxo: base.fluxo, seq: base.seq || 0, tipo: base.tipo, tamanho: base.tamanho, origem: de, destino: para, l2src: null, l2dst: null, ttl: 64, tCriacao: agora, t0: base.t0 !== undefined ? base.t0 : agora };
+      var q = { id: ++idPacote, fluxo: base.fluxo, seq: base.seq || 0, tipo: base.tipo, tamanho: base.tamanho, origem: de, destino: para, l2src: null, l2dst: null, ttl: 64, tCriacao: agora, t0: base.t0 !== undefined ? base.t0 : agora, proto: base.proto || null, carga: base.carga || base.tamanho };
       if (!base.semContar) { f.enviados++; if (f.primeiroEnvio === null) f.primeiroEnvio = agora; }
       var saida = h.portas.filter(function (p) { return p.enlace && seg[p.chave]; })[0];
       if (!saida || !rt) return descartar(q, saida ? 'sem rota' : 'porta sem cabo', saida || null);
@@ -263,12 +275,93 @@
       enfileirar(saida, q);
     }
 
+    function portaSaida(id) { return disp[id].portas.filter(function (p) { return p.enlace && seg[p.chave]; })[0] || null; }
+
+    /* ---------- TCP simplificado: partida lenta, prevenção de congestionamento, 3 ACKs duplicados, RTO com Karn ---------- */
+    var tcps = {}, tcpr = {};
+    function armar(s) {
+      s.tok++; var tok = s.tok; s.timerAtivo = true;
+      agendar(agora + s.rto, function () { if (tok !== s.tok || s.fim !== null) return; tcpTimeout(s); });
+    }
+    function enviarSegmento(s, seq) {
+      var carga = Math.min(MSS, s.tamanho - (seq - 1) * MSS), retrans = seq <= s.max, f = fluxo(s.id);
+      if (retrans) { f.retransmissoes++; s.retrans[seq] = true; log('retransmissao', { fluxo: s.id, seq: seq }); } else s.max = seq;
+      s.envio[seq] = agora;
+      enviar(s.de, s.para, { fluxo: s.id, tipo: 'dados', proto: 'tcp', seq: seq, tamanho: carga + CAB_TCP, carga: carga, semContar: retrans });
+      if (!s.timerAtivo) armar(s);
+    }
+    function tcpEnviar(s) {
+      if (s.fim !== null) return;
+      var porta = portaSaida(s.de);
+      while (s.prox <= s.total && s.prox - s.base < Math.min(Math.floor(s.cwnd), s.janela)) {
+        if (porta && porta.fifo.length >= porta.fila) {
+          if (!s.esperando) { s.esperando = true; porta.espera.push(function () { s.esperando = false; tcpEnviar(s); }); }
+          return;
+        }
+        enviarSegmento(s, s.prox); s.prox++;
+      }
+    }
+    function tcpTimeout(s) {
+      var f = fluxo(s.id);
+      s.ssthresh = Math.max(2, s.cwnd / 2); s.cwnd = 1; s.dup = 0; s.prox = s.base; s.rto = Math.min(s.rto * 2, 60); f.timeouts++;
+      ponto(f.serieCwnd, agora, s.cwnd); log('timeout', { fluxo: s.id, base: s.base });
+      armar(s); tcpEnviar(s);
+    }
+    function tcpAck(q, f) {
+      var s = tcps[q.fluxo]; if (!s || s.fim !== null) return;
+      var ack = q.seq;
+      if (ack > s.base) {
+        var amostra = ack - 1;
+        if (!s.retrans[amostra] && s.envio[amostra] !== undefined) {
+          var rtt = agora - s.envio[amostra];
+          if (s.srtt === null) { s.srtt = rtt; s.rttvar = rtt / 2; } else { s.rttvar = 0.75 * s.rttvar + 0.25 * Math.abs(s.srtt - rtt); s.srtt = 0.875 * s.srtt + 0.125 * rtt; }
+          s.rto = Math.max(s.rtoMin, s.srtt + 4 * s.rttvar);
+        }
+        for (var i = s.base; i < ack; i++) { delete s.envio[i]; delete s.retrans[i]; if (s.cwnd < s.ssthresh) s.cwnd += 1; else s.cwnd += 1 / s.cwnd; }
+        s.base = ack; s.dup = 0; if (s.prox < s.base) s.prox = s.base;
+        ponto(f.serieCwnd, agora, s.cwnd);
+        if (s.base > s.total) { s.fim = agora; f.concluidoEm = agora; s.tok++; log('arquivo-concluido', { fluxo: s.id }); return; }
+        armar(s); tcpEnviar(s);
+      } else if (ack === s.base) {
+        s.dup++;
+        if (s.dup === 3) {
+          s.ssthresh = Math.max(2, s.cwnd / 2); s.cwnd = s.ssthresh; ponto(f.serieCwnd, agora, s.cwnd);
+          log('retransmissao-rapida', { fluxo: s.id, seq: s.base });
+          enviarSegmento(s, s.base); armar(s);
+        }
+      }
+    }
+    function tcpDados(h, q, f) {
+      var r = tcpr[q.fluxo]; if (!r) return;
+      if (q.seq >= r.exp && !r.buf[q.seq]) {
+        f.entregues++; f.bytesEntregues += q.carga; f.ultimaEntrega = agora;
+        var at = agora - q.tCriacao; f.atrasoSoma += at; if (at < f.atrasoMin) f.atrasoMin = at; if (at > f.atrasoMax) f.atrasoMax = at;
+        ponto(f.serieEntrega, agora, f.bytesEntregues);
+        if (q.seq === r.exp) { r.exp++; while (r.buf[r.exp]) { delete r.buf[r.exp]; r.exp++; } } else r.buf[q.seq] = 1;
+      }
+      enviar(h.id, q.origem, { fluxo: q.fluxo, tipo: 'ack', proto: 'tcp', seq: r.exp, tamanho: TAM_ACK, semContar: true });
+    }
+    function iniciarArquivo(e, id) {
+      var f = fluxo(id), total = Math.max(1, Math.ceil(e.tamanho / MSS));
+      var s = tcps[id] = { id: id, de: e.de, para: e.para, tamanho: e.tamanho, total: total, base: 1, prox: 1, max: 0, cwnd: e.cwndInicial || 10, ssthresh: 1e9, dup: 0,
+        srtt: null, rttvar: 0, rto: e.rtoInicial || 0.2, rtoMin: e.rtoMin || 0.01, tok: 0, timerAtivo: false, envio: {}, retrans: {}, janela: e.janela || 1000, fim: null, esperando: false };
+      tcpr[id] = { exp: 1, buf: {} };
+      f.tcp = true; f.tamanhoArquivo = e.tamanho; f.segmentos = total; /* enviados conta segmentos novos; retransmissões à parte */
+      f.primeiroEnvio = agora; ponto(f.serieCwnd, agora, s.cwnd);
+      log('arquivo-inicio', { fluxo: id, bytes: e.tamanho, segmentos: total });
+      tcpEnviar(s);
+    }
+
     /* ---------- Envios do projeto (fase 1: pacote único, ping, fluxo UDP contínuo) ---------- */
     (projeto.envios || []).forEach(function (e, i) {
       var id = e.id || ('e' + (i + 1)); fluxo(id);
       var t0 = e.inicio || 0;
       if (e.tipo === 'pacote') agendar(t0, function () { enviar(e.de, e.para, { fluxo: id, tipo: 'dados', tamanho: e.tamanho || TAM_UDP }); });
-      else if (e.tipo === 'ping') {
+      else if (e.tipo === 'arquivo') agendar(t0, function () { iniciarArquivo(e, id); });
+      else if (e.tipo === 'rajadas') {
+        var nr = e.rajadas || 5, np = e.pacotes || 10, tp = e.tamanhoPacote || TAM_UDP, ivr = e.intervalo || 0.1;
+        for (var b = 0; b < nr; b++) (function (b) { agendar(t0 + b * ivr, function () { for (var k = 0; k < np; k++) enviar(e.de, e.para, { fluxo: id, tipo: 'dados', tamanho: tp, seq: b * np + k + 1 }); }); })(b);
+      } else if (e.tipo === 'ping') {
         var n = e.repeticoes || 1, iv = e.intervalo || 1;
         for (var k = 0; k < n; k++) (function (k) { agendar(t0 + k * iv, function () { enviar(e.de, e.para, { fluxo: id, tipo: 'ping', tamanho: TAM_PING, seq: k + 1 }); }); })(k);
       } else if (e.tipo === 'fluxo') {
@@ -297,9 +390,11 @@
         var f = fluxos[id], dur = f.ultimaEntrega !== null && f.primeiroEnvio !== null ? f.ultimaEntrega - f.primeiroEnvio : 0;
         out.fluxos[id] = { enviados: f.enviados, entregues: f.entregues, bytesEntregues: f.bytesEntregues, perdas: f.perdas, perdidos: Object.keys(f.perdas).reduce(function (s, k) { return s + f.perdas[k]; }, 0),
           atrasoMedio: f.entregues ? f.atrasoSoma / f.entregues : null, atrasoMin: f.entregues ? f.atrasoMin : null, atrasoMax: f.entregues ? f.atrasoMax : null,
-          vazao: dur > 0 ? f.bytesEntregues * 8 / dur : null, primeiroEnvio: f.primeiroEnvio, ultimaEntrega: f.ultimaEntrega, rtts: f.rtts };
+          vazao: dur > 0 ? f.bytesEntregues * 8 / dur : null, bytesPedidos: f.tamanhoArquivo || null, primeiroEnvio: f.primeiroEnvio, ultimaEntrega: f.ultimaEntrega, rtts: f.rtts,
+          retransmissoes: f.retransmissoes, timeouts: f.timeouts, concluidoEm: f.concluidoEm, tempoTotal: f.primeiroEnvio === null ? null : ((f.concluidoEm !== null ? f.concluidoEm : f.ultimaEntrega) === null ? null : (f.concluidoEm !== null ? f.concluidoEm : f.ultimaEntrega) - f.primeiroEnvio),
+          serieCwnd: f.serieCwnd, serieEntrega: f.serieEntrega, tcp: !!f.tcp };
       });
-      Object.keys(portas).forEach(function (k) { var p = portas[k]; if (p.enlace) out.portas[k] = { filaMax: p.st.filaMax, descartes: p.st.descartes, colisoes: p.st.colisoes, enviados: p.st.enviados }; });
+      Object.keys(portas).forEach(function (k) { var p = portas[k]; if (p.enlace) out.portas[k] = { filaMax: p.st.filaMax, descartes: p.st.descartes, colisoes: p.st.colisoes, enviados: p.st.enviados, serie: p.serie }; });
       return out;
     }
     function estado() {
@@ -312,6 +407,27 @@
       tabelaSwitch: function (id) { return disp[id] ? disp[id].tabela : null; }, enlaces: enlaces, dominios: dominios
     };
   }
-  BC.motor = { criar: criar };
+  /* Vazão ao longo do tempo a partir da série acumulada [[t, bytes]], em janelas de `janela` s. */
+  function vazaoNoTempo(serie, janela) {
+    var out = [], fim = serie.length ? serie[serie.length - 1][0] : 0;
+    function acum(t) { var v = 0; for (var i = 0; i < serie.length && serie[i][0] <= t; i++) v = serie[i][1]; return v; }
+    for (var t = 0; t < fim + janela; t += janela) out.push([t + janela, (acum(t + janela) - acum(t)) * 8 / janela]);
+    return out;
+  }
+  /* CSV para planilha (padrão pt-BR: separador ; e vírgula decimal). Duas tabelas: envios e portas. */
+  function csv(med, opc) {
+    opc = opc || {}; var sep = opc.sep || ';', dec = opc.decimal || ',';
+    function n(x) { return x === null || x === undefined ? '' : (typeof x === 'number' ? String(+x.toPrecision(10)).replace('.', dec) : String(x)); }
+    function lin(a) { return a.map(function (c) { c = n(c); return /[";\n]/.test(c) || c.indexOf(sep) >= 0 ? '"' + c.replace(/"/g, '""') + '"' : c; }).join(sep); }
+    var L = [lin(['envio', 'enviados', 'entregues', 'perdidos', 'perdas por motivo', 'retransmissoes', 'bytes entregues', 'atraso medio (s)', 'atraso minimo (s)', 'atraso maximo (s)', 'vazao (bit/s)', 'tempo total (s)'])];
+    Object.keys(med.fluxos).forEach(function (id) {
+      var f = med.fluxos[id];
+      L.push(lin([id, f.enviados, f.entregues, f.perdidos, Object.keys(f.perdas).map(function (k) { return k + ': ' + f.perdas[k]; }).join(' / '), f.retransmissoes, f.bytesEntregues, f.atrasoMedio, f.atrasoMin, f.atrasoMax, f.vazao, f.tempoTotal]));
+    });
+    L.push(''); L.push(lin(['porta', 'fila maxima (pacotes)', 'descartes', 'colisoes', 'quadros enviados']));
+    Object.keys(med.portas).forEach(function (k) { var p = med.portas[k]; L.push(lin([k, p.filaMax, p.descartes, p.colisoes, p.enviados])); });
+    return L.join('\r\n') + '\r\n';
+  }
+  BC.motor = { criar: criar, vazaoNoTempo: vazaoNoTempo, csv: csv, MSS: MSS };
   if (typeof module !== 'undefined' && module.exports) module.exports = BC;
 })(typeof window !== 'undefined' ? window : globalThis);
