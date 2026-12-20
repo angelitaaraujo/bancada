@@ -202,3 +202,9 @@ table.med th, table.med td { border: 1px solid var(--borda); padding: .25rem .4r
 .conf .ok { color: var(--acento); font-weight: 700; } .conf .falta { font-weight: 700; color: var(--texto); }
 #entrega { left: 50%; top: 4rem; transform: translateX(-50%); right: auto; }
 #entrega input { width: 100%; min-height: 44px; box-sizing: border-box; }
+.com-tempo #atividade { order: 6; }
+.com-tempo #medicoes, .com-tempo #tabela-rede, .com-tempo #comparar { order: 7; }
+
+#medicoes select, #comparar select, #envios select { min-height: 44px; }
+.alca::before { inset: 0 -17px; } .alca-h::before { inset: -17px 0; }
+.rodape:not(.colapsado) { min-height: min(var(--ar, 260px), 110px); }

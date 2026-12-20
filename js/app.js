@@ -228,6 +228,7 @@
     if (tit) tit.hidden = !algum;
   }
   aplicarPaleta();
+  BC.ajuda.criar({ modelo: modelo, corpo: document.querySelector('#painel-rodape .painel-corpo'), botao: $('b-ajuda') });
   BC.comparar.criar({ modelo: modelo, aviso: aviso, corpo: document.querySelector('#painel-rodape .painel-corpo') });
 
   /* ---------- Menu em telas estreitas ---------- */

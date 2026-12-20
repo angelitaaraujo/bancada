@@ -47,7 +47,7 @@
     function resumo(e) {
       var u = BC.emBits;
       switch (e.tipo) {
-        case 'arquivo': return 'arquivo de ' + U.fmtTamanho(e.tamanho, u) + ' (TCP)';
+        case 'arquivo': return 'arquivo de ' + U.fmtTamanho(e.tamanho, u) + ' (= ' + U.fmtTamanho(e.tamanho, !u) + ', TCP)';
         case 'fluxo': return 'fluxo de ' + U.fmtTaxa(e.taxa) + ' por ' + U.fmtTempo(e.duracao || 10) + ' (UDP)';
         case 'rajadas': return (e.rajadas || 5) + ' rajadas de ' + (e.pacotes || 10) + ' pacotes (UDP)';
         case 'ping': return (e.repeticoes || 1) + ' ping(s)';
