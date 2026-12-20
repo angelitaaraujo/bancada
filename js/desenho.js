@@ -149,6 +149,14 @@
       if (sel && !modelo.dispositivo(sel)) sel = null;
       if (tipo !== 'posicao') render();
     });
+    if (window.ResizeObserver) {
+      var ult = null;
+      new ResizeObserver(function () {
+        var r = svg.getBoundingClientRect();
+        if (ult && r.width && r.height) { tx += (r.width - ult.w) / 2; ty += (r.height - ult.h) / 2; aplicar(); }
+        ult = { w: r.width, h: r.height };
+      }).observe(svg);
+    }
     render(); aplicar();
     return { render: render, selecionar: selecionar, selecionado: function () { return sel; }, zoom: zoom, ajustar: ajustar, centro: centro, svg: svg, focarSel: focarSel };
   }

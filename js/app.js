@@ -117,6 +117,12 @@
     P.definir('tema', novo); sincronizarPainel(); aviso('Tema ' + nomesTemas[novo]);
   });
 
+  /* ---------- Menu em telas estreitas ---------- */
+  $('b-menu').addEventListener('click', function () {
+    var topo = document.querySelector('.topo'), aberto = !topo.classList.contains('menu-aberto');
+    topo.classList.toggle('menu-aberto', aberto); this.setAttribute('aria-expanded', aberto);
+  });
+
   /* ---------- Painel Acessibilidade (Alt+A) ---------- */
   var ac = $('acess'), abrirBtn = $('b-acess');
   function amostras() {

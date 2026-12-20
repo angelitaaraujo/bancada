@@ -15,12 +15,14 @@
   <script src="js/prefs.js" defer></script>
   <script src="js/modelo.js" defer></script>
   <script src="js/desenho.js" defer></script>
+  <script src="js/paineis.js" defer></script>
   <script src="js/app.js" defer></script>
 </head>
 <body>
   <header class="topo">
     <h1><img src="img/icone.png" alt="" width="32" height="34">Bancada</h1>
-    <nav class="grupo" aria-label="Menu">
+    <button type="button" id="b-menu" class="so-estreita" aria-expanded="false" aria-controls="menu-nav">Menu</button>
+    <nav class="grupo" id="menu-nav" aria-label="Menu">
       <button type="button" id="b-novo" title="Começa um projeto vazio (dá para desfazer)">Novo</button>
       <button type="button" id="b-abrir" title="Abre um arquivo .bancada">Abrir</button>
       <button type="button" id="b-salvar" title="Baixa o projeto como arquivo .bancada">Salvar</button>
@@ -50,14 +52,17 @@
     <button type="button" disabled title="Chega na fase 3" aria-pressed="false">Mapa</button>
   </div>
   <main>
-    <aside class="paleta" aria-label="Paleta de dispositivos" id="paleta"></aside>
+    <aside class="painel paleta" id="painel-paleta" aria-label="Paleta de dispositivos"><div class="painel-topo"></div><div class="painel-corpo" id="paleta"></div></aside>
+    <div class="alca" id="alca-paleta" role="separator" tabindex="0"></div>
     <section class="area" aria-label="Área de trabalho">
       <div class="vazio"><p>Escolha um dispositivo na paleta e clique aqui para colocá-lo.<br>Com o teclado: Enter no item da paleta coloca no centro.</p></div>
       <div class="zoom" role="group" aria-label="Zoom"><button type="button" id="z-menos" title="Diminuir (-)" aria-label="Diminuir zoom">−</button><button type="button" id="z-mais" title="Aumentar (+)" aria-label="Aumentar zoom">+</button><button type="button" id="z-ajustar" title="Ajustar à tela (0)">Ajustar</button></div>
     </section>
-    <aside class="lateral" aria-label="Painel do item" id="lateral"><h2>Item selecionado</h2><p>Nada selecionado.</p></aside>
+    <div class="alca" id="alca-lateral" role="separator" tabindex="0"></div>
+    <aside class="painel lateral" id="painel-lateral" aria-label="Painel do item"><div class="painel-topo"></div><div class="painel-corpo" id="lateral"><h2>Item selecionado</h2><p>Nada selecionado.</p></div></aside>
   </main>
-  <footer class="rodape"><span id="rodape">Atividade e linha do tempo aparecem aqui.</span><img src="img/logo.png" alt="Angelita Rettore — Segurança, Redes &amp; Sistemas"></footer>
+  <div class="alca alca-h" id="alca-rodape" role="separator" tabindex="0"></div>
+  <footer class="painel rodape" id="painel-rodape" aria-label="Atividade e linha do tempo"><div class="painel-topo"></div><div class="painel-corpo"><span id="rodape">Atividade e linha do tempo aparecem aqui.</span><img src="img/logo.png" alt="Angelita Rettore — Segurança, Redes &amp; Sistemas"></div></footer>
   <section id="acess" class="acess" hidden role="region" aria-labelledby="acess-t">
     <h2 id="acess-t">Acessibilidade</h2>
     <fieldset><legend>Tema</legend>
