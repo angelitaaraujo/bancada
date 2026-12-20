@@ -125,7 +125,10 @@ TV box, assistente de voz, IoT. Infra (vista Planta): tomada, patch panel, rack,
 }
 ```
 - Tamanhos em **bytes**, taxas em **bit/s**, tempo em **segundos**, comprimentos em **metros**.
-- `atividade` (fase 1, Autoria básica): `{ instrucoes, paleta: [tipos permitidos], verificacoesAluno: [...], dicas }`.
+- `atividade` (fase 1, Autoria básica): `{ id, titulo, instrucoes: [passos], paleta: [ids de dispositivos permitidos] (vazio = todos), verificacoesAluno: [{ id, tipo, texto, dica, peso?, ...parâmetros }] }`.
+  Tipos de verificação (js/verificacoes.js, `BC.verif.avaliar(projeto, lista, medicoes)`): `existe {dispositivo, min}`, `todosLigados`, `cabosDentroDoAlcance`, `envio {envioTipo, min}`, `enviaEntre {de, para, envioTipo}` (por nome), `semPerdas {envio?}`, `semDescartes`, `entregueTudo {envio?}`, `vazaoMin {envio?, bps}`, `tempoMax {envio?, segundos}`. `envio` = número de ordem (1, 2…). As mesmas funções servem ao corretor da professora (com o gabarito).
+- `trava` em dispositivos e cabos: `editavel` (padrão), `travado` (não move, renomeia, apaga, troca nem muda placas/cabo; aparece com 🔒) e `oculto` (não aparece na Lógica, mas participa da simulação).
+- Arquivo de entrega (js/entrega.js): é um `.bancada` comum + `aluno {nome, matricula}`, `historico [{t, acao, p, hashAnterior, hash}]` (hash = SHA-256 de `hashAnterior|t|acao|p`, `p` = hash do estado), `resultado` e `entrega {formato, codigo (8 primeiros do hash), hash, criadoEm, cifra {alg, chave, iv, dados}, provisoria}`. `hash` = SHA-256 do JSON canônico (chaves ordenadas) do arquivo sem o bloco `entrega`. `cifra.dados` = esse mesmo JSON canônico cifrado com AES-256-GCM; a chave AES vai cifrada com RSA-OAEP (SHA-256) na chave pública da professora.
   Verificações **avaliadas** nunca vão neste repo nem no arquivo do aluno: ficam na bancada-professora.
 - Ao abrir versão antiga, `modelo.migrar()` atualiza.
 

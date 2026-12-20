@@ -46,6 +46,22 @@
         m.adicionarEnvio({ tipo: 'fluxo', de: b.id, para: e.id, taxa: 4e6, duracao: 4, inicio: 0.5 });
         return fim(m);
       } },
+    { id: 'atividade-escritorio', nome: 'Atividade de exemplo: rede do escritório', nivel: 'Técnico (modelo de atividade)',
+      descricao: 'Mostra como é uma atividade: instruções no rodapé, paleta restrita, itens com cadeado e o botão "Conferir meu trabalho". Monte a rede e mande um arquivo ao servidor.',
+      montar: function () {
+        var m = nova('Atividade: rede do escritório'), srv = m.adicionar('servidor', 700, 260), sw = m.adicionar('switch', 480, 260);
+        var c = m.ligar(srv.id, sw.id, 'cat6', 10);
+        srv.trava = 'travado'; sw.trava = 'travado'; c.trava = 'travado';
+        var p = m.projeto; p.atividade = { id: 'exemplo-escritorio', titulo: 'Rede do escritório',
+          instrucoes: ['Coloque 3 computadores na área de desenho.', 'Ligue cada computador ao switch com a ferramenta Cabo.', 'Crie um envio de arquivo de 5 MB de um computador para o servidor.', 'Vá na vista Tempo, use "Ir ao fim" e veja se chegou tudo.', 'Clique em "Conferir meu trabalho".'],
+          paleta: ['pc', 'notebook', 'switch', 'servidor', 'impressora'],
+          verificacoesAluno: [
+            { id: 'v1', tipo: 'existe', dispositivo: 'pc', min: 3, texto: 'Há pelo menos 3 computadores', dica: 'Use a paleta à esquerda e clique na área de desenho.' },
+            { id: 'v2', tipo: 'todosLigados', texto: 'Todos os dispositivos estão ligados por cabo', dica: 'Algum equipamento ficou sem cabo. Use a ferramenta Cabo.' },
+            { id: 'v3', tipo: 'envio', envioTipo: 'arquivo', min: 1, texto: 'Existe um envio de arquivo', dica: 'Use a ferramenta Envio ✉: clique no computador e depois no servidor.' },
+            { id: 'v4', tipo: 'entregueTudo', texto: 'O arquivo chegou inteiro', dica: 'Veja na vista Tempo se há perdas ou cabos longos demais.' }] };
+        return fim(m);
+      } },
     { id: 'angelcorp', nome: 'AngelCorp simplificada (matriz e filial)', nivel: 'Técnico e Graduação',
       descricao: 'Matriz com servidor e computadores, filial com dois computadores e um enlace de 10 Mb/s entre os roteadores (a Internet virá nas próximas fases). Quem limita o backup da filial para a matriz? E o ping?',
       montar: function () {

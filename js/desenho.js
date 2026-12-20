@@ -32,7 +32,7 @@
       });
       var t = BC.catalogo.dispositivo(d.tipo);
       return d.nome + ', ' + (t ? t.nome : d.tipo) + ', ' + d.portas.length + (d.portas.length === 1 ? ' porta' : ' portas') +
-        (lig.length ? ', ligado a ' + lig.join('; ') : ', sem cabos');
+        (lig.length ? ', ligado a ' + lig.join('; ') : ', sem cabos') + (d.trava === 'travado' ? ', travado pela atividade' : '');
     }
 
     function render() {
@@ -41,25 +41,26 @@
       var p = modelo.projeto;
       p.cabos.forEach(function (c) {
         var a = modelo.dispositivo(c.a[0]), b = modelo.dispositivo(c.b[0]);
-        if (!a || !b) return;
+        if (!a || !b || a.trava === 'oculto' || b.trava === 'oculto') return;
         var r = modelo.taxaCabo(c), cor = r.perdaErro > 0 ? 'var(--destaque)' : 'var(--texto)';
         var g = s('g', { 'data-cabo': c.id, 'class': 'cabo' + (c.id === selCabo ? ' sel' : '') }, gCabos);
         s('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y, 'class': 'acerto', stroke: 'transparent', 'stroke-width': 18 }, g);
         s('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y, stroke: c.id === selCabo ? 'var(--destaque)' : cor, 'stroke-width': c.id === selCabo ? 6 : 3, 'stroke-dasharray': r.perdaErro > 0 ? '8 5' : '' }, g);
-        var mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, txt = BC.util.fmtTaxa(r.taxa) + (r.perdaErro > 0 ? ' ⚠' : '');
+        var mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, txt = BC.util.fmtTaxa(r.taxa) + (r.perdaErro > 0 ? ' ⚠' : '') + (c.trava === 'travado' ? ' 🔒' : '');
         var w = txt.length * 7 + 10;
         s('rect', { x: mx - w / 2, y: my - 10, width: w, height: 20, rx: 4, fill: 'var(--painel)', stroke: 'var(--borda)' }, g);
         var t = s('text', { x: mx, y: my + 4, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--texto)' }, g); t.textContent = txt;
         g.setAttribute('aria-hidden', 'true');
       });
       p.dispositivos.forEach(function (d) {
+        if (d.trava === 'oculto') return;
         var g = s('g', { 'data-id': d.id, transform: 'translate(' + (d.x - TAM / 2) + ' ' + (d.y - TAM / 2) + ')', tabindex: 0, role: 'button',
           'aria-label': descricao(d), 'aria-pressed': d.id === sel ? 'true' : 'false', 'class': 'disp' + (d.id === sel ? ' sel' : '') + (d.id === origem ? ' origem' : '') }, gDisp);
         s('rect', { x: -4, y: -4, width: TAM + 8, height: TAM + 8, rx: 10, 'class': 'moldura' }, g);
         s('rect', { x: 0, y: 0, width: TAM, height: TAM, rx: 8, fill: '#eef3f8' }, g);
         var ic = s('svg', { x: 4, y: 4, width: TAM - 8, height: TAM - 8, viewBox: '0 0 48 48' }, g);
         ic.innerHTML = BC.icones.corpo[d.tipo] || '';
-        var t = s('text', { x: TAM / 2, y: TAM + 18, 'text-anchor': 'middle', 'font-size': 13, 'font-weight': 600, fill: 'var(--texto)' }, g); t.textContent = d.nome;
+        var t = s('text', { x: TAM / 2, y: TAM + 18, 'text-anchor': 'middle', 'font-size': 13, 'font-weight': 600, fill: 'var(--texto)' }, g); t.textContent = d.nome + (d.trava === 'travado' ? ' 🔒' : '');
       });
       area.classList.toggle('com-itens', p.dispositivos.length > 0);
     }

@@ -72,7 +72,7 @@
   /* ---------- Painel do item e ferramentas ---------- */
   var envios = BC.envios.criar({ modelo: modelo, aviso: aviso, lateral: $('lateral'), corpo: document.querySelector('#painel-rodape .painel-corpo'),
     marcar: function (id) { desenho.definirOrigem(id); }, fecharForm: function () { pn.atualizar(); } });
-  var pn = BC.painel.criar($('lateral'), modelo, { desenho: desenho, aviso: aviso,
+  var pn = BC.painel.criar($('lateral'), modelo, { desenho: desenho, aviso: aviso, permitido: function (t) { return !atividade || atividade.tipoPermitido(t); },
     novoEnvio: function (id) { envios.formulario(null, { de: id }); }, editarEnvio: function (id) { envios.formulario(id); } });
   function ferramenta(f) {
     ferr = f; origemCabo = null; desenho.definirOrigem(null);
@@ -106,7 +106,7 @@
     var d = modelo.dispositivo(id); if (!d) return;
     var m = el('div', { id: 'menu-ctx', role: 'menu', 'aria-label': 'Ações de ' + d.nome, 'data-alvo': id, 'class': 'menu-ctx' });
     m.appendChild(el('div', { 'class': 'menu-tit', role: 'presentation' }, 'Trocar ' + esc(d.nome) + ' por…'));
-    BC.catalogo.dispositivos.filter(function (t) { return t.id !== d.tipo; }).forEach(function (t) {
+    BC.catalogo.dispositivos.filter(function (t) { return t.id !== d.tipo && atividade.tipoPermitido(t.id); }).forEach(function (t) {
       var b = el('button', { type: 'button', role: 'menuitem' }, BC.icones.svg(t.id, 24) + '<span>' + esc(t.nome) + '</span>');
       b.addEventListener('click', function () {
         var r = modelo.trocar(id, t.id); fecharMenu(false); desenho.render(); desenho.selecionar(id); desenho.focarSel();
@@ -169,7 +169,7 @@
     var f = ev.target.files[0]; if (!f) return;
     var r = new FileReader();
     r.onload = function () {
-      try { modelo.carregar(JSON.parse(r.result)); desenho.selecionar(null); desenho.ajustar(); aviso('Arquivo aberto: ' + f.name); }
+      try { var obj = JSON.parse(r.result); modelo.carregar(obj); desenho.selecionar(null); desenho.ajustar(); aviso('Arquivo aberto: ' + f.name + (atividade.aoAbrirArquivo(obj) ? '. ' + atividade.aoAbrirArquivo(obj) : '')); }
       catch (e) { aviso('Não consegui abrir este arquivo: ' + e.message); window.alert('Não consegui abrir este arquivo.\n' + e.message); }
     };
     r.readAsText(f); ev.target.value = '';
@@ -216,6 +216,18 @@
   $('b-exemplos').addEventListener('click', function () { exemplos(exPainel.hidden); });
   $('ex-fechar').addEventListener('click', function () { exemplos(false); });
   exPainel.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') { ev.stopPropagation(); exemplos(false); } });
+  var registro = BC.entrega.criarRegistro(modelo, window.localStorage);
+  var atividade = BC.atividade.criar({ modelo: modelo, aviso: aviso, corpo: document.querySelector('#painel-rodape .painel-corpo'), botaoEntrega: $('b-entregar'), registro: registro, aoPaleta: aplicarPaleta });
+  modelo.aoBloqueio(aviso);
+  function aplicarPaleta() {
+    var tit = null, algum = false;
+    Array.prototype.slice.call(paleta.children).forEach(function (n) {
+      if (n.tagName === 'H2') { if (tit) tit.hidden = !algum; tit = n; algum = false; }
+      else n.querySelectorAll('.item').forEach(function (b) { var ok = atividade ? atividade.tipoPermitido(b.getAttribute('data-tipo')) : true; b.hidden = !ok; if (ok) algum = true; });
+    });
+    if (tit) tit.hidden = !algum;
+  }
+  aplicarPaleta();
   BC.comparar.criar({ modelo: modelo, aviso: aviso, corpo: document.querySelector('#painel-rodape .painel-corpo') });
 
   /* ---------- Menu em telas estreitas ---------- */

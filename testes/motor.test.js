@@ -6,8 +6,11 @@ require('../js/catalogo.js');
 require('../js/icones.js');
 require('../js/modelo.js');
 require('../js/motor.js');
+require('../js/verificacoes.js');
+require('../js/entrega.js');
 var U = BC.util, C = BC.catalogo, ok = 0;
-function t(nome, f) { try { f(); ok++; } catch (e) { console.error('FALHOU: ' + nome + '\n  ' + e.message); process.exitCode = 1; } }
+var pend = [];
+function t(nome, f) { try { var r = f(); if (r && r.then) pend.push(r.then(function () { ok++; }, function (e) { console.error('FALHOU: ' + nome + '\n  ' + e.message); process.exitCode = 1; })); else ok++; } catch (e) { console.error('FALHOU: ' + nome + '\n  ' + e.message); process.exitCode = 1; } }
 
 t('RNG determinístico', function () { var a = U.criarRNG(7), b = U.criarRNG(7); for (var i = 0; i < 5; i++) assert.strictEqual(a(), b()); assert.notStrictEqual(U.criarRNG(1)(), U.criarRNG(2)()); });
 t('RNG em [0,1)', function () { var r = U.criarRNG(3); for (var i = 0; i < 1000; i++) { var x = r(); assert(x >= 0 && x < 1); } });
@@ -198,4 +201,27 @@ t('execução: passo, fatia, aoLog, ultimoEvento e terminou', function () {
   var m = par100(8, true), n = 0, sim = BC.motor.criar(m.projeto, { limiteRegistro: 10, aoLog: function () { n++; } });
   assert(sim.passo() === true || sim.passo() !== undefined); sim.fatia(50); assert(!sim.terminou || sim.terminou === true);
   sim.rodarAteFim(60); assert(sim.terminou); assert(n > 10, 'aoLog deve receber todos os eventos'); assert(sim.ultimoEvento > 0); });
-console.log(ok + ' testes passaram');
+t('travas: item travado não muda, oculto continua na simulação', function () {
+  var m = rede(), a = m.adicionar('pc', 10, 10), b = m.adicionar('pc', 50, 50), av = []; m.aoBloqueio(function (x) { av.push(x); }); m.ligar(a.id, b.id);
+  a.trava = 'travado'; m.mover(a.id, 99, 99); m.renomear(a.id, 'X'); m.remover(a.id); m.configurarPorta(a.id, 'p0', { nic: 1e7 });
+  assert.strictEqual(m.dispositivo(a.id).x, 10); assert.notStrictEqual(m.dispositivo(a.id).nome, 'X'); assert(m.dispositivo(a.id)); assert.strictEqual(m.dispositivo(a.id).portas[0].nic, 1e9); assert.strictEqual(av.length, 4);
+  var c = m.projeto.cabos[0]; c.trava = 'travado'; m.removerCabo(c.id); m.alterarCabo(c.id, { comprimento: 500 }); assert.strictEqual(m.projeto.cabos.length, 1); assert.strictEqual(m.projeto.cabos[0].comprimento, 10); });
+t('verificações: existe, ligados, simulação', function () {
+  var m = par100(8, false), p = m.projeto;
+  var r = BC.verif.avaliar(p, [{ id: 1, tipo: 'existe', dispositivo: 'pc', min: 2 }, { id: 2, tipo: 'existe', dispositivo: 'roteador' }, { id: 3, tipo: 'todosLigados' }, { id: 4, tipo: 'envio', envioTipo: 'arquivo' }], null);
+  assert.deepStrictEqual(r.map(function (x) { return x.ok; }), [true, false, true, p.envios.some(function (e) { return e.tipo === 'arquivo'; })]);
+  assert(BC.verif.precisaSimular([{ tipo: 'semPerdas' }])); assert(!BC.verif.precisaSimular([{ tipo: 'existe' }]));
+  var med = rodar(m).medicoes(); var r2 = BC.verif.avaliar(p, [{ id: 1, tipo: 'entregueTudo' }, { id: 2, tipo: 'vazaoMin', bps: 1e12 }, { id: 3, tipo: 'tempoMax', segundos: 1000 }], med);
+  assert.deepStrictEqual(r2.map(function (x) { return x.ok; }), [true, false, true]); });
+t('entrega: código, histórico encadeado, adulteração e cifra RSA+AES', async function () {
+  var E = BC.entrega, m = rede(), a = m.adicionar('pc', 0, 0), b = m.adicionar('pc', 0, 0); m.ligar(a.id, b.id);
+  var h = [], e1 = E.elo(null, 1000, 'a', 'p1'); h.push(e1); h.push(E.elo(e1, 2000, 'b', 'p2')); assert(E.verificarHistorico(h).ok);
+  h[0].acao = 'x'; assert(!E.verificarHistorico(h).ok); h[0].acao = 'a';
+  var par = require('crypto').generateKeyPairSync('rsa', { modulusLength: 2048 }), pub = par.publicKey.export({ format: 'jwk' }), priv = par.privateKey.export({ format: 'jwk' });
+  var arq = await E.entregar(m.projeto, { nome: 'Ana', matricula: '123' }, h, { fim: 1 }, { chavePublica: pub });
+  assert.strictEqual(arq.entrega.codigo.length, 8); var v = E.verificar(JSON.parse(JSON.stringify(arq))); assert(v.ok && v.historicoOk, JSON.stringify(v));
+  var ad = JSON.parse(JSON.stringify(arq)); ad.dispositivos[0].x = 1; assert(!E.verificar(ad).ok);
+  var ad2 = JSON.parse(JSON.stringify(arq)); ad2.aluno.nome = 'Ano'; assert(!E.verificar(ad2).ok);
+  var claro = JSON.parse(await E.decifrar(arq.entrega.cifra, priv)); assert.strictEqual(claro.aluno.matricula, '123'); assert.strictEqual(E.canonico(claro), E.canonico(E.semEntrega(arq)));
+  assert(E.tempoDeTrabalho([{ t: 0 }, { t: 5000 }, { t: 5000 + 3600e3 }]) === 5); });
+Promise.all(pend).then(function () { console.log(ok + ' testes passaram'); });

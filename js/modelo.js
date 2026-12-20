@@ -32,6 +32,10 @@
     function antes() { passado.push(foto()); if (passado.length > LIMITE_HISTORICO) passado.shift(); futuro.length = 0; }
     function proxId(prefixo) { proj.meta.seq++; return prefixo + proj.meta.seq; }
     function disp(id) { for (var i = 0; i < proj.dispositivos.length; i++) if (proj.dispositivos[i].id === id) return proj.dispositivos[i]; return null; }
+    var bloqueioOuv = [];
+    function bloquear(txt) { bloqueioOuv.forEach(function (f) { f(txt); }); }
+    function travadoDisp(id) { var d = disp(id); return !!d && d.trava === 'travado'; }
+    function travadoCabo(c) { return !!c && c.trava === 'travado'; }
     function nomeNovo(tipo) {
       var base = ABREV[tipo] || tipo, n = 1, usados = {};
       proj.dispositivos.forEach(function (d) { usados[d.nome] = 1; });
@@ -54,13 +58,15 @@
     }
     function mover(id, x, y, semHistorico) {
       var d = disp(id); if (!d) return;
+      if (d.trava === 'travado') { bloquear(d.nome + ' está travado pela atividade'); return; }
       if (!semHistorico) antes();
       d.x = Math.round(x); d.y = Math.round(y);
       avisar('posicao');
     }
-    function renomear(id, nome) { var d = disp(id); if (!d || !nome) return; antes(); d.nome = String(nome).slice(0, 30); avisar('dispositivos'); }
+    function renomear(id, nome) { var d = disp(id); if (!d || !nome) return; if (d.trava === 'travado') { bloquear(d.nome + ' está travado pela atividade'); return; } antes(); d.nome = String(nome).slice(0, 30); avisar('dispositivos'); }
     function remover(id) {
       var d = disp(id); if (!d) return;
+      if (d.trava === 'travado') { bloquear(d.nome + ' está travado pela atividade'); return; }
       antes();
       proj.dispositivos = proj.dispositivos.filter(function (x) { return x.id !== id; });
       proj.cabos = proj.cabos.filter(function (c) { return c.a[0] !== id && c.b[0] !== id; });
@@ -100,14 +106,18 @@
     function removerEnvio(id) { antes(); proj.envios = proj.envios.filter(function (e) { return e.id !== id; }); avisar('envios'); }
     function cabo(id) { for (var i = 0; i < proj.cabos.length; i++) if (proj.cabos[i].id === id) return proj.cabos[i]; return null; }
     function alterarCabo(id, campos) {
-      var c = cabo(id); if (!c) return; antes();
+      var c = cabo(id); if (!c) return;
+      if (travadoCabo(c)) { bloquear('Este cabo está travado pela atividade'); return; }
+      antes();
       if (campos.tipo && BC.catalogo.cabo(campos.tipo)) c.tipo = campos.tipo;
       if (campos.comprimento !== undefined) c.comprimento = Math.max(1, Math.min(10000, Math.round(+campos.comprimento) || c.comprimento));
       avisar('cabos');
     }
     function configurarPorta(id, portaId, campos) {
       var d = disp(id); if (!d) return;
-      var p = d.portas.filter(function (x) { return x.id === portaId; })[0]; if (!p) return; antes();
+      var p = d.portas.filter(function (x) { return x.id === portaId; })[0]; if (!p) return;
+      if (d.trava === 'travado') { bloquear(d.nome + ' está travado pela atividade'); return; }
+      antes();
       if (campos.nic) p.nic = campos.nic;
       if (campos.fila) p.fila = Math.max(1, Math.min(1000, Math.round(+campos.fila) || p.fila));
       avisar('cabos');
@@ -116,6 +126,7 @@
     function trocar(id, novoTipo) {
       var d = disp(id), t = BC.catalogo.dispositivo(novoTipo); if (!d || !t) throw new Error('Troca inválida');
       if (d.tipo === novoTipo) return { removidos: 0 };
+      if (d.trava === 'travado') { bloquear(d.nome + ' está travado pela atividade'); return { removidos: 0, bloqueado: true }; }
       antes();
       var base = ABREV[d.tipo] || d.tipo, automatico = new RegExp('^' + base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\d+$').test(d.nome);
       var velhas = d.portas, portas = [];
@@ -129,7 +140,7 @@
       avisar('tudo');
       return { removidos: antesN - proj.cabos.length };
     }
-    function removerCabo(id) { antes(); proj.cabos = proj.cabos.filter(function (c) { return c.id !== id; }); avisar('cabos'); }
+    function removerCabo(id) { if (travadoCabo(cabo(id))) { bloquear('Este cabo está travado pela atividade'); return; } antes(); proj.cabos = proj.cabos.filter(function (c) { return c.id !== id; }); avisar('cabos'); }
 
     /* Taxa efetiva do cabo e quem limita: placa A, placa B ou o cabo. */
     function taxaCabo(c) {
@@ -145,8 +156,8 @@
 
     function desfazer() { if (!passado.length) return false; futuro.push(foto()); proj = JSON.parse(passado.pop()); avisar('tudo'); return true; }
     function refazer() { if (!futuro.length) return false; passado.push(foto()); proj = JSON.parse(futuro.pop()); avisar('tudo'); return true; }
-    function carregar(obj) { var p = migrar(obj); passado.push(foto()); futuro.length = 0; proj = p; avisar('tudo'); }
-    function novo() { passado.push(foto()); futuro.length = 0; proj = novoProjeto(); avisar('tudo'); }
+    function carregar(obj) { var p = migrar(obj); passado.push(foto()); futuro.length = 0; proj = p; avisar('carregado'); avisar('tudo'); }
+    function novo() { passado.push(foto()); futuro.length = 0; proj = novoProjeto(); avisar('carregado'); avisar('tudo'); }
 
     return {
       get projeto() { return proj; },
@@ -154,7 +165,7 @@
       ligar: ligar, removerCabo: removerCabo, adicionarEnvio: adicionarEnvio, alterarEnvio: alterarEnvio, envio: envio, removerEnvio: removerEnvio, cabo: cabo, alterarCabo: alterarCabo, configurarPorta: configurarPorta, trocar: trocar, portaLivre: portaLivre, taxaCabo: taxaCabo,
       desfazer: desfazer, refazer: refazer, podeDesfazer: function () { return passado.length > 0; }, podeRefazer: function () { return futuro.length > 0; },
       iniciarMovimento: antes, serializar: function () { return JSON.stringify(proj, null, 1); },
-      carregar: carregar, novo: novo, aoMudar: function (f) { ouvintes.push(f); }
+      carregar: carregar, novo: novo, aoBloqueio: function (f) { bloqueioOuv.push(f); }, travadoDisp: travadoDisp, aoMudar: function (f) { ouvintes.push(f); }
     };
   }
 

@@ -31,7 +31,7 @@
       if (aba === 'fisico') {
         h += '<div role="tabpanel" aria-labelledby="aba-fisico"><label for="pn-nome">Nome</label><input type="text" id="pn-nome" maxlength="30" value="' + esc(d.nome) + '">' +
           '<label for="pn-trocar">Trocar por…</label><div class="linha"><select id="pn-trocar">' +
-          BC.catalogo.dispositivos.filter(function (x) { return x.id !== d.tipo; }).map(function (x) { return '<option value="' + x.id + '">' + esc(x.nome) + '</option>'; }).join('') +
+          BC.catalogo.dispositivos.filter(function (x) { return x.id !== d.tipo && (!ctx.permitido || ctx.permitido(x.id)); }).map(function (x) { return '<option value="' + x.id + '">' + esc(x.nome) + '</option>'; }).join('') +
           '</select><button type="button" id="pn-trocar-ok" title="Troca o tipo mantendo posição e os cabos que couberem">Trocar</button></div>' +
           '<h3>Portas</h3><ul class="portas">';
         d.portas.forEach(function (pt) {
