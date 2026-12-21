@@ -5,7 +5,7 @@
   var ORCAMENTO_MS = 9, LIMITE_TREM = 40;
   var VELOCIDADES = [['auto', 'Automático'], [1e-6, '1 µs'], [1e-5, '10 µs'], [1e-4, '100 µs'], [1e-3, '1 ms'], [1e-2, '10 ms'], [1e-1, '100 ms'], [1, '1 s'], [10, '10 s'], [60, '1 min']];
   var INTERESSANTES = { descarte: 1, colisao: 1, retransmissao: 1, 'retransmissao-rapida': 1, timeout: 1, 'arquivo-concluido': 1 };
-  var NO_REGISTRO = { 'dhcp-discover': 1, 'dhcp-offer': 1, 'dhcp-request': 1, 'dhcp-ack': 1, 'dhcp-ok': 1, 'dhcp-falhou': 1, 'nat-nova': 1, 'nat-volta': 1, 'arp-pedido': 1, 'arp-resposta': 1, envio: 1, descarte: 1, colisao: 1, retransmissao: 1, 'retransmissao-rapida': 1, timeout: 1, 'arquivo-inicio': 1, 'arquivo-concluido': 1, pong: 1, aprendeu: 1 };
+  var NO_REGISTRO = { 'cabo-caiu': 1, 'cabo-voltou': 1, 'disp-caiu': 1, 'disp-voltou': 1, 'dhcp-discover': 1, 'dhcp-offer': 1, 'dhcp-request': 1, 'dhcp-ack': 1, 'dhcp-ok': 1, 'dhcp-falhou': 1, 'nat-nova': 1, 'nat-volta': 1, 'arp-pedido': 1, 'arp-resposta': 1, envio: 1, descarte: 1, colisao: 1, retransmissao: 1, 'retransmissao-rapida': 1, timeout: 1, 'arquivo-inicio': 1, 'arquivo-concluido': 1, pong: 1, aprendeu: 1 };
 
   function criar(ctx) {
     var modelo = ctx.modelo, desenho = ctx.desenho, U = BC.util, P = BC.prefs, area = ctx.area, corpo = ctx.corpo;
@@ -24,6 +24,7 @@
       '<button type="button" id="t-fim" title="Calcula e vai até o fim da simulação">⏭⏭ Ir ao fim</button>' +
       '<label for="t-vel">1 s na tela =</label><select id="t-vel" title="Quanto tempo de simulação passa a cada segundo da tela">' +
       VELOCIDADES.map(function (v) { return '<option value="' + v[0] + '">' + v[1] + (v[0] === 'auto' ? '' : ' de simulação') + '</option>'; }).join('') + '</select>' +
+      '<button type="button" id="t-falhas" aria-expanded="false" aria-controls="fp-jan" title="Derruba cabos e equipamentos e exporta a captura para o Wireshark">⚡ Falhas e captura</button>' +
       '<button type="button" id="t-pacote" title="Pausa e abre um pacote que está no cabo: mostra as camadas (também dá para clicar no pacote)">🔍 Abrir um pacote</button>' +
       '<label class="chk"><input type="checkbox" id="t-bits"> Bits no fio</label>' +
       '</div>' +
@@ -132,6 +133,9 @@
         var rot = mk('text', { x: o.x + 9, y: o.y + 3, 'font-size': 10, fill: 'var(--texto)', stroke: 'var(--painel)', 'stroke-width': 3, 'paint-order': 'stroke' }, camada);
         rot.textContent = fila.length + (fila.length > max ? ' na fila' : '');
       });
+      var fa = sim.falhasAtivas();
+      fa.cabos.forEach(function (id) { var c = cabosPorId[id]; if (!c) return; var A = pos[c.a[0]], B = pos[c.b[0]], g = mk('g', {}, camada); mk('rect', { x: (A.x + B.x) / 2 - 38, y: (A.y + B.y) / 2 - 11, width: 76, height: 22, rx: 5, fill: 'var(--painel)', stroke: 'var(--destaque)', 'stroke-width': 2.5 }, g); var tx = mk('text', { x: (A.x + B.x) / 2, y: (A.y + B.y) / 2 + 5, 'text-anchor': 'middle', 'font-size': 12, 'font-weight': 700, fill: 'var(--texto)' }, g); tx.textContent = '✕ caído'; });
+      fa.disp.forEach(function (id) { var P = pos[id]; if (!P) return; var g = mk('g', {}, camada); mk('rect', { x: P.x - 38, y: P.y - 44, width: 76, height: 20, rx: 5, fill: 'var(--painel)', stroke: 'var(--destaque)', 'stroke-width': 2.5 }, g); var tx = mk('text', { x: P.x, y: P.y - 29, 'text-anchor': 'middle', 'font-size': 12, 'font-weight': 700, fill: 'var(--texto)' }, g); tx.textContent = '✕ desligado'; });
       var gid = ctx.analise ? ctx.analise.gargaloCabo() : null, gm = gid ? cabosPorId[gid] : null;
       if (gm) { var ga = pos[gm.a[0]], gb = pos[gm.b[0]], gx = (ga.x + gb.x) / 2, gy = (ga.y + gb.y) / 2 - 30, gg = mk('g', {}, camada); mk('rect', { x: gx - 40, y: gy - 12, width: 80, height: 20, rx: 5, fill: 'var(--painel)', stroke: 'var(--destaque)', 'stroke-width': 2.5 }, gg); var gt = mk('text', { x: gx, y: gy + 3, 'text-anchor': 'middle', 'font-size': 11, 'font-weight': 700, fill: 'var(--texto)' }, gg); gt.textContent = '⚠ gargalo'; }
       var janela = Math.max(escala() * 1.5, 1e-9);
@@ -158,6 +162,10 @@
         case 'arquivo-inicio': return h + 'envio ' + (idxFluxo[e.fluxo] + 1) + ': arquivo de ' + U.fmtTamanho(e.bytes, BC.emBits) + ' começou (' + e.segmentos + ' segmentos)';
         case 'arquivo-concluido': return h + 'envio ' + (idxFluxo[e.fluxo] + 1) + ': arquivo recebido por completo';
         case 'pong': return h + 'resposta do ping do envio ' + (idxFluxo[e.fluxo] + 1) + ' chegou, RTT ' + U.fmtTempo(e.rtt);
+        case 'cabo-caiu': return h + 'o cabo de ' + nomes[e.onde.split('/')[0]] + ' caiu (desconectado)';
+        case 'cabo-voltou': return h + 'o cabo de ' + nomes[e.onde.split('/')[0]] + ' voltou';
+        case 'disp-caiu': return h + nomes[e.de] + ' desligou';
+        case 'disp-voltou': return h + nomes[e.de] + ' ligou de novo (tabelas apagadas)';
         case 'dhcp-discover': return h + nomes[e.de] + ' não tem IP e pergunta em broadcast: "tem servidor DHCP?" (discover)';
         case 'dhcp-offer': return h + nomes[e.de] + ' oferece o IP ' + e.ip + ' (offer)';
         case 'dhcp-request': return h + 'o computador aceita e pede o IP ' + e.ip + ' (request)';

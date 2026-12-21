@@ -330,3 +330,8 @@ Painel **Acessibilidade** (botão fixo no cabeçalho, atalho Alt+A). Preferênci
 - Pacotes `tipo: 'dhcp'` (`dhcpOp`: discover, offer, request, ack; UDP 68/67; 342 B). Pacotes IP agora trazem `portaSrc`/`portaDst`.
 - NAT: tradução por fluxo (`tabelaNAT`), porta externa a partir de 1024; resposta usa o IP externo do roteador e é traduzida na volta.
 - API: `tabelaNAT(id)`, `tabelaDHCP(id)`. SLAAC: `BC.ip6.slaac(prefixo64, mac)` (apenas exibição).
+
+## 19. pcap e falhas (L16)
+
+- `projeto.falhas = [{ t, alvo: 'cabo'|'dispositivo', id, estado: 'cai'|'volta' }]`. Motivos de perda novos: `cabo caído`, `equipamento desligado`.
+- Captura: `criar(proj, { captura: true })`, `capturas()` (tx na saída de cada porta e rx na chegada); `BC.pcap.filtrar/gerar`. Quadros sintéticos (carga zerada), timestamps relativos a t = 0.

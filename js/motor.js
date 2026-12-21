@@ -11,7 +11,7 @@
     opcoes = opcoes || {};
     var U = BC.util, rng = U.criarRNG((projeto.simulacao && projeto.simulacao.semente) || 1), heap = U.criarHeap();
     var agora = 0, registro = [], limiteReg = opcoes.limiteRegistro || 200000, idPacote = 0, processados = 0;
-    var disp = {}, portas = {}, enlaces = [], voo = {}, fluxos = {}, dominios = [];
+    var disp = {}, portas = {}, enlaces = [], voo = {}, fluxos = {}, dominios = [], capturas = [], capturar = !!opcoes.captura, ordemDisp = {};
 
     function log(ev, dados) { dados.t = agora; dados.ev = ev; if (opcoes.aoLog) opcoes.aoLog(dados); if (registro.length < limiteReg) registro.push(dados); }
     function agendar(t, f) { heap.inserir(t, f); }
@@ -296,7 +296,16 @@
       p.fifo.shift(); ponto(p.serie, agora, p.fifo.length);
       if (p.espera.length) { var w = p.espera; p.espera = []; w.forEach(function (f) { f(); }); }
     }
+    function registrarCaptura(t, p, dir, q) {
+      if (!capturar || capturas.length >= 60000) return;
+      function ipf(id) { var x = disp[id]; return x && portaIP(x) ? portaIP(x).ip : '10.255.0.' + ((ordemDisp[id] || 0) + 1); }
+      capturas.push({ t: t, porta: p.chave, dev: p.dev, dir: dir, tipo: q.tipo, proto: q.proto, dhcpOp: q.dhcpOp, arpOp: q.arpOp, seq: q.seq, tamanho: q.tamanho, carga: q.carga || 0, ttl: q.ttl,
+        l2src: q.l2src || (dir === 'tx' ? p.mac : (p.par ? p.par.mac : p.mac)), l2dst: q.l2dst || (dir === 'tx' ? (p.par ? p.par.mac : '') : p.mac),
+        ipSrc: q.ipSrc || ipf(q.origem), ipDst: q.ipDst || (q.destino ? ipf(q.destino) : '255.255.255.255'), portaSrc: q.portaSrc, portaDst: q.portaDst, oferta: q.oferta, pedido: q.pedido, retrans: !!q.retrans });
+    }
     function enfileirar(p, q) {
+      if (p.enlace && p.enlace.caido) return descartar(q, 'cabo caído', p);
+      if (disp[p.dev] && disp[p.dev].desligado) return descartar(q, 'equipamento desligado', p);
       if (!p.enlace) return descartar(q, 'porta sem cabo', p);
       if (p.enlace.taxa <= 0) return descartar(q, 'cabo fora de alcance', p);
       if (p.fifo.length >= p.fila) return descartar(q, 'fila cheia', p);
@@ -310,10 +319,11 @@
       if (p.dom) return tentarHub(p);
       var q = p.fifo[0], e = p.enlace, dur = q.tamanho * 8 / e.taxa, t0 = agora, destino = p.par;
       var vid = ++idPacote + 'v'; voo[vid] = { id: q.id, fluxo: q.fluxo, tipo: q.tipo, tamanho: q.tamanho, enlace: e.id, de: p.chave, para: destino.chave, t0: t0, txDur: dur, prop: e.prop, seq: q.seq, proto: q.proto, retrans: !!q.retrans, origem: q.origem, destino: q.destino, ttl: q.ttl, carga: q.carga, ipSrc: q.ipSrc, ipDst: q.ipDst, arpOp: q.arpOp, l2src: q.l2src, l2dst: q.l2dst, dhcpOp: q.dhcpOp, oferta: q.oferta, pedido: q.pedido, portaSrc: q.portaSrc, portaDst: q.portaDst, natTraduzido: q.natTraduzido };
-      log('tx', { pacote: q.id, fluxo: q.fluxo, onde: p.chave, dur: dur });
+      log('tx', { pacote: q.id, fluxo: q.fluxo, onde: p.chave, dur: dur }); registrarCaptura(t0, p, 'tx', q);
       agendar(t0 + dur, function () { tirar(p); p.ocupada = false; p.st.enviados++; if (p.fifo.length) iniciar(p); });
       agendar(t0 + dur + e.prop, function () {
         delete voo[vid];
+        if (e.caido) return descartar(q, 'cabo caído', p);
         if (e.perdaErro > 0 && rng() < e.perdaErro) return descartar(q, 'erro no cabo', p);
         receber(destino, q);
       });
@@ -332,7 +342,7 @@
       var q = p.fifo[0], dur = q.tamanho * 8 / dom.taxa;
       var tx = { p: p, q: q, inicio: agora, fim: agora + dur, colidiu: false, tok: 0 };
       dom.txs.push(tx);
-      log('tx', { pacote: q.id, fluxo: q.fluxo, onde: p.chave, dur: dur, dominio: true });
+      log('tx', { pacote: q.id, fluxo: q.fluxo, onde: p.chave, dur: dur, dominio: true }); registrarCaptura(agora, p, 'tx', q);
       var jam = JAM_BITS / dom.taxa;
       colisoes.forEach(function (x) {
         log('colisao', { entre: [p.chave, x.p.chave] });
@@ -376,6 +386,8 @@
     function receber(p, q) {
       var d = disp[p.dev];
       log('chegada', { pacote: q.id, fluxo: q.fluxo, onde: p.chave });
+      if (d.desligado) return descartar(q, 'equipamento desligado', p);
+      registrarCaptura(agora, p, 'rx', q);
       if (d.comp === 'switch') return switchRecebe(d, p, q);
       if (d.comp === 'hub') return;
       if (q.l2dst !== p.mac && q.l2dst !== BROADCAST) { log('ignorado', { pacote: q.id, fluxo: q.fluxo, onde: p.chave }); return; }
@@ -535,6 +547,14 @@
     }
 
     Object.keys(disp).forEach(function (id) { var h = disp[id]; if (h.comp === 'host' && h.dhcpCli && ipModo && !portaIP(h)) agendar(0, function () { iniciarDhcp(h); }); else h.dhcpCli = false; });
+    projeto.dispositivos.forEach(function (d, i) { ordemDisp[d.id] = i; });
+    (projeto.falhas || []).forEach(function (f) {
+      agendar(+f.t || 0, function () {
+        var cai = f.estado === 'cai';
+        if (f.alvo === 'cabo') { var e = enlaces.filter(function (x) { return x.id === f.id; })[0]; if (!e) return; e.caido = cai; log(cai ? 'cabo-caiu' : 'cabo-voltou', { onde: e.a.chave, cabo: f.id }); }
+        else { var d = disp[f.id]; if (!d) return; d.desligado = cai; if (!cai) { d.tabela = {}; arp[d.id] = {}; d.natTab = []; } log(cai ? 'disp-caiu' : 'disp-voltou', { de: d.id }); }
+      });
+    });
     /* ---------- Envios do projeto (fase 1: pacote único, ping, fluxo UDP contínuo) ---------- */
     (projeto.envios || []).forEach(function (e, i) {
       var id = e.id || ('e' + (i + 1)); fluxo(id);
@@ -597,6 +617,7 @@
       tabelaSwitch: function (id) { return disp[id] ? disp[id].tabela : null; },
       tabelaARP: function (id) { return arp[id] ? JSON.parse(JSON.stringify(arp[id])) : null; },
       tabelaRotas: function (id) { return disp[id] ? disp[id].rotas.map(function (x) { return { rede: x.rede, prefixo: x.prefixo, via: x.via, porta: x.porta.pid, tipo: x.tipo }; }) : []; },
+      capturas: function () { return capturas; }, falhasAtivas: function () { return { cabos: enlaces.filter(function (e) { return e.caido; }).map(function (e) { return e.id; }), disp: Object.keys(disp).filter(function (i) { return disp[i].desligado; }) }; },
       tabelaNAT: function (id) { return disp[id] ? disp[id].natTab.map(function (e) { return { proto: e.proto, interno: e.ipInt + ':' + e.portaInt, externo: e.ipExt + ':' + e.portaExt, destino: e.ipDst + ':' + e.portaDst, pacotes: e.pacotes }; }) : []; },
       tabelaDHCP: function (id) { var d = disp[id]; if (!d) return null; return { servidor: !!d.dhcpSrv, cliente: d.dhcpCli, estado: d.dhcpEstado, concessoes: Object.keys(d.leases).map(function (m) { return { mac: m, ip: d.leases[m].ip }; }) }; },
       get modoIP() { return ipModo; }, enlaces: enlaces, dominios: dominios

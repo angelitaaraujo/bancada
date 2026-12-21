@@ -7,6 +7,7 @@ require('../js/icones.js');
 require('../js/ip.js');
 require('../js/enderecos.js');
 require('../js/ip6.js');
+require('../js/pcap.js');
 require('../js/enderecamento.js');
 require('../js/modelo.js');
 require('../js/motor.js');
@@ -306,4 +307,29 @@ t('NAT: pacote único atravessa o NAT', function () {
   var x = cadeia(); BC.enderecos.automatico(x.m.projeto); x.m.configurarDispositivo(x.r1.id, { nat: { ativo: true, fora: 'p1' } });
   x.m.projeto.envios.push({ id: 'p', tipo: 'pacote', de: x.a.id, para: x.b.id }); var sim = rodar(x.m); var vistos = []; sim.registro.forEach(function (e) { if (e.ev === 'chegada') vistos.push(e); });
   assert.strictEqual(sim.medicoes().fluxos.p.entregues, 1); });
+t('falhas: cabo cai, TCP retransmite e termina depois que volta', function () {
+  var m = rede(), a = m.adicionar('pc', 0, 0), b = m.adicionar('pc', 0, 0), c = m.ligar(a.id, b.id, 'cat6', 20);
+  m.projeto.envios.push({ id: 'f', tipo: 'arquivo', de: a.id, para: b.id, tamanho: 500000 });
+  m.definirFalhas([{ t: 0.001, alvo: 'cabo', id: c.id, estado: 'cai' }, { t: 0.5, alvo: 'cabo', id: c.id, estado: 'volta' }]);
+  var sim = rodar(m), f = sim.medicoes().fluxos.f; assert.strictEqual(f.bytesEntregues, 500000); assert(f.perdas['cabo caído'] > 0); assert(f.retransmissoes > 0 || f.timeouts > 0); assert(f.concluidoEm > 0.5);
+  var base = rede(), a2 = base.adicionar('pc', 0, 0), b2 = base.adicionar('pc', 0, 0); base.ligar(a2.id, b2.id, 'cat6', 20); base.projeto.envios.push({ id: 'f', tipo: 'arquivo', de: a2.id, para: b2.id, tamanho: 500000 });
+  assert(rodar(base).medicoes().fluxos.f.concluidoEm < 0.1); });
+t('falhas: equipamento desligado perde pacotes e volta a funcionar', function () {
+  var m = rede(), a = m.adicionar('pc', 0, 0), s = m.adicionar('switch', 0, 0), b = m.adicionar('pc', 0, 0); m.ligar(a.id, s.id, 'cat6', 10); m.ligar(s.id, b.id, 'cat6', 10);
+  m.projeto.envios.push({ id: 'p', tipo: 'ping', de: a.id, para: b.id, repeticoes: 6, intervalo: 0.1 });
+  m.definirFalhas([{ t: 0.15, alvo: 'dispositivo', id: s.id, estado: 'cai' }, { t: 0.35, alvo: 'dispositivo', id: s.id, estado: 'volta' }]);
+  var f = rodar(m).medicoes().fluxos.p; assert(f.perdas['equipamento desligado'] >= 1); assert(f.entregues >= 3 && f.entregues < 6); });
+function lerPcap(u8) {
+  var dv = new DataView(u8.buffer, u8.byteOffset, u8.length), o = 24, r = []; assert.strictEqual(dv.getUint32(0, true), 0xa1b2c3d4); assert.strictEqual(dv.getUint32(20, true), 1);
+  while (o < u8.length) { var n = dv.getUint32(o + 8, true), f = u8.subarray(o + 16, o + 16 + n); r.push({ t: dv.getUint32(o, true) + dv.getUint32(o + 4, true) / 1e6, f: f }); o += 16 + n; } return r;
+}
+function somaOk(f, ini, fim, pseudo) { var a = pseudo || 0; for (var i = ini; i < fim; i += 2) a += (f[i] << 8) | (i + 1 < fim ? f[i + 1] : 0); while (a > 0xffff) a = (a & 0xffff) + (a >>> 16); return a === 0xffff; }
+t('pcap: arquivo válido com ARP, ICMP e TCP com somas corretas', function () {
+  var x = duasRedes(); BC.enderecos.automatico(x.m.projeto); x.m.projeto.envios.push({ id: 'p', tipo: 'ping', de: x.a.id, para: x.b.id, repeticoes: 1 }, { id: 'f', tipo: 'arquivo', de: x.a.id, para: x.b.id, tamanho: 20000, inicio: 0.1 });
+  var sim = BC.motor.criar(x.m.projeto, { captura: true }); sim.rodarAteFim(10);
+  var rede2 = lerPcap(BC.pcap.gerar(BC.pcap.filtrar(sim.capturas(), null))), dev = lerPcap(BC.pcap.gerar(BC.pcap.filtrar(sim.capturas(), x.r.id)));
+  assert(rede2.length > 20); assert(dev.length > 10); var tipos = {}, ts = rede2.map(function (q) { return q.t; }); for (var i = 1; i < ts.length; i++) assert(ts[i] >= ts[i - 1]);
+  rede2.forEach(function (q) { var et = (q.f[12] << 8) | q.f[13]; if (et === 0x0806) tipos.arp = 1; else { assert.strictEqual(et, 0x0800); assert(somaOk(q.f, 14, 34), 'checksum IP'); var pr = q.f[23]; tipos[pr] = 1;
+    if (pr === 6) { var ps = 0; for (var k = 26; k < 34; k += 2) ps += (q.f[k] << 8) | q.f[k + 1]; ps += 6 + (q.f.length - 34); assert(somaOk(q.f, 34, q.f.length, ps), 'checksum TCP'); } if (pr === 1) assert(somaOk(q.f, 34, q.f.length), 'checksum ICMP'); } });
+  assert(tipos.arp && tipos[1] && tipos[6]); });
 Promise.all(pend).then(function () { console.log(ok + ' testes passaram'); });
