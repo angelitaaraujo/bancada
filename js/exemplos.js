@@ -81,6 +81,17 @@
             { id: 'v4', tipo: 'entregueTudo', texto: 'O arquivo chegou inteiro', dica: 'Veja na vista Tempo se há perdas ou cabos longos demais.' }] };
         return fim(m);
       } },
+    { id: 'duas-redes-ipv6', nome: 'IPv6: duas redes e um roteador (SLAAC e NDP)', nivel: 'Técnico e Graduação',
+      descricao: 'Os computadores montam o próprio endereço IPv6 a partir do prefixo /64 do roteador (SLAAC). Na vista Tempo, veja a pergunta NDP (quem tem este endereço?) antes do primeiro ping e olhe a aba Tabelas. Não há ARP nem DHCP aqui: o IPv6 usa NDP.',
+      montar: function () {
+        var m = nova('IPv6: duas redes e um roteador');
+        var a = m.adicionar('pc', 220, 260), s1 = m.adicionar('switch', 420, 260), r = m.adicionar('roteador', 620, 260), s2 = m.adicionar('switch', 820, 260), b = m.adicionar('pc', 1020, 260);
+        var c2 = m.ligar(s1.id, r.id, 'cat6', 10), c3 = m.ligar(r.id, s2.id, 'cat6', 10); m.ligar(a.id, s1.id, 'cat6', 10); m.ligar(s2.id, b.id, 'cat6', 10);
+        function pt(c) { var cb = m.projeto.cabos.filter(function (x) { return x.id === c.id; })[0]; return cb.a[0] === r.id ? cb.a[1] : cb.b[1]; }
+        m.configurarPorta(r.id, pt(c2), { v6: '2001:db8:1::/64' }); m.configurarPorta(r.id, pt(c3), { v6: '2001:db8:2::/64' });
+        m.adicionarEnvio({ tipo: 'ping', de: a.id, para: b.id, repeticoes: 3, intervalo: 1, ipv6: true });
+        return fim(m);
+      } },
     { id: 'duas-redes', nome: 'Duas redes e um roteador (IP e ARP)', nivel: 'Técnico e Graduação',
       descricao: 'Dois computadores em sub-redes diferentes, ligados por um roteador. Dê play na vista Tempo: veja o ARP (pergunta em broadcast e resposta) antes do primeiro ping, e a aba Tabelas dos equipamentos. O primeiro ping demora mais que o segundo: por quê?',
       montar: function () {

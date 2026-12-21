@@ -127,6 +127,7 @@
         '<label for="en-int">Intervalo entre rajadas (s)</label><input type="number" id="en-int" min="0.000001" step="any" value="' + (pre.intervalo || 0.1) + '"></div>' +
         '<div data-so="ping"><label for="en-rep">Quantos pings</label><input type="number" id="en-rep" min="1" max="1000" value="' + (pre.repeticoes || 4) + '">' +
         '<label for="en-int2">Intervalo entre pings (s)</label><input type="number" id="en-int2" min="0.000001" step="any" value="' + (pre.intervalo || 1) + '"></div>' +
+        '<label class="linha" for="en-v6"><input type="checkbox" id="en-v6"' + (pre.ipv6 ? ' checked' : '') + '> Usar IPv6 (precisa de prefixo /64 nos roteadores)</label>' +
         '<p class="alerta" id="en-erro" role="alert" hidden></p><div class="linha"><button type="submit" id="en-ok">' + (e ? 'Salvar alterações' : 'Adicionar envio') + '</button><button type="button" id="en-cancela">Cancelar</button></div></form>';
       lateral.innerHTML = h;
       function mostrar() {
@@ -157,6 +158,7 @@
       if (t === 'fluxo') { c.taxa = +$('en-taxa').value * +$('en-taxa-u').value; c.duracao = +$('en-dur').value; c.transporte = 'udp'; if (!(c.taxa > 0)) return erro('Informe um ritmo maior que zero.'); if (!(c.duracao > 0)) return erro('Informe uma duração maior que zero.'); if (c.taxa * c.duracao / 8000 > 2e6) return erro('Esse fluxo gera mais de 2 milhões de pacotes. Diminua o ritmo ou a duração.'); }
       if (t === 'rajadas') { c.pacotes = Math.round(+$('en-pac').value); c.rajadas = Math.round(+$('en-raj').value); c.intervalo = +$('en-int').value; c.transporte = 'udp'; if (!(c.pacotes >= 1 && c.rajadas >= 1 && c.intervalo > 0)) return erro('Preencha pacotes, rajadas e intervalo com valores maiores que zero.'); }
       if (t === 'ping') { c.repeticoes = Math.round(+$('en-rep').value); c.intervalo = +$('en-int2').value; if (!(c.repeticoes >= 1 && c.intervalo > 0)) return erro('Preencha quantos pings e o intervalo.'); }
+      c.ipv6 = $('en-v6').checked;
       if (editando) { modelo.alterarEnvio(editando, c); ctx.aviso('Envio alterado'); }
       else { var n = modelo.adicionarEnvio(c); ctx.aviso('Envio ' + modelo.projeto.envios.length + ' criado: ' + nome(n.de) + ' para ' + nome(n.para)); }
       fechar();

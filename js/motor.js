@@ -119,6 +119,46 @@
     })();
 
 
+    /* ---------- IPv6 (L20b): prefixo /64 por porta de roteador, SLAAC nos computadores, NDP e rotas ---------- */
+    var v6Modo = false, fluxoV6 = {}, rotas6 = {};
+    (function () {
+      var I6 = BC.ip6, SEG = BC.enderecos; if (!I6 || !SEG) return;
+      var temPrefixo = false; Object.keys(disp).forEach(function (id) { if (disp[id].comp === 'roteador') disp[id].portas.forEach(function (p) { if (p.v6 && I6.lerBloco(p.v6) && I6.lerBloco(p.v6).p === 64) temPrefixo = true; }); });
+      if (!temPrefixo) return;
+      var segs = SEG.segmentos(projeto), pref = {};
+      segs.forEach(function (s) {
+        var rs = s.filter(function (e) { return disp[e.dev].comp === 'roteador' && portas[e.dev + '/' + e.porta].v6; });
+        var hosts = s.filter(function (e) { return disp[e.dev].comp === 'host'; }), prefixo = null, gw = null, n = 0;
+        rs.forEach(function (e) {
+          var po = portas[e.dev + '/' + e.porta], b = I6.lerBloco(po.v6); if (!b || b.p !== 64) return;
+          var rede = I6.rede(b.n, 64); if (prefixo === null) prefixo = rede; if (rede !== prefixo) return;
+          po.ip6 = I6.paraTexto(rede | BigInt(++n)); po.rede6 = I6.paraTexto(rede); po.seg6 = s; if (!gw) gw = po.ip6;
+        });
+        if (prefixo === null) return;
+        hosts.forEach(function (e) { var po = portas[e.dev + '/' + e.porta]; po.ip6 = I6.slaac(I6.paraTexto(prefixo) + '/64', po.mac); po.rede6 = I6.paraTexto(prefixo); po.gw6 = gw; });
+      });
+      v6Modo = Object.keys(portas).some(function (k) { return portas[k].ip6; });
+      var rot = Object.keys(disp).filter(function (id) { return disp[id].comp === 'roteador'; }).map(function (id) { return disp[id]; });
+      function ifs6(r) { return r.portas.filter(function (p) { return p.ip6 && p.enlace && p.seg6; }); }
+      rot.forEach(function (r) {
+        r.rotas6 = []; var conh = {};
+        ifs6(r).forEach(function (p) { conh[p.rede6] = 1; r.rotas6.push({ rede: p.rede6, prefixo: 64, via: null, porta: p, tipo: 'conectada' }); });
+        var fila = ifs6(r).map(function (p) { return { porta: p, primeiro: null }; }), vis = {}; vis[r.id] = 1;
+        while (fila.length) {
+          var cur = fila.shift();
+          rot.forEach(function (r2) {
+            if (vis[r2.id]) return;
+            var viz = ifs6(r2).filter(function (q) { return q.rede6 === cur.porta.rede6; })[0]; if (!viz) return;
+            vis[r2.id] = 1; var primeiro = cur.primeiro || { via: viz.ip6, porta: cur.porta };
+            ifs6(r2).forEach(function (q2) {
+              if (!conh[q2.rede6]) { conh[q2.rede6] = 1; r.rotas6.push({ rede: q2.rede6, prefixo: 64, via: primeiro.via, porta: primeiro.porta, tipo: 'automática' }); }
+              fila.push({ porta: q2, primeiro: primeiro });
+            });
+          });
+        }
+      });
+    })();
+
     /* ---------- Modo IP (fase 2): ARP, gateway e tabelas de rotas ---------- */
     (function () {
       Object.keys(disp).forEach(function (id) { disp[id].portas.forEach(function (p) { if (p.ip && IPN.valido(p.ip)) ipModo = true; }); });
@@ -232,9 +272,9 @@
       r.rotas.forEach(function (x) { if (IPN.mesmaRede(x.rede, x.prefixo, ipDst) && (!melhor || x.prefixo > melhor.prefixo)) melhor = x; });
       return melhor ? { porta: melhor.porta, proximo: melhor.via || ipDst } : null;
     }
-    function enviarARP(dev, porta, ipAlvo, fluxoId) {
-      var q = { id: ++idPacote, fluxo: fluxoId, seq: 0, tipo: 'arp', arpOp: 'pedido', tamanho: 64, origem: dev.id, destino: null, ipSrc: porta.ip, ipDst: ipAlvo, l2src: porta.mac, l2dst: BROADCAST, ttl: 1, tCriacao: agora, t0: agora, proto: null, carga: 0 };
-      log('arp-pedido', { pacote: q.id, fluxo: fluxoId, onde: porta.chave, ip: ipAlvo, de: dev.id });
+    function enviarARP(dev, porta, ipAlvo, fluxoId, v6) {
+      var q = { id: ++idPacote, fluxo: fluxoId, seq: 0, tipo: 'arp', v6: !!v6, arpOp: 'pedido', tamanho: v6 ? 86 : 64, origem: dev.id, destino: null, ipSrc: v6 ? porta.ip6 : porta.ip, ipDst: ipAlvo, l2src: porta.mac, l2dst: BROADCAST, ttl: 1, tCriacao: agora, t0: agora, proto: null, carga: 0 };
+      log('arp-pedido', { pacote: q.id, fluxo: fluxoId, onde: porta.chave, ip: ipAlvo, de: dev.id, v6: !!v6 });
       enfileirar(porta, q);
     }
     /* Entrega `q` ao próximo salto `proximo` pela `porta`; se o MAC ainda é desconhecido, pergunta com ARP e guarda o pacote. */
@@ -244,22 +284,23 @@
       var k = dev.id + '|' + proximo, e = pend[k];
       if (e) { if (e.lista.length >= 32) return descartar(q, 'fila do ARP cheia', porta); e.lista.push({ q: q, porta: porta }); return; }
       e = pend[k] = { lista: [{ q: q, porta: porta }], tent: 1, dev: dev, porta: porta, ip: proximo };
-      enviarARP(dev, porta, proximo, q.fluxo);
+      enviarARP(dev, porta, proximo, q.fluxo, q.v6);
       (function tentar() {
         agendar(agora + 1, function () {
           if (pend[k] !== e) return;
           if (e.tent >= 3) { delete pend[k]; e.lista.forEach(function (x) { descartar(x.q, 'ARP sem resposta', x.porta); }); return; }
-          e.tent++; enviarARP(dev, porta, proximo, q.fluxo); tentar();
+          e.tent++; enviarARP(dev, porta, proximo, q.fluxo, q.v6); tentar();
         });
       })();
     }
     function arpRecebe(d, p, q) {
-      if (!p.ip) return;
+      var meu = q.v6 ? p.ip6 : p.ip;
+      if (!meu) return;
       if (q.arpOp === 'pedido') {
-        if (q.ipDst !== p.ip) return;
+        if (q.ipDst !== meu) return;
         arp[d.id][q.ipSrc] = q.l2src;
-        var r = { id: ++idPacote, fluxo: q.fluxo, seq: 0, tipo: 'arp', arpOp: 'resposta', tamanho: 64, origem: d.id, destino: q.origem, ipSrc: p.ip, ipDst: q.ipSrc, l2src: p.mac, l2dst: q.l2src, ttl: 1, tCriacao: agora, t0: agora, proto: null, carga: 0 };
-        log('arp-resposta', { pacote: r.id, fluxo: q.fluxo, onde: p.chave, ip: p.ip, mac: p.mac, de: d.id });
+        var r = { id: ++idPacote, fluxo: q.fluxo, seq: 0, tipo: 'arp', v6: !!q.v6, arpOp: 'resposta', tamanho: q.v6 ? 86 : 64, origem: d.id, destino: q.origem, ipSrc: meu, ipDst: q.ipSrc, l2src: p.mac, l2dst: q.l2src, ttl: 1, tCriacao: agora, t0: agora, proto: null, carga: 0 };
+        log('arp-resposta', { pacote: r.id, fluxo: q.fluxo, onde: p.chave, ip: meu, mac: p.mac, de: d.id, v6: !!q.v6 });
         enfileirar(p, r);
       } else {
         arp[d.id][q.ipSrc] = q.l2src; var k = d.id + '|' + q.ipSrc, e = pend[k]; if (!e) return; delete pend[k];
@@ -316,7 +357,7 @@
       if (p.espera.length) { var w = p.espera; p.espera = []; w.forEach(function (f) { f(); }); }
     }
     function registrarCaptura(t, p, dir, q) {
-      if (!capturar || capturas.length >= 60000) return;
+      if (!capturar || capturas.length >= 60000 || q.v6) return;
       function ipf(id) { var x = disp[id]; return x && portaIP(x) ? portaIP(x).ip : '10.255.0.' + ((ordemDisp[id] || 0) + 1); }
       capturas.push({ t: t, porta: p.chave, dev: p.dev, dir: dir, tipo: q.tipo, proto: q.proto, dhcpOp: q.dhcpOp, arpOp: q.arpOp, seq: q.seq, tamanho: q.tamanho, carga: q.carga || 0, ttl: q.ttl,
         l2src: q.l2src || (dir === 'tx' ? p.mac : (p.par ? p.par.mac : p.mac)), l2dst: q.l2dst || (dir === 'tx' ? (p.par ? p.par.mac : '') : p.mac),
@@ -337,7 +378,7 @@
       p.ocupada = true;
       if (p.dom) return tentarHub(p);
       var q = p.fifo[0], e = p.enlace, dur = q.tamanho * 8 / e.taxa, t0 = agora, destino = p.par;
-      var vid = ++idPacote + 'v'; voo[vid] = { id: q.id, fluxo: q.fluxo, tipo: q.tipo, tamanho: q.tamanho, enlace: e.id, de: p.chave, para: destino.chave, t0: t0, txDur: dur, prop: e.prop, seq: q.seq, proto: q.proto, retrans: !!q.retrans, origem: q.origem, destino: q.destino, ttl: q.ttl, carga: q.carga, ipSrc: q.ipSrc, ipDst: q.ipDst, arpOp: q.arpOp, l2src: q.l2src, l2dst: q.l2dst, dhcpOp: q.dhcpOp, oferta: q.oferta, pedido: q.pedido, portaSrc: q.portaSrc, portaDst: q.portaDst, natTraduzido: q.natTraduzido };
+      var vid = ++idPacote + 'v'; voo[vid] = { id: q.id, fluxo: q.fluxo, tipo: q.tipo, tamanho: q.tamanho, enlace: e.id, de: p.chave, para: destino.chave, t0: t0, txDur: dur, prop: e.prop, seq: q.seq, proto: q.proto, retrans: !!q.retrans, origem: q.origem, destino: q.destino, ttl: q.ttl, v6: q.v6, carga: q.carga, ipSrc: q.ipSrc, ipDst: q.ipDst, arpOp: q.arpOp, l2src: q.l2src, l2dst: q.l2dst, dhcpOp: q.dhcpOp, oferta: q.oferta, pedido: q.pedido, portaSrc: q.portaSrc, portaDst: q.portaDst, natTraduzido: q.natTraduzido };
       log('tx', { pacote: q.id, fluxo: q.fluxo, onde: p.chave, dur: dur }); registrarCaptura(t0, p, 'tx', q);
       agendar(t0 + dur, function () { tirar(p); p.ocupada = false; p.st.enviados++; if (p.fifo.length) iniciar(p); });
       agendar(t0 + dur + e.prop, function () {
@@ -413,7 +454,7 @@
       if (q.tipo === 'arp') return arpRecebe(d, p, q);
       if (q.tipo === 'dhcp' || q.tipo === 'pppoe') return dhcpRecebe(d, p, q);
       if (q.l2dst === BROADCAST) { log('ignorado', { pacote: q.id, fluxo: q.fluxo, onde: p.chave }); return; }
-      if (d.comp === 'roteador') return roteadorRecebe(d, p, q);
+      if (d.comp === 'roteador') return q.v6 ? roteador6Recebe(d, p, q) : roteadorRecebe(d, p, q);
       hostRecebe(d, q);
     }
     function switchRecebe(sw, p, q) {
@@ -470,7 +511,31 @@
     }
 
     /* Envia um pacote do host `de` para o host `para` (decide o próximo salto pelo modo automático). */
+    function usaV6(de, para, base) {
+      if (!v6Modo || !disp[de] || !disp[para]) return false;
+      var a = disp[de].portas.filter(function (x) { return x.enlace && x.ip6; })[0], b = disp[para].portas.filter(function (x) { return x.enlace && x.ip6; })[0];
+      if (!a || !b) return false;
+      return !!fluxoV6[base.fluxo] || !ipModo;
+    }
+    function enviarV6(de, para, base) {
+      var h = disp[de], f = fluxo(base.fluxo), hp = h.portas.filter(function (x) { return x.enlace && x.ip6; })[0], dp = disp[para].portas.filter(function (x) { return x.enlace && x.ip6; })[0];
+      var q = { id: ++idPacote, fluxo: base.fluxo, seq: base.seq || 0, tipo: base.tipo, v6: true, tamanho: base.tamanho + 20, origem: de, destino: para, l2src: null, l2dst: null, ttl: 64, tCriacao: agora, t0: base.t0 !== undefined ? base.t0 : agora, proto: base.proto || null, carga: base.carga || base.tamanho, retrans: !!base.retrans, ipSrc: hp.ip6, ipDst: dp.ip6 };
+      if (!base.semContar) { f.enviados++; if (f.primeiroEnvio === null) f.primeiroEnvio = agora; }
+      var mesma = hp.rede6 === dp.rede6, prox = mesma ? dp.ip6 : hp.gw6;
+      if (!prox) return descartar(q, 'sem gateway', hp);
+      log('envio', { pacote: q.id, fluxo: q.fluxo, de: de, para: para, tipo: q.tipo });
+      resolverEEnviar(h, hp, prox, q);
+    }
+    function roteador6Recebe(r, p, q) {
+      if (q.ttl - 1 <= 0) return descartar(q, 'limite de saltos expirado', p);
+      if (r.portas.some(function (x) { return x.ip6 === q.ipDst; })) return descartar(q, 'destino é o próprio roteador', p);
+      var dn = BC.ip6.paraNum(q.ipDst), melhor = null;
+      (r.rotas6 || []).forEach(function (x) { var rn = BC.ip6.paraNum(x.rede); if (rn !== null && BC.ip6.rede(dn, x.prefixo) === rn && (!melhor || x.prefixo > melhor.prefixo)) melhor = x; });
+      if (!melhor) return descartar(q, 'sem rota', p);
+      resolverEEnviar(r, melhor.porta, melhor.via || q.ipDst, clonar(q, { ttl: q.ttl - 1 }));
+    }
     function enviar(de, para, base) {
+      if (usaV6(de, para, base)) return enviarV6(de, para, base);
       if (ipModo) return enviarIP(de, para, base);
       var h = disp[de], rt = rotas[para], f = fluxo(base.fluxo);
       var q = { id: ++idPacote, fluxo: base.fluxo, seq: base.seq || 0, tipo: base.tipo, tamanho: base.tamanho, origem: de, destino: para, l2src: null, l2dst: null, ttl: 64, tCriacao: agora, t0: base.t0 !== undefined ? base.t0 : agora, proto: base.proto || null, carga: base.carga || base.tamanho, retrans: !!base.retrans };
@@ -581,7 +646,7 @@
     });
     /* ---------- Envios do projeto (fase 1: pacote único, ping, fluxo UDP contínuo) ---------- */
     (projeto.envios || []).forEach(function (e, i) {
-      var id = e.id || ('e' + (i + 1)); fluxo(id);
+      var id = e.id || ('e' + (i + 1)); fluxo(id); if (e.ipv6) fluxoV6[id] = true;
       var t0 = e.inicio || 0;
       if (e.tipo === 'pacote') agendar(t0, function () { enviar(e.de, e.para, { fluxo: id, tipo: 'dados', tamanho: e.tamanho || TAM_UDP }); });
       else if (e.tipo === 'arquivo') agendar(t0, function () { iniciarArquivo(e, id); });
@@ -640,11 +705,12 @@
       get agora() { return agora; }, get ultimoEvento() { return ultimo; }, get terminou() { return heap.espiar() === null; }, passo: passo, fatia: fatia, registro: registro, avancarAte: avancarAte, rodarAteFim: rodarAteFim, medicoes: medicoes, estado: estado,
       tabelaSwitch: function (id) { return disp[id] ? disp[id].tabela : null; },
       tabelaARP: function (id) { return arp[id] ? JSON.parse(JSON.stringify(arp[id])) : null; },
-      tabelaRotas: function (id) { return disp[id] ? disp[id].rotas.map(function (x) { return { rede: x.rede, prefixo: x.prefixo, via: x.via, porta: x.porta.pid, tipo: x.tipo }; }) : []; },
+      tabelaRotas: function (id) { return disp[id] ? disp[id].rotas.concat(disp[id].rotas6 || []).map(function (x) { return { rede: x.rede, prefixo: x.prefixo, via: x.via, porta: x.porta.pid, tipo: x.tipo }; }) : []; },
+      enderecosV6: function () { var o = []; Object.keys(portas).forEach(function (k) { var x = portas[k]; if (x.ip6) o.push({ dev: x.dev, porta: x.pid, ip6: x.ip6, rede: x.rede6, gateway: x.gw6 || null }); }); return o; },
       capturas: function () { return capturas; }, falhasAtivas: function () { return { cabos: enlaces.filter(function (e) { return e.caido; }).map(function (e) { return e.id; }), disp: Object.keys(disp).filter(function (i) { return disp[i].desligado; }) }; },
       tabelaNAT: function (id) { return disp[id] ? disp[id].natTab.map(function (e) { return { tipo: e.tipo || 'dinâmico', proto: e.proto, interno: e.ipInt + ':' + e.portaInt, externo: e.ipExt + ':' + e.portaExt, destino: e.ipDst + ':' + e.portaDst, pacotes: e.pacotes }; }) : []; },
       tabelaDHCP: function (id) { var d = disp[id]; if (!d) return null; return { servidor: !!d.dhcpSrv, cliente: d.dhcpCli, estado: d.dhcpEstado, concessoes: Object.keys(d.leases).map(function (m) { return { mac: m, ip: d.leases[m].ip }; }) }; },
-      get modoIP() { return ipModo; }, enlaces: enlaces, dominios: dominios
+      get modoIP() { return ipModo; }, get modoV6() { return v6Modo; }, enlaces: enlaces, dominios: dominios
     };
   }
   /* Vazão ao longo do tempo a partir da série acumulada [[t, bytes]], em janelas de `janela` s. */

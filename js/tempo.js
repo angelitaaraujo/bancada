@@ -86,7 +86,7 @@
       var atr = ack ? { fill: 'var(--painel)', stroke: st.cor, 'stroke-width': 2.2 } : { fill: 'url(#pf-' + (idxFluxo[v.fluxo] || 0) % 8 + ')', stroke: 'var(--contorno-fluxo)', 'stroke-width': 1.6 };
       if (v.retrans) atr['stroke-dasharray'] = '3 2';
       forma(st.forma, x, y, r, atr, g);
-      if (arpv) { var ta = mk('text', { x: x, y: y - 9, 'text-anchor': 'middle', 'font-size': 9, 'font-weight': 700, fill: 'var(--texto)', stroke: 'var(--painel)', 'stroke-width': 2.4, 'paint-order': 'stroke' }, g); ta.textContent = v.tipo === 'dhcp' ? 'DHCP' : v.tipo === 'pppoe' ? 'PPPoE' : 'ARP'; }
+      if (arpv) { var ta = mk('text', { x: x, y: y - 9, 'text-anchor': 'middle', 'font-size': 9, 'font-weight': 700, fill: 'var(--texto)', stroke: 'var(--painel)', 'stroke-width': 2.4, 'paint-order': 'stroke' }, g); ta.textContent = v.tipo === 'dhcp' ? 'DHCP' : v.tipo === 'pppoe' ? 'PPPoE' : v.v6 ? 'NDP' : 'ARP'; }
       if (!ack) { var t = mk('text', { x: x, y: y + 3, 'text-anchor': 'middle', 'font-size': 8, 'font-weight': 700, fill: 'var(--contorno-fluxo)', stroke: 'var(--painel)', 'stroke-width': 2.2, 'paint-order': 'stroke' }, g); t.textContent = st.numero; }
       return g;
     }
@@ -174,8 +174,8 @@
         case 'dhcp-falhou': return h + nomes[e.de] + ' desistiu: nenhum servidor DHCP respondeu';
         case 'nat-nova': return h + nomes[e.onde] + ' (NAT) cria uma tradução: ' + e.de + ' vira ' + e.para;
         case 'nat-volta': return h + nomes[e.onde] + ' (NAT) traduz a resposta: ' + e.de + ' volta a ser ' + e.para;
-        case 'arp-pedido': return h + nomes[e.de] + ' pergunta em broadcast: "quem tem o IP ' + e.ip + '?" (ARP)';
-        case 'arp-resposta': return h + nomes[e.de] + ' responde ao ARP: o IP ' + e.ip + ' está em ' + e.mac;
+        case 'arp-pedido': return h + nomes[e.de] + ' pergunta ' + (e.v6 ? 'a todos (multicast): "quem tem o endereço IPv6 ' : 'em broadcast: "quem tem o IP ') + e.ip + '?" (' + (e.v6 ? 'NDP, solicitação de vizinho' : 'ARP') + ')';
+        case 'arp-resposta': return h + nomes[e.de] + ' responde ao ' + (e.v6 ? 'NDP' : 'ARP') + ': o IP ' + e.ip + ' está em ' + e.mac;
         case 'aprendeu': return h + nomes[e.onde] + ' aprendeu que ' + e.mac + ' está na porta ' + e.porta;
       }
       return h + e.ev;

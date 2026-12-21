@@ -388,4 +388,16 @@ t('acesso: porta publicada funciona com IP público e falha atrás de CGNAT', fu
     var sim = rodar(x.m), f = sim.medicoes().fluxos.f;
     if (!cg) { assert.strictEqual(f.bytesEntregues, 50000, JSON.stringify(f.perdas)); assert.strictEqual(sim.tabelaNAT(x.cpe.id)[0].externo, '203.0.113.10:8080'); }
     else { assert.strictEqual(f.bytesEntregues, 0); assert(f.perdas['IP privado não é roteado na Internet'] >= 1, JSON.stringify(f.perdas)); } }); });
+t('IPv6: SLAAC, NDP e encaminhamento entre duas redes por dois roteadores', function () {
+  var m = rede(), a = m.adicionar('pc', 0, 0), sw = m.adicionar('switch', 0, 0), r1 = m.adicionar('roteador', 0, 0), r2 = m.adicionar('roteador', 0, 0), b = m.adicionar('pc', 0, 0);
+  var c1 = m.ligar(a.id, sw.id, 'cat5e', 10), c2 = m.ligar(sw.id, r1.id, 'cat5e', 10), c3 = m.ligar(r1.id, r2.id, 'cat5e', 10), c4 = m.ligar(r2.id, b.id, 'cat5e', 10);
+  function pt(c, dev) { var cb = m.projeto.cabos.filter(function (x) { return x.id === c.id; })[0]; return cb.a[0] === dev.id ? cb.a[1] : cb.b[1]; }
+  m.configurarPorta(r1.id, pt(c2, r1), { v6: '2001:db8:1::/64' }); m.configurarPorta(r1.id, pt(c3, r1), { v6: '2001:db8:2::/64' });
+  m.configurarPorta(r2.id, pt(c3, r2), { v6: '2001:db8:2::/64' }); m.configurarPorta(r2.id, pt(c4, r2), { v6: '2001:db8:3::/64' });
+  m.projeto.envios.push({ id: 'e1', tipo: 'ping', de: a.id, para: b.id, repeticoes: 2, intervalo: 0.5, inicio: 1 }, { id: 'e2', tipo: 'arquivo', de: a.id, para: b.id, tamanho: 30000, inicio: 2, ipv6: true });
+  var sim = rodar(m), me = sim.medicoes().fluxos; assert(sim.modoV6);
+  assert.strictEqual(me.e1.entregues, 2, JSON.stringify(me.e1.perdas)); assert.strictEqual(me.e2.bytesEntregues, 30000, JSON.stringify(me.e2.perdas));
+  var ends = sim.enderecosV6(), ea = ends.filter(function (x) { return x.dev === a.id; })[0]; assert(/^2001:db8:1:0?:/.test(ea.ip6) || /^2001:db8:1::/.test(ea.ip6), ea.ip6); assert(ea.gateway && /^2001:db8:1::/.test(ea.gateway));
+  assert(sim.tabelaRotas(r1.id).some(function (x) { return x.rede === '2001:db8:3::' && x.tipo === 'automática'; }), JSON.stringify(sim.tabelaRotas(r1.id)));
+  assert(sim.registro.some(function (e) { return e.ev === 'arp-pedido'; })); });
 Promise.all(pend).then(function () { console.log(ok + ' testes passaram'); });

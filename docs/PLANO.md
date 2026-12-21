@@ -47,7 +47,7 @@ Status possíveis: `pendente`, `em andamento`, `feito`, `bloqueado (motivo)`.
 
 | Lote | Status | Conteúdo | Critério de aceite |
 |---|---|---|---|
-| L20b IPv6 no motor | pendente (opcional) | Encaminhamento IPv6, RA/NS animados, SLAAC de verdade | Ping IPv6 entre duas redes |
+| L20b IPv6 no motor | feito | Encaminhamento IPv6, RA/NS animados, SLAAC de verdade | Ping IPv6 entre duas redes |
 | L21 CSMA/CD e switch passo a passo | pendente | Modo passo a passo: escuta do meio, colisão, jam, backoff; switch aprendendo MAC com a tabela mudando a cada quadro | Cada passo explicado em texto curto e `aria-live` |
 | L22 VLAN | aguardando fase 2 | Portas access/trunk, 802.1Q visível no quadro, domínios de broadcast, roteador-on-a-stick | Hosts de VLANs diferentes só se falam via roteador |
 | L23 Escala Mapa | aguardando fase 2 | Mapa com MAN do provedor (nuvem que abre) e WAN: link dedicado, VPN pela Internet, MPLS/Metro Ethernet; projeto como bloco | AngelCorp completa em 3 escalas |
@@ -118,3 +118,4 @@ Práticas do técnico (quadro: https://claude.ai/artifact/X4GM26Nn4uausgs21BBf7T
 5. **Escala Acesso**: os exemplos de PPPoE, CGNAT (porta publicada falha) e AngelCorp matriz + filial.
 6. **Autoria** (repo privado): atividade com verificação de endereçamento e corretor em lote.
 7. Pendências: colar a chave pública em entrega.js, ativar GitHub Pages, conferir colunas do CSV do Moodle.
+- 21/12/2026 L20b feito: **IPv6 no motor**. Roteador com prefixo /64 na porta (campo já existente) recebe o endereço ::1 (::2 etc. para o segundo roteador no mesmo enlace); os computadores do segmento montam o endereço por **SLAAC** (EUI-64 do MAC) e usam o roteador como gateway; **NDP** (solicitação/anúncio de vizinho, reaproveitando a fila do ARP; rotulado 'NDP' no desenho e no registro); encaminhamento com prefixo mais longo, rotas automáticas entre roteadores por menor número de saltos (aba Tabelas), 'limite de saltos expirado'. O envio ganhou a caixa **Usar IPv6** (sem IPv4 configurado na rede, o IPv6 é usado sozinho). Exemplo 'IPv6: duas redes e um roteador'. **Limites:** sem NAT/DHCPv6, sem pcap de IPv6 (quadros v6 não são gravados), RA não é animado (o prefixo vem da configuração). 64 testes.
