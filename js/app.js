@@ -30,7 +30,7 @@
     return d;
   }
   BC.catalogo.dispositivos.forEach(function (d) {
-    if (d.categoria !== cat) { cat = d.categoria; var acs = cat === 'Acesso e provedor' ? ' cat-acesso' : ''; paleta.appendChild(el('h2', { 'class': acs.trim() }, cat)); grade = el('div', { 'class': 'itens' + acs }); paleta.appendChild(grade); }
+    if (d.categoria !== cat) { cat = d.categoria; var acs = cat === 'Acesso e provedor' ? ' cat-acesso' : cat === 'Mapa e WAN' ? ' cat-mapa' : ''; paleta.appendChild(el('h2', { 'class': acs.trim() }, cat)); grade = el('div', { 'class': 'itens' + acs }); paleta.appendChild(grade); }
     var b = el('button', { type: 'button', 'class': 'item', 'data-tipo': d.id, 'aria-pressed': 'false', title: d.dica }, BC.icones.svg(d.id, 40) + '<span>' + d.nome + '</span>');
     b.addEventListener('click', function (ev) {
       if (tempo.ativo()) { aviso('Volte à vista Lógica para editar a rede'); return; }
@@ -199,11 +199,12 @@
   }
   function aplicarEscala() {
     var e = modelo.projeto.meta.escala || 'predio';
-    document.body.classList.toggle('escala-predio', e === 'predio'); document.body.classList.toggle('escala-acesso', e !== 'predio');
-    [['predio', 'b-esc-predio'], ['acesso', 'b-esc-acesso']].forEach(function (x) { var b = $(x[1]); b.classList.toggle('ativo', e === x[0] || (x[0] === 'acesso' && e === 'mapa')); b.setAttribute('aria-pressed', e === x[0]); });
+    document.body.classList.toggle('escala-predio', e === 'predio'); document.body.classList.toggle('escala-acesso', e !== 'predio'); document.body.classList.toggle('escala-mapa', e === 'mapa');
+    [['predio', 'b-esc-predio'], ['acesso', 'b-esc-acesso'], ['mapa', 'b-esc-mapa']].forEach(function (x) { var b = $(x[1]); b.classList.toggle('ativo', e === x[0] || (x[0] === 'acesso' && e === 'mapa')); b.setAttribute('aria-pressed', e === x[0]); });
   }
   $('b-esc-predio').addEventListener('click', function () { if (bloqueado()) return; modelo.definirEscala('predio'); aplicarEscala(); aviso('Escala Prédio: só a rede local.'); });
   $('b-esc-acesso').addEventListener('click', function () { if (bloqueado()) return; modelo.definirEscala('acesso'); aplicarEscala(); aviso('Escala Acesso: a paleta agora mostra os equipamentos do provedor.'); });
+  $('b-esc-mapa').addEventListener('click', function () { if (bloqueado()) return; modelo.definirEscala('mapa'); aplicarEscala(); aviso('Escala Mapa: a paleta mostra a nuvem MAN, o roteador do provedor e os cabos de WAN (link dedicado, Metro Ethernet, MPLS).'); });
   modelo.aoMudar(function (tipo) { if (tipo === 'carregado' || tipo === 'tudo') aplicarEscala(); });
   aplicarEscala();
   $('v-logica').addEventListener('click', function () { vista('logica'); });

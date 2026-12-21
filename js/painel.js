@@ -61,6 +61,23 @@
       d.portas.forEach(function (pt) { h += '<li><label for="pn-sub-' + pt.id + '">Porta ' + (+pt.id.slice(1) + 1) + ': subinterfaces</label><input type="text" id="pn-sub-' + pt.id + '" data-sub="' + pt.id + '" placeholder="10:192.168.10.1/24, 20:192.168.20.1/24" value="' + esc((pt.subs || []).map(function (s) { return s.vlan + ':' + s.ip + '/' + s.prefixo; }).join(', ')) + '"></li>'; });
       return h + '</ul>';
     }
+    /* VPN pela Internet (túnel entre dois roteadores) e "nuvem" MAN. */
+    function secaoVPN(d, t) {
+      var comp = t ? t.comportamento : 'host';
+      if (t && t.id === 'man') return '<h3>Por dentro da nuvem</h3><p class="suave">A nuvem esconde os detalhes da rede metropolitana do provedor. Abra para ver como costuma ser por dentro.</p><p><button type="button" id="pn-abre-nuvem">Abrir a nuvem</button></p><div id="pn-nuvem" hidden></div>';
+      if (comp !== 'roteador') return '';
+      var v = d.config.vpn || {}, redes = (v.redes || []).map(function (x) { return x.rede + '/' + x.prefixo; }).join(', ');
+      return '<h3>VPN (túnel pela Internet)</h3><p class="suave">A VPN fecha o pacote original dentro de outro, cifrado, e o envia pela Internet até o roteador do outro lado, que o abre. Dá uma rede privada entre filiais sem alugar um link. Cada pacote ganha cerca de 73 bytes de cabeçalho extra.</p>' +
+        '<label class="linha" for="pn-vpn"><input type="checkbox" id="pn-vpn"' + (v.ativo ? ' checked' : '') + '> Ligar o túnel VPN neste roteador</label>' +
+        '<label for="pn-vpn-par">IP público do roteador do outro lado</label><input type="text" id="pn-vpn-par" placeholder="198.51.100.2" value="' + esc(v.par || '') + '">' +
+        '<label for="pn-vpn-redes">Redes do outro lado (separadas por vírgula)</label><input type="text" id="pn-vpn-redes" placeholder="192.168.20.0/24" value="' + esc(redes) + '">';
+    }
+    function nuvemSVG() {
+      var pops = [[100, 40, 'POP A'], [200, 90, 'POP B'], [100, 140, 'POP C'], [0, 90, 'POP D']];
+      var h = '<svg viewBox="-20 0 280 180" role="img" aria-label="Anel metropolitano: quatro POPs ligados em anel, cada um com roteador de borda e ligação aos clientes" width="100%" height="180"><path d="M100 40L200 90L100 140L0 90Z" fill="none" stroke="currentColor" stroke-width="3"/>';
+      pops.forEach(function (p) { h += '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="14" fill="var(--painel)" stroke="currentColor" stroke-width="3"/><text x="' + p[0] + '" y="' + (p[1] + 4) + '" text-anchor="middle" font-size="9" fill="currentColor">' + p[2].slice(4) + '</text><path d="M' + p[0] + ' ' + (p[1] + (p[1] < 90 ? -14 : 14)) + 'l0 ' + (p[1] < 90 ? -10 : 10) + '" stroke="currentColor" stroke-width="2"/>'; });
+      return h + '<text x="50" y="100" font-size="9" fill="currentColor">anel de fibra</text></svg>';
+    }
     function secaoIP(d, t) {
       var comp = t ? t.comportamento : 'host', I = BC.ip;
       if (comp === 'hub' || comp === 'switch') return '<h3>Endereço IP</h3><p class="suave">' + esc(t.nome) + ' trabalha só na camada de enlace (ou abaixo): não tem endereço IP.</p>';
@@ -120,7 +137,7 @@
         var livre = modelo.portaLivre(d.id), outros = p.dispositivos.filter(function (x) { return x.id !== d.id && modelo.portaLivre(x.id); });
         if (livre && outros.length) {
           h += '<h3>Ligar a…</h3><label for="pn-lig-dest">Dispositivo</label><select id="pn-lig-dest">' + outros.map(function (x) { return '<option value="' + x.id + '">' + esc(x.nome) + '</option>'; }).join('') + '</select>' +
-            '<label for="pn-lig-tipo">Cabo</label><select id="pn-lig-tipo">' + opcoes(tiposCabo(), 'auto') + '</select><label for="pn-lig-comp">Comprimento (m)</label><input type="number" id="pn-lig-comp" min="1" max="10000" value="10">' +
+            '<label for="pn-lig-tipo">Cabo</label><select id="pn-lig-tipo">' + opcoes(tiposCabo(), 'auto') + '</select><label for="pn-lig-comp">Comprimento (m)</label><input type="number" id="pn-lig-comp" min="1" max="4000000" value="10">' +
             '<button type="button" id="pn-lig-ok">Ligar</button>';
         } else h += '<p class="suave">' + (livre ? 'Não há outro dispositivo com porta livre para ligar.' : 'Todas as portas deste dispositivo estão em uso.') + '</p>';
         h += '<p><button type="button" id="pn-apagar">Apagar dispositivo</button></p></div>';
@@ -142,7 +159,7 @@
         h += '<div role="tabpanel" aria-labelledby="aba-config"><dl><dt>Tipo</dt><dd>' + esc(t ? t.nome : d.tipo) + '</dd><dt>Camadas em que atua</dt><dd>' + (t ? t.camadas.join(', ') : '') +
           '</dd><dt>Endereço MAC</dt><dd>' + esc(d.config.mac) + '</dd></dl><p>' + esc(t ? t.dica : '') + '</p><h3>Fila de saída por porta</h3><p class="suave">Quantos pacotes cabem esperando para sair. Fila pequena perde pacotes mais cedo.</p><ul class="portas">';
         d.portas.forEach(function (pt) { h += '<li><label for="pn-fila-' + pt.id + '">Porta ' + (+pt.id.slice(1) + 1) + ': pacotes na fila</label><input type="number" id="pn-fila-' + pt.id + '" data-porta="' + pt.id + '" min="1" max="1000" value="' + pt.fila + '"></li>'; });
-        h += '</ul>' + secaoVLAN(d, t) + secaoIP(d, t) + secaoServicos(d, t) + '</div>';
+        h += '</ul>' + secaoVLAN(d, t) + secaoVPN(d, t) + secaoIP(d, t) + secaoServicos(d, t) + '</div>';
       }
       corpo.innerHTML = h; ligarDispositivo(d);
     }
@@ -188,6 +205,16 @@
         itens.forEach(function (x) { var m = /^(\d{1,4})\s*:\s*([0-9.]+)\/(\d{1,2})$/.exec(x); if (!m || +m[1] < 1 || +m[1] > 4094 || !BC.ip.valido(m[2]) || +m[3] > 32) ruim = true; else subs.push({ vlan: +m[1], ip: m[2], prefixo: +m[3] }); });
         if (ruim) { ctx.aviso('Use o formato 10:192.168.10.1/24, separando as subinterfaces por vírgula'); return; }
         modelo.configurarPorta(d.id, inp.getAttribute('data-sub'), { subs: subs }); dispositivo(modelo.dispositivo(d.id)); ctx.aviso('Subinterfaces guardadas'); }); });
+      var ab = $('pn-abre-nuvem'); if (ab) ab.addEventListener('click', function () {
+        var n = $('pn-nuvem'); n.hidden = !n.hidden; ab.textContent = n.hidden ? 'Abrir a nuvem' : 'Fechar a nuvem';
+        if (!n.hidden) n.innerHTML = nuvemSVG() + '<p>Uma MAN (rede metropolitana) liga vários <strong>POPs</strong> (pontos de presença) do provedor por um <strong>anel de fibra</strong>. Se um trecho do anel é cortado, o tráfego vai pelo outro lado. Cada POP tem roteadores de borda (PE) que recebem os clientes, por link dedicado, Metro Ethernet, MPLS ou pela fibra da OLT.</p>'; });
+      function guardarVpn() {
+        var rs = $('pn-vpn-redes').value.split(/[,;]+/).map(function (x) { return x.trim(); }).filter(Boolean), redes = [], ruim = false;
+        rs.forEach(function (x) { var m = /^([0-9.]+)\/(\d{1,2})$/.exec(x); if (!m || !BC.ip.valido(m[1]) || +m[2] > 32) ruim = true; else redes.push({ rede: m[1], prefixo: +m[2] }); });
+        var par = $('pn-vpn-par').value.trim(); if (par && !BC.ip.valido(par)) ruim = true;
+        if (ruim) { ctx.aviso('Confira o IP do outro lado e as redes (formato 192.168.20.0/24)'); return; }
+        modelo.configurarDispositivo(d.id, { vpn: { ativo: $('pn-vpn').checked, par: par, redes: redes } }); ctx.aviso('VPN guardada'); }
+      ['pn-vpn', 'pn-vpn-par', 'pn-vpn-redes'].forEach(function (i) { var e = $(i); if (e) e.addEventListener('change', guardarVpn); });
       var dh = $('pn-dhcp'); if (dh) dh.addEventListener('change', function () {
         var dd = modelo.dispositivo(d.id); if (dh.checked) { dd.portas.forEach(function (pt) { if (pt.ip) modelo.configurarPorta(d.id, pt.id, { ip: '' }); }); modelo.configurarDispositivo(d.id, { gateway: '', dhcp: true }); } else modelo.configurarDispositivo(d.id, { dhcp: false });
         dispositivo(modelo.dispositivo(d.id)); ctx.aviso(dh.checked ? 'DHCP ligado: o IP fixo foi apagado' : 'DHCP desligado: configure o IP à mão'); var e = $('pn-dhcp'); if (e) e.focus(); });
@@ -249,7 +276,7 @@
       var a = modelo.dispositivo(c.a[0]), b = modelo.dispositivo(c.b[0]), r = modelo.taxaCabo(c), cat = BC.catalogo.cabo(c.tipo);
       var h = '<h2>Cabo</h2><p>' + esc(a.nome) + ' ⇄ ' + esc(b.nome) + '</p>' +
         '<label for="pc-tipo">Tipo</label><select id="pc-tipo">' + opcoes(BC.catalogo.cabos.map(function (x) { return [x.id, x.nome]; }), c.tipo) + '</select>' +
-        '<label for="pc-comp">Comprimento (m)</label><input type="number" id="pc-comp" min="1" max="10000" value="' + c.comprimento + '">' +
+        '<label for="pc-comp">Comprimento (m)</label><input type="number" id="pc-comp" min="1" max="4000000" value="' + c.comprimento + '">' +
         '<dl><dt>Velocidade efetiva</dt><dd>' + U.fmtTaxa(r.taxa) + '</dd><dt>Quem limita</dt><dd>' + esc(r.limita) + '</dd></dl>';
       if (cat && c.comprimento > cat.alcance) h += '<p class="alerta">⚠ Passou do alcance de ' + cat.alcance + ' m deste cabo: a velocidade cai e há perda de pacotes.</p>';
       h += '<p class="suave">' + esc(cat ? cat.dica : '') + '</p><p><button type="button" id="pc-apagar">Apagar cabo</button></p>';

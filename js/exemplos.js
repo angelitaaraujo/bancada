@@ -17,6 +17,35 @@
     m.adicionarEnvio({ tipo: 'ping', de: pcs[0].id, para: pcs[2].id, repeticoes: 2, intervalo: 0.5, inicio: 1.5 });
     return fim(m);
   }
+  function angelWan(modo) {
+    var m = nova(modo === 'vpn' ? 'AngelCorp em 3 escalas (VPN)' : 'AngelCorp com link dedicado'); m.definirEscala('mapa');
+    function porta(c, d) { var cb = m.projeto.cabos.filter(function (x) { return x.id === c.id; })[0]; return cb.a[0] === d.id ? cb.a[1] : cb.b[1]; }
+    function ipp(d, c, ip, pre) { m.configurarPorta(d.id, porta(c, d), { ip: ip, prefixo: pre || 24 }); }
+    var sm = m.adicionar('switch', 120, 130), pm = m.adicionar('pc', 40, 40), sv = m.adicionar('servidor', 40, 220), rm = m.adicionar('roteador', 300, 130);
+    var sf = m.adicionar('switch', 1080, 130), pf = m.adicionar('pc', 1160, 40), pf2 = m.adicionar('pc', 1160, 220), rf = m.adicionar('roteador', 900, 130);
+    pm.nome = 'PC matriz'; sv.nome = 'Servidor matriz'; rm.nome = 'Roteador matriz'; sm.nome = 'Switch matriz'; pf.nome = 'PC filial'; pf2.nome = 'PC filial 2'; rf.nome = 'Roteador filial'; sf.nome = 'Switch filial';
+    var c1 = m.ligar(pm.id, sm.id, 'cat6', 10), c2 = m.ligar(sv.id, sm.id, 'cat6', 10), c3 = m.ligar(sm.id, rm.id, 'cat6', 15), c4 = m.ligar(pf.id, sf.id, 'cat6', 10), c5 = m.ligar(pf2.id, sf.id, 'cat6', 10), c6 = m.ligar(sf.id, rf.id, 'cat6', 15);
+    m.configurarPorta(pm.id, 'p0', { ip: '192.168.10.11', prefixo: 24 }); m.configurarDispositivo(pm.id, { gateway: '192.168.10.1' }); m.configurarPorta(sv.id, 'p0', { ip: '192.168.10.10', prefixo: 24 }); m.configurarDispositivo(sv.id, { gateway: '192.168.10.1' });
+    m.configurarPorta(pf.id, 'p0', { ip: '192.168.20.11', prefixo: 24 }); m.configurarDispositivo(pf.id, { gateway: '192.168.20.1' }); m.configurarPorta(pf2.id, 'p0', { ip: '192.168.20.12', prefixo: 24 }); m.configurarDispositivo(pf2.id, { gateway: '192.168.20.1' });
+    ipp(rm, c3, '192.168.10.1'); ipp(rf, c6, '192.168.20.1');
+    if (modo === 'dedicado') {
+      var cd = m.ligar(rm.id, rf.id, 'link-dedicado', 300000); ipp(rm, cd, '10.0.0.1', 30); ipp(rf, cd, '10.0.0.2', 30);
+      m.adicionarEnvio({ tipo: 'ping', de: pm.id, para: pf.id, repeticoes: 3, intervalo: 0.5, inicio: 0.5 });
+      m.adicionarEnvio({ tipo: 'arquivo', de: pf.id, para: sv.id, tamanho: 5e6, inicio: 2 });
+      return fim(m);
+    }
+    var ontm = m.adicionar('ont', 480, 130), oltm = m.adicionar('olt', 560, 130), pe1 = m.adicionar('pe', 640, 130), nuvem = m.adicionar('man', 600, 20), pe2 = m.adicionar('pe', 760, 130), oltf = m.adicionar('olt', 840, 20), ontf = m.adicionar('ont', 870, 20);
+    ontm.nome = 'ONT matriz'; oltm.nome = 'OLT (POP A)'; pe1.nome = 'PE do POP A'; nuvem.nome = 'Nuvem MAN'; pe2.nome = 'PE do POP B'; oltf.nome = 'OLT (POP B)'; ontf.nome = 'ONT filial';
+    oltf.x = 760; oltf.y = 260; ontf.x = 840; ontf.y = 260; nuvem.x = 700; nuvem.y = 20;
+    var d1 = m.ligar(rm.id, ontm.id, 'cat6', 3), d2 = m.ligar(ontm.id, oltm.id, 'fibra-mono', 4000), d3 = m.ligar(oltm.id, pe1.id, 'fibra-mono', 1000);
+    var d4 = m.ligar(pe1.id, nuvem.id, 'metro-ethernet', 20000), d5 = m.ligar(nuvem.id, pe2.id, 'metro-ethernet', 25000), d6 = m.ligar(pe2.id, oltf.id, 'fibra-mono', 1000), d7 = m.ligar(oltf.id, ontf.id, 'fibra-mono', 6000), d8 = m.ligar(ontf.id, rf.id, 'cat6', 3);
+    ipp(rm, d1, '203.0.113.2'); ipp(pe1, d3, '203.0.113.1'); ipp(pe1, d4, '10.99.0.1', 29); ipp(pe2, d5, '10.99.0.2', 29); ipp(pe2, d6, '198.51.100.1'); ipp(rf, d8, '198.51.100.2');
+    m.configurarDispositivo(rm.id, { modoRota: 'manual', rotas: [{ rede: '0.0.0.0', prefixo: 0, via: '203.0.113.1' }], vpn: { ativo: true, par: '198.51.100.2', redes: [{ rede: '192.168.20.0', prefixo: 24 }] } });
+    m.configurarDispositivo(rf.id, { modoRota: 'manual', rotas: [{ rede: '0.0.0.0', prefixo: 0, via: '198.51.100.1' }], vpn: { ativo: true, par: '203.0.113.2', redes: [{ rede: '192.168.10.0', prefixo: 24 }] } });
+    m.adicionarEnvio({ tipo: 'ping', de: pm.id, para: pf.id, repeticoes: 3, intervalo: 0.5, inicio: 0.5 });
+    m.adicionarEnvio({ tipo: 'arquivo', de: pf.id, para: sv.id, tamanho: 2e6, inicio: 2 });
+    return fim(m);
+  }
   function fim(m) { var p = JSON.parse(JSON.stringify(m.projeto)); p.meta.seq = p.meta.seq || 0; return p; }
   /* ajusta a placa dos dois lados do cabo */
   function limitar(m, c, taxa) { m.configurarPorta(c.a[0], c.a[1], { nic: taxa }); m.configurarPorta(c.b[0], c.b[1], { nic: taxa }); }
@@ -65,6 +94,12 @@
     { id: 'vlan-roteador', nome: 'VLAN: roteador numa porta de tronco (router-on-a-stick)', nivel: 'Técnico e Graduação',
       descricao: 'O mesmo switch, agora com um tronco até o roteador, que tem uma subinterface por VLAN. O ping entre VLANs funciona passando pelo roteador. Abra um pacote no tronco e veja a etiqueta 802.1Q.',
       montar: function () { return vlanExemplo(true); } },
+    { id: 'angelcorp-vpn', nome: 'AngelCorp em 3 escalas: matriz e filial por VPN pela Internet', nivel: 'Técnico e Graduação',
+      descricao: 'LAN (switch e computadores) → Acesso (roteador, ONT, OLT) → Mapa (roteadores do provedor e nuvem MAN). Os computadores usam endereços privados e só se falam porque os roteadores abrem um túnel VPN. Abra um pacote no meio do caminho: o endereço visível é o do túnel. Clique na nuvem MAN e abra "Abrir a nuvem".',
+      montar: function () { return angelWan('vpn'); } },
+    { id: 'angelcorp-dedicado', nome: 'AngelCorp: filial ligada por link dedicado de 300 km', nivel: 'Técnico e Graduação',
+      descricao: 'Os dois roteadores são ligados por um link dedicado (circuito alugado) de 100 Mb/s e 300 km. Veja que a vazão do arquivo é limitada pelo link e que cada pacote leva 1,5 ms só de propagação. Troque o cabo por Metro Ethernet no painel do cabo: passa de 100 km e a Bancada avisa que está fora de alcance.',
+      montar: function () { return angelWan('dedicado'); } },
     { id: 'hub5', nome: 'Cinco computadores num hub', nivel: 'Técnico',
       descricao: 'Cinco computadores ligados a um hub, todos mandando arquivos ao mesmo tempo. Veja as colisões (⚡) na vista Tempo. Depois, troque o hub por um switch (botão direito no hub) e rode de novo.',
       montar: function () {

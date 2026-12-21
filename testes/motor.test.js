@@ -428,4 +428,25 @@ t('L22 VLAN: sem roteador as VLANs não se falam; com roteador-on-a-stick falam'
   var tb = sim.tabelaSwitch(x.sw.id); assert(Object.keys(tb).some(function (k) { return /\(VLAN 10\)/.test(k); }));
   var y = vlanRede(true), s2 = rodar(y.m), g = s2.medicoes().fluxos; assert.strictEqual(g.mesma.entregues, 2); assert.strictEqual(g.outra.entregues, 2, JSON.stringify(g.outra.perdas));
   var tags = []; BC.motor.criar(y.m.projeto, { aoLog: function (e) { if (e.ev === 'inundou' && e.vlan) tags.push(e.vlan); } }).rodarAteFim(10); assert(tags.indexOf(10) >= 0); });
+function vpnRede(comVpn) {
+  var m = rede(), a = m.adicionar('pc', 0, 0), r1 = m.adicionar('roteador', 0, 0), pop = m.adicionar('roteador', 0, 0), r2 = m.adicionar('roteador', 0, 0), b = m.adicionar('pc', 0, 0);
+  m.ligar(a.id, r1.id, 'cat6', 5); m.ligar(r1.id, pop.id, 'fibra-mono', 3000); m.ligar(pop.id, r2.id, 'fibra-mono', 3000); m.ligar(r2.id, b.id, 'cat6', 5);
+  m.configurarPorta(a.id, 'p0', { ip: '192.168.10.10', prefixo: 24 }); m.configurarDispositivo(a.id, { gateway: '192.168.10.1' });
+  m.configurarPorta(b.id, 'p0', { ip: '192.168.20.10', prefixo: 24 }); m.configurarDispositivo(b.id, { gateway: '192.168.20.1' });
+  function pt(x, y) { var cb = m.projeto.cabos.filter(function (c) { return (c.a[0] === x.id && c.b[0] === y.id) || (c.b[0] === x.id && c.a[0] === y.id); })[0]; return cb.a[0] === x.id ? cb.a[1] : cb.b[1]; }
+  m.configurarPorta(r1.id, pt(r1, a), { ip: '192.168.10.1', prefixo: 24 }); m.configurarPorta(r1.id, pt(r1, pop), { ip: '203.0.113.2', prefixo: 24 });
+  m.configurarPorta(pop.id, pt(pop, r1), { ip: '203.0.113.1', prefixo: 24 }); m.configurarPorta(pop.id, pt(pop, r2), { ip: '198.51.100.1', prefixo: 24 });
+  m.configurarPorta(r2.id, pt(r2, pop), { ip: '198.51.100.2', prefixo: 24 }); m.configurarPorta(r2.id, pt(r2, b), { ip: '192.168.20.1', prefixo: 24 });
+  m.configurarDispositivo(r1.id, { nat: { ativo: true, fora: pt(r1, pop) }, modoRota: 'manual', rotas: [{ rede: '0.0.0.0', prefixo: 0, via: '203.0.113.1' }] });
+  m.configurarDispositivo(r2.id, { nat: { ativo: true, fora: pt(r2, pop) }, modoRota: 'manual', rotas: [{ rede: '0.0.0.0', prefixo: 0, via: '198.51.100.1' }] });
+  if (comVpn) { m.configurarDispositivo(r1.id, { vpn: { ativo: true, par: '198.51.100.2', redes: [{ rede: '192.168.20.0', prefixo: 24 }] } }); m.configurarDispositivo(r2.id, { vpn: { ativo: true, par: '203.0.113.2', redes: [{ rede: '192.168.10.0', prefixo: 24 }] } }); }
+  m.projeto.envios.push({ id: 'v', tipo: 'ping', de: a.id, para: b.id, repeticoes: 2, intervalo: 0.5, inicio: 1 }, { id: 'f', tipo: 'arquivo', de: a.id, para: b.id, tamanho: 40000, inicio: 2 });
+  return m; }
+t('L23 VPN: sem túnel o IP privado não passa; com túnel o ping e o arquivo chegam, cifrados e com mais bytes', function () {
+  var f0 = rodar(vpnRede(false)).medicoes().fluxos; assert.strictEqual(f0.v.entregues, 0); assert(f0.v.perdas['sem rota'] >= 1 || Object.keys(f0.v.perdas).length, JSON.stringify(f0.v.perdas));
+  var ev = [], tam = [], m = vpnRede(true), sim = BC.motor.criar(m.projeto, { aoLog: function (e) { ev.push(e.ev); } }); sim.rodarAteFim(100);
+  var f = sim.medicoes().fluxos; assert.strictEqual(f.v.entregues, 2, JSON.stringify(f.v.perdas)); assert.strictEqual(f.f.bytesEntregues, 40000, JSON.stringify(f.f.perdas));
+  assert(ev.indexOf('vpn-fecha') >= 0 && ev.indexOf('vpn-abre') >= 0); });
+t('L23: cabos de WAN suportam centenas de km; fibra comum não', function () {
+  var C = BC.catalogo; assert(C.capacidadeCabo('link-dedicado', 500000).taxa === 100e6); assert(C.capacidadeCabo('fibra-mono', 500000).taxa === 0); assert(C.capacidadeCabo('metro-ethernet', 50000).taxa === 1e9); assert(C.capacidadeCabo('metro-ethernet', 200000).taxa === 0); });
 Promise.all(pend).then(function () { console.log(ok + ' testes passaram'); });

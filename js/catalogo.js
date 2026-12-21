@@ -38,6 +38,10 @@
       dica: 'Divide uma fibra do provedor entre vários clientes, sem energia elétrica. Na rede real (PON) todos compartilham a mesma fibra; aqui ele só repassa.' },
     { id: 'olt', nome: 'OLT (central do provedor)', categoria: 'Acesso e provedor', comportamento: 'switch', camadas: [1,2], portas: 8, nic: 10 * G,
       dica: 'Equipamento do provedor que atende as ONTs dos clientes pela fibra.' },
+    { id: 'man', nome: 'Nuvem MAN do provedor', categoria: 'Mapa e WAN', comportamento: 'switch', camadas: [1,2], portas: 8, nic: 10 * G,
+      dica: 'Representa a rede metropolitana (MAN) do provedor: vários POPs ligados em anel. Clique em "Abrir a nuvem" no painel para ver por dentro.' },
+    { id: 'pe', nome: 'Roteador do provedor (PE)', categoria: 'Mapa e WAN', comportamento: 'roteador', camadas: [1,2,3], portas: 4, nic: 10 * G,
+      dica: 'Roteador de borda do provedor: recebe o cliente e o encaminha pela rede do provedor.' },
     { id: 'lan-generica', nome: 'LAN genérica (resumo)', categoria: 'Blocos', comportamento: 'host', camadas: [1,2,3,4,5], portas: 1, nic: G,
       dica: 'Representa uma rede inteira que não é o foco do projeto: um ponto só, com endereço, que gera tráfego como se fossem vários computadores.' }
   ];
@@ -48,7 +52,10 @@
     { id: 'cat6', nome: 'Cat6', meio: 'cobre', maximo: G, alcance: 100, maximo10g: 55, dica: 'Par trançado categoria 6: 1 Gb/s a 100 m; 10 Gb/s só até 55 m.' },
     { id: 'cat6a', nome: 'Cat6A', meio: 'cobre', maximo: 10 * G, alcance: 100, dica: 'Par trançado categoria 6A: até 10 Gb/s a 100 m.' },
     { id: 'fibra-multi', nome: 'Fibra multimodo', meio: 'fibra', maximo: 10 * G, alcance: 300, dica: 'Fibra óptica multimodo: até 10 Gb/s por cerca de 300 m.' },
-    { id: 'fibra-mono', nome: 'Fibra monomodo', meio: 'fibra', maximo: 10 * G, alcance: 10000, dica: 'Fibra óptica monomodo: longas distâncias, até 10 km.' }
+    { id: 'fibra-mono', nome: 'Fibra monomodo', meio: 'fibra', maximo: 10 * G, alcance: 10000, dica: 'Fibra óptica monomodo: longas distâncias, até 10 km.' },
+    { id: 'link-dedicado', nome: 'Link dedicado (WAN)', meio: 'fibra', maximo: 100 * M, alcance: 2e6, wan: true, dica: 'Circuito exclusivo alugado do provedor entre dois pontos. A velocidade é a contratada e não divide com outros clientes.' },
+    { id: 'metro-ethernet', nome: 'Metro Ethernet (MAN)', meio: 'fibra', maximo: G, alcance: 1e5, wan: true, dica: 'Ethernet entregue pelo provedor dentro de uma região metropolitana (até cerca de 100 km).' },
+    { id: 'mpls', nome: 'Circuito MPLS (WAN)', meio: 'fibra', maximo: 500 * M, alcance: 4e6, wan: true, dica: 'Rede do provedor que isola o tráfego de cada empresa com rótulos (MPLS). Para a empresa parece um cabo privado entre as filiais.' }
   ];
 
   var VELOCIDADE_SINAL = 2e8; /* m/s no meio */

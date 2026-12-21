@@ -349,7 +349,7 @@ Painel **Acessibilidade** (botão fixo no cabeçalho, atalho Alt+A). Preferênci
 
 ## 22. Escala Acesso e blocos (L19)
 
-- `meta.escala`: `predio` | `acesso` | `mapa` (mapa ainda não existe). Tipos novos: `ont`, `modem`, `conversor`, `splitter`, `olt` (comportamento switch) e `lan-generica` (host).
+- `meta.escala`: `predio` | `acesso` | `mapa` (L23: existe; categoria 'Mapa e WAN': `man`, `pe`; cabos `link-dedicado`, `metro-ethernet`, `mpls`; `config.vpn {ativo, par, redes[]}` no roteador; comprimento até 4000 km). Tipos novos: `ont`, `modem`, `conversor`, `splitter`, `olt` (comportamento switch) e `lan-generica` (host).
 - Roteador: `config.wan {modo: 'dhcp'|'pppoe', porta}`, `config.servidorPppoe {ativo, inicio, quantidade}`, `config.redirecionamentos [{portaExterna, ipInterno, portaInterna}]`. Pacotes `tipo: 'pppoe'` (mesmos `dhcpOp`: discover=PADI, offer=PADO, request=PADR, ack=PADS).
 - NAT em cadeia: `natPorFluxo[fluxo]` é uma lista; a resposta traduz o destino passo a passo. Entrada de porta publicada: `tipo: 'redir'`.
 - `modelo.inserirBloco(projeto, dx, dy, prefixo)` junta outro projeto (ids e MACs novos).

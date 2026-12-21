@@ -110,7 +110,7 @@
       if (travadoCabo(c)) { bloquear('Este cabo está travado pela atividade'); return; }
       antes();
       if (campos.tipo && BC.catalogo.cabo(campos.tipo)) c.tipo = campos.tipo;
-      if (campos.comprimento !== undefined) c.comprimento = Math.max(1, Math.min(10000, Math.round(+campos.comprimento) || c.comprimento));
+      if (campos.comprimento !== undefined) c.comprimento = Math.max(1, Math.min(4e6, Math.round(+campos.comprimento) || c.comprimento));
       avisar('cabos');
     }
     function configurarPorta(id, portaId, campos) {
@@ -149,6 +149,7 @@
       if (campos.wan !== undefined) d.config.wan = campos.wan;
       if (campos.servidorPppoe !== undefined) d.config.servidorPppoe = campos.servidorPppoe;
       if (campos.redirecionamentos !== undefined) d.config.redirecionamentos = campos.redirecionamentos;
+      if (campos.vpn !== undefined) d.config.vpn = campos.vpn;
       avisar('cabos');
     }
     function enderecarAutomatico(opc) {

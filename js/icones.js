@@ -23,6 +23,8 @@
     conversor: '<rect x="4" y="18" width="40" height="14" rx="3"' + st(AZ2) + '/><path d="M10 25h10M28 25h10M33 21l5 4-5 4" fill="none" stroke="' + C + '" stroke-width="2.4" stroke-linecap="round"/><circle cx="17" cy="25" r="3"' + st(LAR) + '/>',
     splitter: '<path d="M4 24h14M18 24l24-12M18 24h24M18 24l24 12" fill="none" stroke="' + C + '" stroke-width="3" stroke-linecap="round"/><circle cx="18" cy="24" r="5"' + st(LAR) + '/>',
     olt: '<rect x="6" y="6" width="36" height="36" rx="3"' + st(AZ) + '/><rect x="10" y="11" width="28" height="5"' + st('#fff') + '/><rect x="10" y="20" width="28" height="5"' + st('#fff') + '/><rect x="10" y="29" width="28" height="5"' + st('#fff') + '/><circle cx="34" cy="14" r="1.5" fill="' + VD + '"/><circle cx="34" cy="23" r="1.5" fill="' + VD + '"/>',
+    man: '<ellipse cx="24" cy="26" rx="20" ry="14"' + st('#fff') + '/><circle cx="12" cy="26" r="3.5"' + st(VD) + '/><circle cx="24" cy="17" r="3.5"' + st(VD) + '/><circle cx="36" cy="26" r="3.5"' + st(VD) + '/><circle cx="24" cy="35" r="3.5"' + st(VD) + '/><path d="M14 24l8-5M26 19l8 5M34 28l-8 5M22 33l-8-5" stroke="' + C + '" stroke-width="2"/>',
+    pe: '<circle cx="24" cy="24" r="19"' + st(LAR) + '/><path d="M24 9v30M9 24h30" stroke="#fff" stroke-width="3"/><path d="M24 9l-4 5h8zM24 39l-4-5h8zM9 24l5-4v8zM39 24l-5-4v8z" fill="#fff"/>',
     'lan-generica': '<path d="M14 36a8 8 0 0 1-1-16 10 10 0 0 1 19-2 8 8 0 0 1 4 18z"' + st(AZ2) + '/><rect x="14" y="22" width="8" height="6" rx="1"' + st(AZ) + '/><rect x="26" y="22" width="8" height="6" rx="1"' + st(AZ) + '/><path d="M18 28v4M30 28v4M18 32h12" stroke="' + C + '" stroke-width="2"/>'
   };
   function svg(id, tamanho) {
