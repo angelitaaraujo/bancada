@@ -44,6 +44,6 @@
     return (lista || []).map(function (v) { var r = uma(p, v, med); return { id: v.id, texto: v.texto, dica: v.dica || '', peso: v.peso || 1, ok: !!r.ok, detalhe: r.detalhe }; });
   }
   function nota(res) { var tot = res.reduce(function (s, r) { return s + r.peso; }, 0), ok = res.reduce(function (s, r) { return s + (r.ok ? r.peso : 0); }, 0); return tot ? ok / tot : 1; }
-  BC.verif = { avaliar: avaliar, precisaSimular: precisaSimular, nota: nota, TIPOS: ['existe', 'todosLigados', 'cabosDentroDoAlcance', 'envio', 'enviaEntre', 'semPerdas', 'semDescartes', 'entregueTudo', 'vazaoMin', 'tempoMax'] };
+  BC.verif = { avaliar: avaliar, precisaSimular: precisaSimular, nota: nota, TIPOS: ['enderecamento', 'existe', 'todosLigados', 'cabosDentroDoAlcance', 'envio', 'enviaEntre', 'semPerdas', 'semDescartes', 'entregueTudo', 'vazaoMin', 'tempoMax'] };
   if (typeof module !== 'undefined' && module.exports) module.exports = BC;
 })(typeof window !== 'undefined' ? window : globalThis);
