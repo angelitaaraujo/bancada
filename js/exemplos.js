@@ -4,6 +4,19 @@
   var BC = window.BC;
 
   function nova(titulo) { var m = BC.modelo.criar(); m.projeto.meta.titulo = titulo; return m; }
+  function vlanExemplo(comRoteador) {
+    var m = nova(comRoteador ? 'VLAN com roteador-on-a-stick' : 'VLAN: redes virtuais isoladas'), sw = m.adicionar('switch', 520, 250), r = comRoteador ? m.adicionar('roteador', 520, 60) : null;
+    var xy = [[260, 140], [260, 380], [780, 140], [780, 380]], ips = [['192.168.10.11', 10], ['192.168.10.12', 10], ['192.168.20.11', 20], ['192.168.20.12', 20]], pcs = [];
+    function porta(c, d) { var cb = m.projeto.cabos.filter(function (x) { return x.id === c.id; })[0]; return cb.a[0] === d.id ? cb.a[1] : cb.b[1]; }
+    ips.forEach(function (x, i) {
+      var pc = m.adicionar('pc', xy[i][0], xy[i][1]), c = m.ligar(pc.id, sw.id, 'cat6', 10); pcs.push(pc);
+      m.configurarPorta(sw.id, porta(c, sw), { vlan: { modo: 'access', id: x[1] } }); m.configurarPorta(pc.id, 'p0', { ip: x[0], prefixo: 24 }); m.configurarDispositivo(pc.id, { gateway: x[1] === 10 ? '192.168.10.1' : '192.168.20.1' });
+    });
+    if (r) { var c = m.ligar(r.id, sw.id, 'cat6', 10); m.configurarPorta(sw.id, porta(c, sw), { vlan: { modo: 'trunk', nativa: 1, permitidas: [10, 20] } }); m.configurarPorta(r.id, porta(c, r), { subs: [{ vlan: 10, ip: '192.168.10.1', prefixo: 24 }, { vlan: 20, ip: '192.168.20.1', prefixo: 24 }] }); }
+    m.adicionarEnvio({ tipo: 'ping', de: pcs[0].id, para: pcs[1].id, repeticoes: 2, intervalo: 0.5, inicio: 0 });
+    m.adicionarEnvio({ tipo: 'ping', de: pcs[0].id, para: pcs[2].id, repeticoes: 2, intervalo: 0.5, inicio: 1.5 });
+    return fim(m);
+  }
   function fim(m) { var p = JSON.parse(JSON.stringify(m.projeto)); p.meta.seq = p.meta.seq || 0; return p; }
   /* ajusta a placa dos dois lados do cabo */
   function limitar(m, c, taxa) { m.configurarPorta(c.a[0], c.a[1], { nic: taxa }); m.configurarPorta(c.b[0], c.b[1], { nic: taxa }); }
@@ -46,6 +59,12 @@
         m.adicionarEnvio({ tipo: 'pacote', de: b.id, para: c.id, tamanho: 1500, inicio: 0 });
         return fim(m);
       } },
+    { id: 'vlan-isoladas', nome: 'VLAN: duas redes virtuais no mesmo switch', nivel: 'Técnico e Graduação',
+      descricao: 'Quatro computadores num switch, dois na VLAN 10 e dois na VLAN 20. Os da mesma VLAN se falam; entre VLANs, o ARP não tem resposta: sem roteador, não há caminho. Use "Próximo passo explicado" para ver o switch inundar só dentro da VLAN.',
+      montar: function () { return vlanExemplo(false); } },
+    { id: 'vlan-roteador', nome: 'VLAN: roteador numa porta de tronco (router-on-a-stick)', nivel: 'Técnico e Graduação',
+      descricao: 'O mesmo switch, agora com um tronco até o roteador, que tem uma subinterface por VLAN. O ping entre VLANs funciona passando pelo roteador. Abra um pacote no tronco e veja a etiqueta 802.1Q.',
+      montar: function () { return vlanExemplo(true); } },
     { id: 'hub5', nome: 'Cinco computadores num hub', nivel: 'Técnico',
       descricao: 'Cinco computadores ligados a um hub, todos mandando arquivos ao mesmo tempo. Veja as colisões (⚡) na vista Tempo. Depois, troque o hub por um switch (botão direito no hub) e rode de novo.',
       montar: function () {

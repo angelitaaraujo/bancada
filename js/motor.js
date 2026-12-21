@@ -25,7 +25,7 @@
       arp[d.id] = {};
       d.portas.forEach(function (p) {
         var port = { chave: d.id + '/' + p.id, dev: d.id, pid: p.id, nic: p.nic, fila: p.fila, fifo: [], ocupada: false, enlace: null, par: null, dom: null,
-          mac: t.comportamento === 'roteador' ? macRoteador(d.config.mac, disp[d.id].portas.length) : d.config.mac, v6: p.v6 || null, ip: p.ip || null, prefixo: p.prefixo === undefined ? 24 : p.prefixo, tentativas: 0, serie: [[0, 0]], espera: [], st: { filaMax: 0, descartes: 0, colisoes: 0, enviados: 0 } };
+          mac: t.comportamento === 'roteador' ? macRoteador(d.config.mac, disp[d.id].portas.length) : d.config.mac, v6: p.v6 || null, vlan: p.vlan || null, subsCfg: p.subs || null, ip: p.ip || null, prefixo: p.prefixo === undefined ? 24 : p.prefixo, tentativas: 0, serie: [[0, 0]], espera: [], st: { filaMax: 0, descartes: 0, colisoes: 0, enviados: 0 } };
         portas[port.chave] = port; disp[d.id].portas.push(port);
       });
     });
@@ -40,6 +40,27 @@
       if (!pa || !pb) return;
       var e = { id: c.id, a: pa, b: pb, taxa: r.taxa, perdaErro: r.perdaErro, prop: c.comprimento / C().VELOCIDADE_SINAL, comprimento: c.comprimento };
       enlaces.push(e); pa.enlace = e; pb.enlace = e; pa.par = pb; pb.par = pa;
+    });
+
+    /* VLAN (L22): subinterfaces do roteador (router-on-a-stick) e portas access/trunk do switch. */
+    function vinfo(p) {
+      var v = p.vlan; if (!v || v.modo !== 'trunk') return { modo: 'access', id: v && +v.id >= 1 ? +v.id : 1 };
+      var perm = Array.isArray(v.permitidas) && v.permitidas.length ? v.permitidas.map(Number) : null;
+      return { modo: 'trunk', nativa: +v.nativa >= 1 ? +v.nativa : 1, permitidas: perm };
+    }
+    function permitida(vi, vid) { return !vi.permitidas || vi.permitidas.indexOf(vid) >= 0; }
+    Object.keys(disp).forEach(function (id) {
+      var d = disp[id];
+      if (d.comp === 'switch') d.vlanAtivo = d.portas.some(function (p) { return !!p.vlan; });
+      if (d.comp !== 'roteador') return;
+      d.portas.slice().forEach(function (ph) {
+        if (!ph.subsCfg || !ph.enlace) return;
+        ph.subsCfg.forEach(function (c) {
+          var vid = +c.vlan; if (!(vid >= 1)) return;
+          var sp = { chave: ph.chave + '.' + vid, dev: ph.dev, pid: ph.pid, nic: ph.nic, fila: ph.fila, fifo: ph.fifo, ocupada: false, enlace: ph.enlace, par: ph.par, dom: null, mac: ph.mac, v6: null, ip: c.ip || null, prefixo: c.prefixo === undefined ? 24 : +c.prefixo, tentativas: 0, serie: ph.serie, espera: ph.espera, st: ph.st, fisica: ph, vlanSub: vid };
+          portas[sp.chave] = sp; d.portas.push(sp);
+        });
+      });
     });
 
     /* Domínios de colisão: hubs ligados entre si formam um canal compartilhado (meio duplex). */
@@ -364,6 +385,7 @@
         ipSrc: q.ipSrc || ipf(q.origem), ipDst: q.ipDst || (q.destino ? ipf(q.destino) : '255.255.255.255'), portaSrc: q.portaSrc, portaDst: q.portaDst, oferta: q.oferta, pedido: q.pedido, retrans: !!q.retrans });
     }
     function enfileirar(p, q) {
+      if (p.fisica) { q = clonar(q, { vlan: p.vlanSub, tamanho: q.tamanho + 4 }); p = p.fisica; }
       if (p.enlace && p.enlace.caido) return descartar(q, 'cabo caído', p);
       if (disp[p.dev] && disp[p.dev].desligado) return descartar(q, 'equipamento desligado', p);
       if (!p.enlace) return descartar(q, 'porta sem cabo', p);
@@ -378,7 +400,7 @@
       p.ocupada = true;
       if (p.dom) return tentarHub(p);
       var q = p.fifo[0], e = p.enlace, dur = q.tamanho * 8 / e.taxa, t0 = agora, destino = p.par;
-      var vid = ++idPacote + 'v'; voo[vid] = { id: q.id, fluxo: q.fluxo, tipo: q.tipo, tamanho: q.tamanho, enlace: e.id, de: p.chave, para: destino.chave, t0: t0, txDur: dur, prop: e.prop, seq: q.seq, proto: q.proto, retrans: !!q.retrans, origem: q.origem, destino: q.destino, ttl: q.ttl, v6: q.v6, carga: q.carga, ipSrc: q.ipSrc, ipDst: q.ipDst, arpOp: q.arpOp, l2src: q.l2src, l2dst: q.l2dst, dhcpOp: q.dhcpOp, oferta: q.oferta, pedido: q.pedido, portaSrc: q.portaSrc, portaDst: q.portaDst, natTraduzido: q.natTraduzido };
+      var vid = ++idPacote + 'v'; voo[vid] = { id: q.id, fluxo: q.fluxo, tipo: q.tipo, tamanho: q.tamanho, enlace: e.id, de: p.chave, para: destino.chave, t0: t0, txDur: dur, prop: e.prop, seq: q.seq, proto: q.proto, retrans: !!q.retrans, origem: q.origem, destino: q.destino, ttl: q.ttl, v6: q.v6, vlan: q.vlan, carga: q.carga, ipSrc: q.ipSrc, ipDst: q.ipDst, arpOp: q.arpOp, l2src: q.l2src, l2dst: q.l2dst, dhcpOp: q.dhcpOp, oferta: q.oferta, pedido: q.pedido, portaSrc: q.portaSrc, portaDst: q.portaDst, natTraduzido: q.natTraduzido };
       log('tx', { pacote: q.id, fluxo: q.fluxo, onde: p.chave, dur: dur }); registrarCaptura(t0, p, 'tx', q);
       agendar(t0 + dur, function () { tirar(p); p.ocupada = false; p.st.enviados++; if (p.fifo.length) iniciar(p); });
       agendar(t0 + dur + e.prop, function () {
@@ -451,6 +473,11 @@
       if (d.comp === 'switch') return switchRecebe(d, p, q);
       if (d.comp === 'hub') return;
       if (q.l2dst !== p.mac && q.l2dst !== BROADCAST) { log('ignorado', { pacote: q.id, fluxo: q.fluxo, onde: p.chave }); return; }
+      if (d.comp === 'roteador' && q.vlan != null) {
+        var sp = d.portas.filter(function (x) { return x.fisica === p && x.vlanSub === q.vlan; })[0];
+        if (!sp) return descartar(q, 'VLAN ' + q.vlan + ' sem subinterface no roteador', p);
+        p = sp; q = clonar(q, { vlan: null, tamanho: q.tamanho - 4 });
+      } else if (d.comp === 'host' && q.vlan != null) return descartar(q, 'quadro com etiqueta VLAN chegou a um computador', p);
       if (q.tipo === 'arp') return arpRecebe(d, p, q);
       if (q.tipo === 'dhcp' || q.tipo === 'pppoe') return dhcpRecebe(d, p, q);
       if (q.l2dst === BROADCAST) { log('ignorado', { pacote: q.id, fluxo: q.fluxo, onde: p.chave }); return; }
@@ -458,13 +485,28 @@
       hostRecebe(d, q);
     }
     function switchRecebe(sw, p, q) {
-      if (sw.tabela[q.l2src] !== p.pid) { sw.tabela[q.l2src] = p.pid; log('aprendeu', { onde: sw.id, mac: q.l2src, porta: p.pid }); }
-      var saida = sw.tabela[q.l2dst];
+      var vi = vinfo(p), vid = 1, base = q;
+      if (sw.vlanAtivo) {
+        if (vi.modo === 'access') { if (q.vlan != null) return descartar(q, 'quadro com etiqueta em porta de acesso', p); vid = vi.id; }
+        else { vid = q.vlan != null ? q.vlan : vi.nativa; if (!permitida(vi, vid)) return descartar(q, 'VLAN ' + vid + ' não é permitida neste tronco', p); }
+        if (q.vlan != null) base = clonar(q, { vlan: null, tamanho: q.tamanho - 4 });
+      }
+      var ka = sw.vlanAtivo ? base.l2src + '@' + vid : base.l2src, kb = sw.vlanAtivo ? base.l2dst + '@' + vid : base.l2dst;
+      if (sw.tabela[ka] !== p.pid) { sw.tabela[ka] = p.pid; log('aprendeu', { onde: sw.id, mac: base.l2src, porta: p.pid, vlan: sw.vlanAtivo ? vid : null }); }
+      function emitir(o) {
+        if (!o.enlace || o === p) return;
+        if (!sw.vlanAtivo) return enfileirar(o, clonar(base));
+        var oi = vinfo(o);
+        if (oi.modo === 'access') { if (oi.id === vid) enfileirar(o, clonar(base)); return; }
+        if (!permitida(oi, vid)) return;
+        if (vid === oi.nativa) enfileirar(o, clonar(base)); else enfileirar(o, clonar(base, { vlan: vid, tamanho: base.tamanho + 4 }));
+      }
+      var saida = sw.tabela[kb];
       if (saida !== undefined) {
         if (saida === p.pid) { log('filtrado', { pacote: q.id, fluxo: q.fluxo, onde: sw.id }); return; }
-        log('encaminhou', { pacote: q.id, fluxo: q.fluxo, onde: sw.id, porta: saida, mac: q.l2dst });
-        enfileirar(portas[sw.id + '/' + saida], clonar(q));
-      } else { log('inundou', { pacote: q.id, fluxo: q.fluxo, onde: sw.id, mac: q.l2dst, entrada: p.pid }); sw.portas.forEach(function (o) { if (o !== p && o.enlace) enfileirar(o, clonar(q)); }); }
+        log('encaminhou', { pacote: q.id, fluxo: q.fluxo, onde: sw.id, porta: saida, mac: base.l2dst, vlan: sw.vlanAtivo ? vid : null });
+        emitir(portas[sw.id + '/' + saida]);
+      } else { log('inundou', { pacote: q.id, fluxo: q.fluxo, onde: sw.id, mac: base.l2dst, entrada: p.pid, vlan: sw.vlanAtivo ? vid : null }); sw.portas.forEach(emitir); }
     }
     function roteadorRecebe(r, p, q) {
       if (ipModo) {
@@ -694,7 +736,7 @@
           retransmissoes: f.retransmissoes, timeouts: f.timeouts, concluidoEm: f.concluidoEm, tempoTotal: f.primeiroEnvio === null ? null : ((f.concluidoEm !== null ? f.concluidoEm : f.ultimaEntrega) === null ? null : (f.concluidoEm !== null ? f.concluidoEm : f.ultimaEntrega) - f.primeiroEnvio),
           serieCwnd: f.serieCwnd, serieEntrega: f.serieEntrega, tcp: !!f.tcp };
       });
-      Object.keys(portas).forEach(function (k) { var p = portas[k]; if (p.enlace) out.portas[k] = { filaMax: p.st.filaMax, descartes: p.st.descartes, colisoes: p.st.colisoes, enviados: p.st.enviados, serie: p.serie }; });
+      Object.keys(portas).forEach(function (k) { var p = portas[k]; if (p.enlace && !p.fisica) out.portas[k] = { filaMax: p.st.filaMax, descartes: p.st.descartes, colisoes: p.st.colisoes, enviados: p.st.enviados, serie: p.serie }; });
       return out;
     }
     function estado() {
@@ -704,7 +746,9 @@
     }
     return {
       get agora() { return agora; }, get ultimoEvento() { return ultimo; }, get terminou() { return heap.espiar() === null; }, passo: passo, fatia: fatia, registro: registro, avancarAte: avancarAte, rodarAteFim: rodarAteFim, medicoes: medicoes, estado: estado,
-      tabelaSwitch: function (id) { return disp[id] ? disp[id].tabela : null; },
+      tabelaSwitch: function (id) {
+        var d = disp[id]; if (!d) return null; if (!d.vlanAtivo) return d.tabela; var o = {};
+        Object.keys(d.tabela).forEach(function (k) { var x = k.split('@'); o[x[0] + ' (VLAN ' + x[1] + ')'] = d.tabela[k]; }); return o; },
       tabelaARP: function (id) { return arp[id] ? JSON.parse(JSON.stringify(arp[id])) : null; },
       tabelaRotas: function (id) { return disp[id] ? disp[id].rotas.concat(disp[id].rotas6 || []).map(function (x) { return { rede: x.rede, prefixo: x.prefixo, via: x.via, porta: x.porta.pid, tipo: x.tipo }; }) : []; },
       enderecosV6: function () { var o = []; Object.keys(portas).forEach(function (k) { var x = portas[k]; if (x.ip6) o.push({ dev: x.dev, porta: x.pid, ip6: x.ip6, rede: x.rede6, gateway: x.gw6 || null }); }); return o; },

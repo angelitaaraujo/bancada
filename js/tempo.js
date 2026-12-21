@@ -178,7 +178,7 @@
         case 'nat-volta': return h + nomes[e.onde] + ' (NAT) traduz a resposta: ' + e.de + ' volta a ser ' + e.para;
         case 'arp-pedido': return h + nomes[e.de] + ' pergunta ' + (e.v6 ? 'a todos (multicast): "quem tem o endereço IPv6 ' : 'em broadcast: "quem tem o IP ') + e.ip + '?" (' + (e.v6 ? 'NDP, solicitação de vizinho' : 'ARP') + ')';
         case 'arp-resposta': return h + nomes[e.de] + ' responde ao ' + (e.v6 ? 'NDP' : 'ARP') + ': o IP ' + e.ip + ' está em ' + e.mac;
-        case 'aprendeu': return h + nomes[e.onde] + ' aprendeu que ' + e.mac + ' está na porta ' + e.porta;
+        case 'aprendeu': return h + nomes[e.onde] + ' aprendeu que ' + e.mac + (e.vlan ? ' (VLAN ' + e.vlan + ')' : '') + ' está na porta ' + e.porta;
       }
       return h + e.ev;
     }
@@ -207,9 +207,9 @@
         case 'colisao': return h + 'COLISÃO: ' + nomePorta(e.entre[0]) + ' e ' + nomePorta(e.entre[1]) + ' falaram ao mesmo tempo e os sinais se misturaram. Quem detecta a colisão manda um sinal de reforço (jam, ' + U.fmtTempo(e.jam) + ') para todos perceberem e para de enviar.';
         case 'recuo': return h + 'RECUO: tentativa ' + e.tentativa + '. ' + nomePorta(e.onde) + ' sorteia quantos intervalos esperar, entre 0 e ' + (Math.pow(2, Math.min(e.tentativa, 10)) - 1) + ' (o limite dobra a cada colisão). Sorteou esperar ' + U.fmtTempo(e.espera) + ' antes de tentar de novo.';
         case 'chegada': return h + 'O quadro chegou em ' + nomePorta(e.onde) + '.';
-        case 'aprendeu': return h + 'APRENDER: ' + nomes[e.onde] + ' (switch) olhou o MAC de ORIGEM ' + e.mac + ' e anotou: "está na porta ' + (+String(e.porta).slice(1) + 1) + '". Tabela agora: ' + tabelaTexto(e.onde) + '.';
-        case 'inundou': return h + 'INUNDAR: ' + nomes[e.onde] + ' não conhece o MAC de DESTINO ' + e.mac + '. Para garantir, copia o quadro para todas as portas, menos a de entrada. Só o dono do MAC vai aceitar.';
-        case 'encaminhou': return h + 'ENCAMINHAR: ' + nomes[e.onde] + ' já sabe onde está ' + e.mac + ' (porta ' + (+String(e.porta).slice(1) + 1) + ') e manda o quadro só por ela. Os outros nem ficam sabendo.';
+        case 'aprendeu': return h + 'APRENDER: ' + nomes[e.onde] + ' (switch) olhou o MAC de ORIGEM ' + e.mac + ' e anotou: "está na porta ' + (+String(e.porta).slice(1) + 1) + '"' + (e.vlan ? ', dentro da VLAN ' + e.vlan : '') + '. Tabela agora: ' + tabelaTexto(e.onde) + '.';
+        case 'inundou': return h + 'INUNDAR: ' + nomes[e.onde] + ' não conhece o MAC de DESTINO ' + e.mac + '. Para garantir, copia o quadro para ' + (e.vlan ? 'as portas da mesma VLAN (' + e.vlan + '), menos a de entrada; as outras VLANs nem recebem' : 'todas as portas, menos a de entrada') + '. Só o dono do MAC vai aceitar.';
+        case 'encaminhou': return h + 'ENCAMINHAR: ' + nomes[e.onde] + ' já sabe onde está ' + e.mac + ' (porta ' + (+String(e.porta).slice(1) + 1) + ') e manda o quadro só por ela' + (e.vlan ? ' (VLAN ' + e.vlan + ')' : '') + '. Os outros nem ficam sabendo.';
         case 'filtrado': return h + 'FILTRAR: o destino está do mesmo lado de onde o quadro veio; ' + nomes[e.onde] + ' não o repete.';
         case 'descarte': return h + 'PERDA: ' + frase(e).replace(/^.*? — /, '') + '.';
         case 'entregue': return h + 'ENTREGUE: o quadro chegou ao destino, ' + U.fmtTempo(e.atraso) + ' depois de ser criado.';

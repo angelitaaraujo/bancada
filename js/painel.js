@@ -43,6 +43,24 @@
       }
       return h;
     }
+    /* VLAN: portas access/trunk no switch; subinterfaces no roteador (router-on-a-stick). */
+    function secaoVLAN(d, t) {
+      var comp = t ? t.comportamento : 'host'; if (comp !== 'switch' && comp !== 'roteador') return '';
+      var h = '<h3>VLAN</h3>';
+      if (comp === 'switch') {
+        h += '<p class="suave">VLAN separa a rede em "redes virtuais" dentro do mesmo switch. Porta de <strong>acesso</strong> pertence a uma VLAN (o computador não vê etiqueta). Porta <strong>tronco</strong> leva várias VLANs, com uma etiqueta 802.1Q de 4 bytes. Sem nenhuma VLAN configurada, tudo é uma rede só.</p><ul class="portas">';
+        d.portas.forEach(function (pt) {
+          var v = pt.vlan || { modo: 'access', id: 1 }, n = +pt.id.slice(1) + 1, tr = v.modo === 'trunk';
+          h += '<li><label for="pn-vm-' + pt.id + '">Porta ' + n + ': modo</label><select id="pn-vm-' + pt.id + '" data-vlan="' + pt.id + '"><option value="access"' + (tr ? '' : ' selected') + '>Acesso (uma VLAN)</option><option value="trunk"' + (tr ? ' selected' : '') + '>Tronco (várias VLANs)</option></select>' +
+            (tr ? '<label for="pn-vp-' + pt.id + '">VLANs permitidas (vazio = todas)</label><input type="text" id="pn-vp-' + pt.id + '" data-vlan="' + pt.id + '" placeholder="10, 20" value="' + esc((v.permitidas || []).join(', ')) + '"><label for="pn-vn-' + pt.id + '">VLAN nativa (sem etiqueta)</label><input type="number" id="pn-vn-' + pt.id + '" data-vlan="' + pt.id + '" min="1" max="4094" value="' + (v.nativa || 1) + '">'
+              : '<label for="pn-vi-' + pt.id + '">Número da VLAN</label><input type="number" id="pn-vi-' + pt.id + '" data-vlan="' + pt.id + '" min="1" max="4094" value="' + (v.id || 1) + '">') + '</li>';
+        });
+        return h + '</ul>';
+      }
+      h += '<p class="suave">Um roteador numa única porta de tronco pode atender várias VLANs com <strong>subinterfaces</strong> (router-on-a-stick). Escreva uma por vínculo, no formato VLAN:IP/prefixo, separadas por vírgula.</p><ul class="portas">';
+      d.portas.forEach(function (pt) { h += '<li><label for="pn-sub-' + pt.id + '">Porta ' + (+pt.id.slice(1) + 1) + ': subinterfaces</label><input type="text" id="pn-sub-' + pt.id + '" data-sub="' + pt.id + '" placeholder="10:192.168.10.1/24, 20:192.168.20.1/24" value="' + esc((pt.subs || []).map(function (s) { return s.vlan + ':' + s.ip + '/' + s.prefixo; }).join(', ')) + '"></li>'; });
+      return h + '</ul>';
+    }
     function secaoIP(d, t) {
       var comp = t ? t.comportamento : 'host', I = BC.ip;
       if (comp === 'hub' || comp === 'switch') return '<h3>Endereço IP</h3><p class="suave">' + esc(t.nome) + ' trabalha só na camada de enlace (ou abaixo): não tem endereço IP.</p>';
@@ -124,7 +142,7 @@
         h += '<div role="tabpanel" aria-labelledby="aba-config"><dl><dt>Tipo</dt><dd>' + esc(t ? t.nome : d.tipo) + '</dd><dt>Camadas em que atua</dt><dd>' + (t ? t.camadas.join(', ') : '') +
           '</dd><dt>Endereço MAC</dt><dd>' + esc(d.config.mac) + '</dd></dl><p>' + esc(t ? t.dica : '') + '</p><h3>Fila de saída por porta</h3><p class="suave">Quantos pacotes cabem esperando para sair. Fila pequena perde pacotes mais cedo.</p><ul class="portas">';
         d.portas.forEach(function (pt) { h += '<li><label for="pn-fila-' + pt.id + '">Porta ' + (+pt.id.slice(1) + 1) + ': pacotes na fila</label><input type="number" id="pn-fila-' + pt.id + '" data-porta="' + pt.id + '" min="1" max="1000" value="' + pt.fila + '"></li>'; });
-        h += '</ul>' + secaoIP(d, t) + secaoServicos(d, t) + '</div>';
+        h += '</ul>' + secaoVLAN(d, t) + secaoIP(d, t) + secaoServicos(d, t) + '</div>';
       }
       corpo.innerHTML = h; ligarDispositivo(d);
     }
@@ -157,6 +175,19 @@
       var gw = $('pn-gw'); if (gw) gw.addEventListener('change', function () {
         if (gw.value.trim() && !BC.ip.valido(gw.value.trim())) { ctx.aviso('O gateway precisa ser um endereço IP válido, como 192.168.1.1'); return; }
         modelo.configurarDispositivo(d.id, { gateway: gw.value }); ctx.aviso('Gateway guardado'); });
+      var vlans = {}; corpo.querySelectorAll('[data-vlan]').forEach(function (el) { vlans[el.getAttribute('data-vlan')] = 1; });
+      Object.keys(vlans).forEach(function (pid) {
+        corpo.querySelectorAll('[data-vlan="' + pid + '"]').forEach(function (el) { el.addEventListener('change', function () {
+          var modo = $('pn-vm-' + pid).value, v;
+          if (modo === 'trunk') { var tx = $('pn-vp-' + pid), nv = $('pn-vn-' + pid); v = { modo: 'trunk', nativa: nv ? +nv.value : 1, permitidas: tx ? tx.value.split(/[ ,;]+/).filter(Boolean).map(Number).filter(function (x) { return x >= 1 && x <= 4094; }) : [] }; }
+          else { var iv = $('pn-vi-' + pid); v = { modo: 'access', id: iv ? +iv.value : 1 }; }
+          modelo.configurarPorta(d.id, pid, { vlan: v }); dispositivo(modelo.dispositivo(d.id)); ctx.aviso('Porta ' + (+pid.slice(1) + 1) + ': ' + (v.modo === 'trunk' ? 'tronco' : 'acesso, VLAN ' + v.id)); var e = $(el.id); if (e) e.focus(); }); });
+      });
+      corpo.querySelectorAll('input[data-sub]').forEach(function (inp) { inp.addEventListener('change', function () {
+        var itens = inp.value.split(',').map(function (x) { return x.trim(); }).filter(Boolean), subs = [], ruim = false;
+        itens.forEach(function (x) { var m = /^(\d{1,4})\s*:\s*([0-9.]+)\/(\d{1,2})$/.exec(x); if (!m || +m[1] < 1 || +m[1] > 4094 || !BC.ip.valido(m[2]) || +m[3] > 32) ruim = true; else subs.push({ vlan: +m[1], ip: m[2], prefixo: +m[3] }); });
+        if (ruim) { ctx.aviso('Use o formato 10:192.168.10.1/24, separando as subinterfaces por vírgula'); return; }
+        modelo.configurarPorta(d.id, inp.getAttribute('data-sub'), { subs: subs }); dispositivo(modelo.dispositivo(d.id)); ctx.aviso('Subinterfaces guardadas'); }); });
       var dh = $('pn-dhcp'); if (dh) dh.addEventListener('change', function () {
         var dd = modelo.dispositivo(d.id); if (dh.checked) { dd.portas.forEach(function (pt) { if (pt.ip) modelo.configurarPorta(d.id, pt.id, { ip: '' }); }); modelo.configurarDispositivo(d.id, { gateway: '', dhcp: true }); } else modelo.configurarDispositivo(d.id, { dhcp: false });
         dispositivo(modelo.dispositivo(d.id)); ctx.aviso(dh.checked ? 'DHCP ligado: o IP fixo foi apagado' : 'DHCP desligado: configure o IP à mão'); var e = $('pn-dhcp'); if (e) e.focus(); });

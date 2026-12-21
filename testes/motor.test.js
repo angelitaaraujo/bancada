@@ -412,4 +412,20 @@ t('L21: switch inunda, aprende e encaminha; hub registra escuta do meio, colisã
   m2.projeto.envios.push({ id: 'p1', tipo: 'pacote', de: x.id, para: z.id, tamanho: 1500 }, { id: 'p2', tipo: 'pacote', de: y.id, para: z.id, tamanho: 1500 });
   var ev2 = []; BC.motor.criar(m2.projeto, { aoLog: function (e) { ev2.push(e.ev); } }).rodarAteFim(10);
   ['colisao', 'recuo', 'espera-meio'].forEach(function (k) { assert(ev2.indexOf(k) >= 0, k); }); });
+function vlanRede(comRoteador) {
+  var m = rede(), sw = m.adicionar('switch', 0, 0), p1 = m.adicionar('pc', 0, 0), p2 = m.adicionar('pc', 0, 0), p3 = m.adicionar('pc', 0, 0), p4 = m.adicionar('pc', 0, 0), r = comRoteador ? m.adicionar('roteador', 0, 0) : null;
+  function porta(c, dev) { var cb = m.projeto.cabos.filter(function (x) { return x.id === c.id; })[0]; return cb.a[0] === dev.id ? cb.a[1] : cb.b[1]; }
+  [[p1, 10, '192.168.10.11'], [p2, 10, '192.168.10.12'], [p3, 20, '192.168.20.11'], [p4, 20, '192.168.20.12']].forEach(function (x) {
+    var c = m.ligar(x[0].id, sw.id, 'cat5e', 10); m.configurarPorta(sw.id, porta(c, sw), { vlan: { modo: 'access', id: x[1] } });
+    m.configurarPorta(x[0].id, 'p0', { ip: x[2], prefixo: 24 }); m.configurarDispositivo(x[0].id, { gateway: x[1] === 10 ? '192.168.10.1' : '192.168.20.1' }); });
+  if (r) { var c = m.ligar(r.id, sw.id, 'cat5e', 10); m.configurarPorta(sw.id, porta(c, sw), { vlan: { modo: 'trunk', nativa: 1, permitidas: [10, 20] } });
+    m.configurarPorta(r.id, porta(c, r), { subs: [{ vlan: 10, ip: '192.168.10.1', prefixo: 24 }, { vlan: 20, ip: '192.168.20.1', prefixo: 24 }] }); }
+  m.projeto.envios.push({ id: 'mesma', tipo: 'ping', de: p1.id, para: p2.id, repeticoes: 2, intervalo: 0.1, inicio: 0.1 }, { id: 'outra', tipo: 'ping', de: p1.id, para: p3.id, repeticoes: 2, intervalo: 0.1, inicio: 0.5 });
+  return { m: m, sw: sw, r: r, p1: p1 }; }
+t('L22 VLAN: sem roteador as VLANs não se falam; com roteador-on-a-stick falam', function () {
+  var x = vlanRede(false), sim = rodar(x.m), f = sim.medicoes().fluxos;
+  assert.strictEqual(f.mesma.entregues, 2, JSON.stringify(f.mesma.perdas)); assert.strictEqual(f.outra.entregues, 0);
+  var tb = sim.tabelaSwitch(x.sw.id); assert(Object.keys(tb).some(function (k) { return /\(VLAN 10\)/.test(k); }));
+  var y = vlanRede(true), s2 = rodar(y.m), g = s2.medicoes().fluxos; assert.strictEqual(g.mesma.entregues, 2); assert.strictEqual(g.outra.entregues, 2, JSON.stringify(g.outra.perdas));
+  var tags = []; BC.motor.criar(y.m.projeto, { aoLog: function (e) { if (e.ev === 'inundou' && e.vlan) tags.push(e.vlan); } }).rodarAteFim(10); assert(tags.indexOf(10) >= 0); });
 Promise.all(pend).then(function () { console.log(ok + ' testes passaram'); });

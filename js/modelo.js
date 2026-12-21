@@ -123,6 +123,16 @@
       if (campos.ip !== undefined) { if (campos.ip === '' || campos.ip === null) { delete p.ip; delete p.prefixo; } else p.ip = String(campos.ip).trim(); }
       if (campos.prefixo !== undefined && campos.prefixo !== null) p.prefixo = +campos.prefixo;
       if (campos.v6 !== undefined) { if (!campos.v6) delete p.v6; else p.v6 = String(campos.v6).trim(); }
+      if (campos.vlan !== undefined) {
+        var v = campos.vlan;
+        if (!v) delete p.vlan;
+        else if (v.modo === 'trunk') p.vlan = { modo: 'trunk', nativa: Math.max(1, Math.min(4094, Math.round(+v.nativa) || 1)), permitidas: Array.isArray(v.permitidas) ? v.permitidas.map(function (x) { return Math.round(+x); }).filter(function (x) { return x >= 1 && x <= 4094; }) : [] };
+        else p.vlan = { modo: 'access', id: Math.max(1, Math.min(4094, Math.round(+v.id) || 1)) };
+      }
+      if (campos.subs !== undefined) {
+        if (!campos.subs || !campos.subs.length) delete p.subs;
+        else p.subs = campos.subs.map(function (s) { return { vlan: Math.max(1, Math.min(4094, Math.round(+s.vlan) || 1)), ip: String(s.ip || '').trim(), prefixo: s.prefixo === undefined ? 24 : +s.prefixo }; });
+      }
       avisar('cabos');
     }
     /* Gateway, modo de rotas e rotas estáticas (roteador). */
