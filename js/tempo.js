@@ -20,6 +20,7 @@
       '<button type="button" id="t-recomecar" title="Volta ao tempo zero">⏮ Recomeçar</button>' +
       '<button type="button" id="t-tocar" aria-pressed="false" title="Toca a animação (espaço)">▶ Tocar</button>' +
       '<button type="button" id="t-passo" title="Avança meio segundo de tela">⏭ Passo</button>' +
+      '<button type="button" id="t-explica" title="Avança um acontecimento por vez (escuta do meio, colisão, aprendizado do switch…) e explica em texto">🔬 Próximo passo explicado</button>' +
       '<button type="button" id="t-evento" title="Pula para o próximo descarte, colisão, retransmissão ou fim de arquivo">⏩ Próximo evento interessante</button>' +
       '<button type="button" id="t-fim" title="Calcula e vai até o fim da simulação">⏭⏭ Ir ao fim</button>' +
       '<label for="t-vel">1 s na tela =</label><select id="t-vel" title="Quanto tempo de simulação passa a cada segundo da tela">' +
@@ -30,6 +31,7 @@
       '</div>' +
       '<div class="tempo-linha"><label for="t-barra" class="so-leitor">Posição no tempo</label><input type="range" id="t-barra" min="0" max="1000" value="0" disabled aria-valuetext="0 s">' +
       '<output id="t-hora" aria-live="off">t = 0 s</output><span id="t-prog" class="suave"></span></div>' +
+      '<div id="t-expl" class="expl" hidden><h3>Passo a passo</h3><p id="t-expl-atual" role="status" aria-live="polite"></p><details><summary>Passos anteriores</summary><ol id="t-expl-lista" class="registro"></ol></details></div>' +
       '<details id="t-registro"><summary>Registro de eventos (texto)</summary><label><input type="checkbox" id="t-voz"> Anunciar descartes, colisões e fim a leitores de tela</label><ol id="t-lista" class="registro" reversed></ol></details>';
     corpo.insertBefore(ui, corpo.firstChild);
     function $(id) { return ui.querySelector('#' + id); }
@@ -187,11 +189,55 @@
       if (marcas.length > 400) marcas.splice(0, 200);
       if (NO_REGISTRO[e.ev]) { texto.push(frase(e)); if (texto.length > 60) texto.shift(); if (anunciar && INTERESSANTES[e.ev]) ctx.aviso(frase(e)); }
       if (buscando && INTERESSANTES[e.ev] && !achado) achado = e;
+      if (passoExp && EXPLICA[e.ev]) filaExp.push(e);
     }
-    var achado = null;
+    var achado = null, filaExp = [], passoExp = false, histExp = [];
+    var EXPLICA = { 'espera-meio': 1, tx: 1, colisao: 1, recuo: 1, aprendeu: 1, inundou: 1, encaminhou: 1, filtrado: 1, descarte: 1, entregue: 1, 'arp-pedido': 1, 'arp-resposta': 1, envio: 1 };
+    function tabelaTexto(id) {
+      var t = sim.tabelaSwitch(id) || {}, ks = Object.keys(t);
+      return ks.length ? ks.map(function (k) { return k + ' → porta ' + (+String(t[k]).slice(1) + 1); }).join('; ') : 'vazia';
+    }
+    /* Texto curto e didático de cada acontecimento (modo passo a passo). */
+    function explicar(e) {
+      var h = U.fmtTempo(e.t) + ' — ';
+      switch (e.ev) {
+        case 'envio': return h + 'ENVIAR: ' + nomes[e.de] + ' vai enviar um quadro para ' + nomes[e.para] + '. Ele monta o quadro e o coloca na fila da placa.';
+        case 'espera-meio': return h + 'ESCUTAR ANTES DE FALAR (CSMA): ' + nomePorta(e.onde) + ' quer enviar, mas ouve que o meio está ocupado. Ele espera o fim da transmissão, em ' + U.fmtTempo(e.ate) + '.';
+        case 'tx': return h + (e.dominio ? 'O meio está livre: ' + nomePorta(e.onde) + ' começa a enviar. ' : nomePorta(e.onde) + ' começa a pôr o quadro no cabo. ') + 'Colocar todos os bits leva ' + U.fmtTempo(e.dur) + '.';
+        case 'colisao': return h + 'COLISÃO: ' + nomePorta(e.entre[0]) + ' e ' + nomePorta(e.entre[1]) + ' falaram ao mesmo tempo e os sinais se misturaram. Quem detecta a colisão manda um sinal de reforço (jam, ' + U.fmtTempo(e.jam) + ') para todos perceberem e para de enviar.';
+        case 'recuo': return h + 'RECUO: tentativa ' + e.tentativa + '. ' + nomePorta(e.onde) + ' sorteia quantos intervalos esperar, entre 0 e ' + (Math.pow(2, Math.min(e.tentativa, 10)) - 1) + ' (o limite dobra a cada colisão). Sorteou esperar ' + U.fmtTempo(e.espera) + ' antes de tentar de novo.';
+        case 'chegada': return h + 'O quadro chegou em ' + nomePorta(e.onde) + '.';
+        case 'aprendeu': return h + 'APRENDER: ' + nomes[e.onde] + ' (switch) olhou o MAC de ORIGEM ' + e.mac + ' e anotou: "está na porta ' + (+String(e.porta).slice(1) + 1) + '". Tabela agora: ' + tabelaTexto(e.onde) + '.';
+        case 'inundou': return h + 'INUNDAR: ' + nomes[e.onde] + ' não conhece o MAC de DESTINO ' + e.mac + '. Para garantir, copia o quadro para todas as portas, menos a de entrada. Só o dono do MAC vai aceitar.';
+        case 'encaminhou': return h + 'ENCAMINHAR: ' + nomes[e.onde] + ' já sabe onde está ' + e.mac + ' (porta ' + (+String(e.porta).slice(1) + 1) + ') e manda o quadro só por ela. Os outros nem ficam sabendo.';
+        case 'filtrado': return h + 'FILTRAR: o destino está do mesmo lado de onde o quadro veio; ' + nomes[e.onde] + ' não o repete.';
+        case 'descarte': return h + 'PERDA: ' + frase(e).replace(/^.*? — /, '') + '.';
+        case 'entregue': return h + 'ENTREGUE: o quadro chegou ao destino, ' + U.fmtTempo(e.atraso) + ' depois de ser criado.';
+        case 'arp-pedido': case 'arp-resposta': return frase(e);
+      }
+      return frase(e);
+    }
+    function mostrarExp(e) {
+      var txt = explicar(e); $('t-expl').hidden = false; $('t-expl-atual').textContent = txt;
+      histExp.unshift(txt); if (histExp.length > 30) histExp.pop();
+      $('t-expl-lista').innerHTML = histExp.slice(1).map(function (x) { return '<li></li>'; }).join('');
+      var lis = $('t-expl-lista').children; histExp.slice(1).forEach(function (x, i) { lis[i].textContent = x; });
+      ctx.aviso(txt);
+    }
+    function proximoPasso() {
+      tocando = false; irAoFim = false; buscando = false;
+      if (alvo < sim.agora) { criarSim(); filaExp = []; histExp = []; }
+      if (!filaExp.length) {
+        passoExp = true; var n = 0;
+        while (!filaExp.length && !sim.terminou && n < 200000) { sim.passo(); n++; }
+        passoExp = false;
+      }
+      if (!filaExp.length) { aviso('Não há mais nada a explicar: a simulação terminou.'); atualizarBotoes(); return; }
+      alvo = tela = sim.agora; atualizarBotoes(); mostrarExp(filaExp.shift());
+    }
 
     /* ---------- Simulação ---------- */
-    function criarSim() { sim = BC.motor.criar(proj, { limiteRegistro: 1, aoLog: aoLog }); marcas = []; texto = []; tela = 0; achado = null; }
+    function criarSim() { sim = BC.motor.criar(proj, { limiteRegistro: 1, aoLog: aoLog }); marcas = []; texto = []; filaExp = []; histExp = []; if (ui) ui.querySelector('#t-expl').hidden = true; tela = 0; achado = null; }
     function escala() {
       if (escalaSel !== 'auto') return +escalaSel;
       var tip = 1e-3; proj.cabos.forEach(function (c) { var r = ctx.modelo.taxaCabo(c); if (r.taxa > 0) tip = Math.min(tip, 1500 * 8 / r.taxa + c.comprimento / 2e8); });
@@ -254,6 +300,7 @@
     $('t-tocar').addEventListener('click', function () { tocando = !tocando; atualizarBotoes(); aviso(tocando ? 'Tocando' : 'Pausado em ' + U.fmtTempo(tela)); });
     $('t-recomecar').addEventListener('click', function () { tocando = false; irAoFim = false; buscando = false; alvo = 0; criarSim(); atualizarBotoes(); aviso('Voltou ao tempo zero'); });
     $('t-passo').addEventListener('click', function () { tocando = false; alvo = Math.max(alvo, tela) + escala() * 0.5; if (tFim !== null) alvo = Math.min(alvo, tFim); atualizarBotoes(); aviso('Passo de ' + U.fmtTempo(escala() * 0.5)); });
+    $('t-explica').addEventListener('click', proximoPasso);
     $('t-evento').addEventListener('click', function () { tocando = false; irAoFim = false; if (alvo < sim.agora) criarSim(); achado = null; buscando = true; atualizarBotoes(); });
     $('t-fim').addEventListener('click', function () { tocando = false; buscando = false; if (alvo < sim.agora) criarSim(); irAoFim = true; atualizarBotoes(); });
     $('t-vel').addEventListener('change', function (ev) { escalaSel = ev.target.value; aviso('Velocidade: 1 s na tela = ' + (escalaSel === 'auto' ? 'automático' : U.fmtTempo(+escalaSel))); });

@@ -28,6 +28,24 @@
   }
 
   var LISTA = [
+    { id: 'switch-aprende', nome: 'Switch aprendendo os MACs (passo a passo)', nivel: 'Técnico e Graduação',
+      descricao: 'Três computadores num switch. Na vista Tempo, aperte "Próximo passo explicado" várias vezes: o primeiro quadro é inundado porque o switch ainda não conhece ninguém; depois ele aprende e passa a encaminhar só pela porta certa. Observe a tabela mudar a cada quadro.',
+      montar: function () {
+        var m = nova('Switch aprendendo os MACs'), sw = m.adicionar('switch', 520, 250), a = m.adicionar('pc', 300, 130), b = m.adicionar('pc', 740, 130), c = m.adicionar('pc', 520, 420);
+        [a, b, c].forEach(function (d) { m.ligar(d.id, sw.id, 'cat5e', 10); });
+        m.adicionarEnvio({ tipo: 'ping', de: a.id, para: b.id, repeticoes: 2, intervalo: 0.01, inicio: 0 });
+        m.adicionarEnvio({ tipo: 'ping', de: c.id, para: a.id, repeticoes: 1, intervalo: 0.01, inicio: 0.05 });
+        return fim(m);
+      } },
+    { id: 'hub-csmacd', nome: 'Hub e CSMA/CD: duas estações brigando pelo meio', nivel: 'Técnico e Graduação',
+      descricao: 'Dois computadores começam a enviar no mesmo instante num hub. Use "Próximo passo explicado": escuta do meio, colisão, sinal de reforço (jam) e recuo aleatório até um deles conseguir.',
+      montar: function () {
+        var m = nova('Hub e CSMA/CD'), h = m.adicionar('hub', 520, 250), a = m.adicionar('pc', 300, 130), b = m.adicionar('pc', 740, 130), c = m.adicionar('pc', 520, 420);
+        [a, b, c].forEach(function (d) { m.ligar(d.id, h.id, 'cat5e', 20); });
+        m.adicionarEnvio({ tipo: 'pacote', de: a.id, para: c.id, tamanho: 1500, inicio: 0 });
+        m.adicionarEnvio({ tipo: 'pacote', de: b.id, para: c.id, tamanho: 1500, inicio: 0 });
+        return fim(m);
+      } },
     { id: 'hub5', nome: 'Cinco computadores num hub', nivel: 'Técnico',
       descricao: 'Cinco computadores ligados a um hub, todos mandando arquivos ao mesmo tempo. Veja as colisões (⚡) na vista Tempo. Depois, troque o hub por um switch (botão direito no hub) e rode de novo.',
       montar: function () {

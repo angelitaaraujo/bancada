@@ -398,14 +398,14 @@
         var pr = dom.prop(x.p, p), chega = x.inicio + pr, fimAqui = x.fim + pr;
         if (agora < chega - 1e-15) colisoes.push(x); else if (agora < fimAqui - 1e-15) ocupadoAte = Math.max(ocupadoAte, fimAqui);
       });
-      if (!colisoes.length && ocupadoAte > agora) { agendar(ocupadoAte, function () { tentarHub(p); }); return; }
+      if (!colisoes.length && ocupadoAte > agora) { log('espera-meio', { onde: p.chave, pacote: p.fifo[0].id, fluxo: p.fifo[0].fluxo, ate: ocupadoAte }); agendar(ocupadoAte, function () { tentarHub(p); }); return; }
       var q = p.fifo[0], dur = q.tamanho * 8 / dom.taxa;
       var tx = { p: p, q: q, inicio: agora, fim: agora + dur, colidiu: false, tok: 0 };
       dom.txs.push(tx);
       log('tx', { pacote: q.id, fluxo: q.fluxo, onde: p.chave, dur: dur, dominio: true }); registrarCaptura(agora, p, 'tx', q);
       var jam = JAM_BITS / dom.taxa;
       colisoes.forEach(function (x) {
-        log('colisao', { entre: [p.chave, x.p.chave] });
+        log('colisao', { entre: [p.chave, x.p.chave], jam: jam });
         [[tx, x], [x, tx]].forEach(function (par) {
           var a = par[0], b = par[1];
           a.colidiu = true;
@@ -462,8 +462,9 @@
       var saida = sw.tabela[q.l2dst];
       if (saida !== undefined) {
         if (saida === p.pid) { log('filtrado', { pacote: q.id, fluxo: q.fluxo, onde: sw.id }); return; }
+        log('encaminhou', { pacote: q.id, fluxo: q.fluxo, onde: sw.id, porta: saida, mac: q.l2dst });
         enfileirar(portas[sw.id + '/' + saida], clonar(q));
-      } else sw.portas.forEach(function (o) { if (o !== p && o.enlace) enfileirar(o, clonar(q)); });
+      } else { log('inundou', { pacote: q.id, fluxo: q.fluxo, onde: sw.id, mac: q.l2dst, entrada: p.pid }); sw.portas.forEach(function (o) { if (o !== p && o.enlace) enfileirar(o, clonar(q)); }); }
     }
     function roteadorRecebe(r, p, q) {
       if (ipModo) {

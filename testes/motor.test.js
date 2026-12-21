@@ -400,4 +400,16 @@ t('IPv6: SLAAC, NDP e encaminhamento entre duas redes por dois roteadores', func
   var ends = sim.enderecosV6(), ea = ends.filter(function (x) { return x.dev === a.id; })[0]; assert(/^2001:db8:1:0?:/.test(ea.ip6) || /^2001:db8:1::/.test(ea.ip6), ea.ip6); assert(ea.gateway && /^2001:db8:1::/.test(ea.gateway));
   assert(sim.tabelaRotas(r1.id).some(function (x) { return x.rede === '2001:db8:3::' && x.tipo === 'automática'; }), JSON.stringify(sim.tabelaRotas(r1.id)));
   assert(sim.registro.some(function (e) { return e.ev === 'arp-pedido'; })); });
+t('L21: switch inunda, aprende e encaminha; hub registra escuta do meio, colisão e recuo', function () {
+  var m = rede(), sw = m.adicionar('switch', 0, 0), a = m.adicionar('pc', 0, 0), b = m.adicionar('pc', 0, 0), c = m.adicionar('pc', 0, 0);
+  [a, b, c].forEach(function (d) { m.ligar(d.id, sw.id, 'cat5e', 10); });
+  m.projeto.envios.push({ id: 'e1', tipo: 'ping', de: a.id, para: b.id, repeticoes: 2, intervalo: 0.01 });
+  var ev = []; BC.motor.criar(m.projeto, { aoLog: function (e) { ev.push(e.ev); } }).rodarAteFim(10);
+  assert(ev.indexOf('inundou') >= 0 && ev.indexOf('encaminhou') >= 0 && ev.indexOf('aprendeu') >= 0);
+  assert(ev.indexOf('inundou') < ev.indexOf('encaminhou'));
+  var m2 = rede(), h = m2.adicionar('hub', 0, 0), x = m2.adicionar('pc', 0, 0), y = m2.adicionar('pc', 0, 0), z = m2.adicionar('pc', 0, 0);
+  [x, y, z].forEach(function (d) { m2.ligar(d.id, h.id, 'cat5e', 20); });
+  m2.projeto.envios.push({ id: 'p1', tipo: 'pacote', de: x.id, para: z.id, tamanho: 1500 }, { id: 'p2', tipo: 'pacote', de: y.id, para: z.id, tamanho: 1500 });
+  var ev2 = []; BC.motor.criar(m2.projeto, { aoLog: function (e) { ev2.push(e.ev); } }).rodarAteFim(10);
+  ['colisao', 'recuo', 'espera-meio'].forEach(function (k) { assert(ev2.indexOf(k) >= 0, k); }); });
 Promise.all(pend).then(function () { console.log(ok + ' testes passaram'); });
