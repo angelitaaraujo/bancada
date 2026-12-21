@@ -230,3 +230,5 @@ table.med th, table.med td { border: 1px solid var(--borda); padding: .25rem .4r
 .pl-item:focus { outline: none; }
 .pl-item:focus rect { stroke: var(--destaque); stroke-width: .12; }
 .com-planta #envios, .com-planta #medicoes, .com-planta #comparar { display: none; }
+
+body.escala-predio .cat-acesso { display: none; }

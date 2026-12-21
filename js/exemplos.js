@@ -8,6 +8,25 @@
   /* ajusta a placa dos dois lados do cabo */
   function limitar(m, c, taxa) { m.configurarPorta(c.a[0], c.a[1], { nic: taxa }); m.configurarPorta(c.b[0], c.b[1], { nic: taxa }); }
 
+
+  function ip(m, d, porta, ipv4, pf) { m.configurarPorta(d.id, porta, { ip: ipv4, prefixo: pf || 24 }); }
+  /* Casa com fibra: computador, roteador do cliente (CPE), ONT, splitter, OLT, roteador do provedor (POP) e servidor na Internet. */
+  function acessoBase(titulo, cgnat, publicar) {
+    var m = nova(titulo); m.definirEscala('acesso');
+    var pc = m.adicionar('pc', 120, 200), cpe = m.adicionar('roteador-domestico', 320, 200), ont = m.adicionar('ont', 520, 200), spl = m.adicionar('splitter', 720, 200), olt = m.adicionar('olt', 920, 200), pop = m.adicionar('roteador', 1120, 200), sv = m.adicionar('servidor', 1320, 200);
+    pc.nome = 'PC da casa'; cpe.nome = 'Roteador do cliente'; ont.nome = 'ONT (demarcação)'; pop.nome = 'Roteador do provedor'; sv.nome = 'Servidor na Internet';
+    m.ligar(pc.id, cpe.id, 'cat6', 5); m.ligar(cpe.id, ont.id, 'cat6', 3); m.ligar(ont.id, spl.id, 'fibra-mono', 300); m.ligar(spl.id, olt.id, 'fibra-mono', 5000); m.ligar(olt.id, pop.id, 'fibra-mono', 2000); m.ligar(pop.id, sv.id, 'cat6', 10);
+    ip(m, pc, 'p0', '192.168.0.10'); m.configurarDispositivo(pc.id, { gateway: '192.168.0.1' }); ip(m, cpe, 'p0', '192.168.0.1');
+    m.configurarDispositivo(cpe.id, { wan: { modo: 'pppoe', porta: 'p1' }, nat: { ativo: true, fora: 'p1' }, redirecionamentos: publicar ? [{ portaExterna: 8080, ipInterno: '192.168.0.10', portaInterna: 80 }] : [] });
+    ip(m, pop, 'p0', cgnat ? '100.64.0.1' : '203.0.113.1'); ip(m, pop, 'p1', '198.51.100.1');
+    m.configurarDispositivo(pop.id, { servidorPppoe: { ativo: true, inicio: 10, quantidade: 20 }, nat: cgnat ? { ativo: true, fora: 'p1' } : { ativo: false } });
+    ip(m, sv, 'p0', '198.51.100.10'); m.configurarDispositivo(sv.id, { gateway: '198.51.100.1' });
+    m.adicionarEnvio({ tipo: 'ping', de: pc.id, para: sv.id, repeticoes: 3, intervalo: 0.5, inicio: 1 });
+    m.adicionarEnvio({ tipo: 'arquivo', de: pc.id, para: sv.id, tamanho: 3e6, inicio: 2 });
+    if (publicar) m.adicionarEnvio({ tipo: 'arquivo', de: sv.id, para: pc.id, tamanho: 1e6, inicio: 4 });
+    return fim(m);
+  }
+
   var LISTA = [
     { id: 'hub5', nome: 'Cinco computadores num hub', nivel: 'Técnico',
       descricao: 'Cinco computadores ligados a um hub, todos mandando arquivos ao mesmo tempo. Veja as colisões (⚡) na vista Tempo. Depois, troque o hub por um switch (botão direito no hub) e rode de novo.',
@@ -83,6 +102,34 @@
         m.configurarDispositivo(rd.id, { servidorDhcp: { ativo: true, inicio: 100, quantidade: 20 }, nat: { ativo: true, fora: 'p1' } });
         m.adicionarEnvio({ tipo: 'ping', de: nb.id, para: sv.id, repeticoes: 3, intervalo: 0.5, inicio: 1 });
         m.adicionarEnvio({ tipo: 'arquivo', de: pc.id, para: sv.id, tamanho: 2e6, inicio: 1.5 });
+        return fim(m);
+      } },
+    { id: 'acesso-pppoe', nome: 'Acesso: casa com fibra e IP público', nivel: 'Técnico e Graduação',
+      descricao: 'Do computador da casa até a Internet: roteador do cliente, ONT (ponto de demarcação), splitter, OLT e roteador do provedor. Na vista Tempo veja o PPPoE (PADI, PADO, PADR, PADS) dar o IP público ao roteador do cliente. Depois olhe a tabela NAT dele.',
+      montar: function () { return acessoBase('Acesso: casa com fibra e IP público', false, false); } },
+    { id: 'acesso-cgnat', nome: 'Acesso: provedor com CGNAT e porta publicada', nivel: 'Técnico e Graduação',
+      descricao: 'O provedor usa CGNAT: o cliente recebe um IP 100.64.x.x e passa por duas traduções (veja as tabelas NAT dos dois roteadores). O último envio tenta acessar o computador da casa pela porta publicada 8080 e falha: IP privado não é roteado na Internet. Troque o provedor para IP público (desligue o NAT do roteador do provedor e use 203.0.113.1) e compare.',
+      montar: function () { return acessoBase('Acesso: CGNAT e porta publicada', true, true); } },
+    { id: 'angelcorp-provedor', nome: 'AngelCorp: matriz e filial ligadas ao provedor', nivel: 'Técnico e Graduação',
+      descricao: 'Matriz (com servidor web publicado na porta 8080) e filial, cada uma com seu roteador, ONT e fibra até a OLT do provedor. A filial acessa o servidor da matriz pela Internet, sem VPN. Veja o PPPoE de cada lado, o NAT e a porta publicada. A Internet é um servidor ligado ao roteador do provedor.',
+      montar: function () {
+        var m = nova('AngelCorp: matriz e filial pelo provedor'); m.definirEscala('acesso');
+        var sm = m.adicionar('switch', 140, 120), ws = m.adicionar('servidor', 40, 40), pm = m.adicionar('pc', 40, 200), rm = m.adicionar('roteador', 340, 120), om = m.adicionar('ont', 540, 120);
+        var sf = m.adicionar('switch', 140, 380), pf1 = m.adicionar('pc', 40, 340), pf2 = m.adicionar('pc', 40, 440), rf = m.adicionar('roteador', 340, 380), of = m.adicionar('ont', 540, 380);
+        var olt = m.adicionar('olt', 760, 250), pop = m.adicionar('roteador', 960, 250), net = m.adicionar('servidor', 1160, 250);
+        ws.nome = 'Servidor web (matriz)'; pm.nome = 'PC matriz'; rm.nome = 'Roteador matriz'; om.nome = 'ONT matriz'; sm.nome = 'Switch matriz'; pf1.nome = 'PC filial 1'; pf2.nome = 'PC filial 2'; rf.nome = 'Roteador filial'; of.nome = 'ONT filial'; sf.nome = 'Switch filial'; olt.nome = 'OLT do provedor'; pop.nome = 'Roteador do provedor'; net.nome = 'Servidor na Internet';
+        m.ligar(ws.id, sm.id, 'cat6', 10); m.ligar(pm.id, sm.id, 'cat6', 15); m.ligar(sm.id, rm.id, 'cat6', 20); m.ligar(rm.id, om.id, 'cat6', 3); m.ligar(om.id, olt.id, 'fibra-mono', 4000);
+        m.ligar(pf1.id, sf.id, 'cat6', 10); m.ligar(pf2.id, sf.id, 'cat6', 15); m.ligar(sf.id, rf.id, 'cat6', 15); m.ligar(rf.id, of.id, 'cat6', 3); m.ligar(of.id, olt.id, 'fibra-mono', 6000);
+        m.ligar(olt.id, pop.id, 'fibra-mono', 2000); m.ligar(pop.id, net.id, 'cat6', 10);
+        ip(m, ws, 'p0', '192.168.10.10'); m.configurarDispositivo(ws.id, { gateway: '192.168.10.1' }); ip(m, pm, 'p0', '192.168.10.11'); m.configurarDispositivo(pm.id, { gateway: '192.168.10.1' }); ip(m, rm, 'p0', '192.168.10.1');
+        m.configurarDispositivo(rm.id, { wan: { modo: 'pppoe', porta: 'p1' }, nat: { ativo: true, fora: 'p1' }, redirecionamentos: [{ portaExterna: 8080, ipInterno: '192.168.10.10', portaInterna: 80 }] });
+        ip(m, pf1, 'p0', '192.168.20.11'); m.configurarDispositivo(pf1.id, { gateway: '192.168.20.1' }); ip(m, pf2, 'p0', '192.168.20.12'); m.configurarDispositivo(pf2.id, { gateway: '192.168.20.1' }); ip(m, rf, 'p0', '192.168.20.1');
+        m.configurarDispositivo(rf.id, { wan: { modo: 'pppoe', porta: 'p1' }, nat: { ativo: true, fora: 'p1' } });
+        ip(m, pop, 'p0', '203.0.113.1'); ip(m, pop, 'p1', '198.51.100.1'); m.configurarDispositivo(pop.id, { servidorPppoe: { ativo: true, inicio: 10, quantidade: 20 } });
+        ip(m, net, 'p0', '198.51.100.10'); m.configurarDispositivo(net.id, { gateway: '198.51.100.1' });
+        m.adicionarEnvio({ tipo: 'ping', de: pf1.id, para: net.id, repeticoes: 3, intervalo: 0.5, inicio: 1 });
+        m.adicionarEnvio({ tipo: 'arquivo', de: pf1.id, para: ws.id, tamanho: 2e6, inicio: 2 });
+        m.adicionarEnvio({ tipo: 'arquivo', de: pm.id, para: net.id, tamanho: 2e6, inicio: 2.5 });
         return fim(m);
       } },
     { id: 'angelcorp', nome: 'AngelCorp simplificada (matriz e filial)', nivel: 'Técnico e Graduação',

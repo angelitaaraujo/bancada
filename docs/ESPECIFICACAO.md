@@ -346,3 +346,10 @@ Painel **Acessibilidade** (botão fixo no cabeçalho, atalho Alt+A). Preferênci
 - `planta.calhas = [{id, nome, x1, y1, x2, y2, secao: '100x50'|'200x50'|'300x75'}]`, `planta.norma = 'nbr'|'tia'`, `planta.cabos[id].rotulo`.
 - Diâmetros usados (mm): cat5e 5,0; cat6 6,0; cat6a 7,5; fibra 3,0. Ocupação máxima recomendada 40%.
 - Lista: metros de cabo por tipo (do traçado; sem traçado usa o comprimento da vista Lógica), 2 conectores por cabo (RJ45 ou LC), keystone por ponto, patch panel de 24 portas, caixas de tomada, racks, metros de calha, 2 cordões de manobra por cabo cobre com cordões > 0. Preços em `js/precos.js`.
+
+## 22. Escala Acesso e blocos (L19)
+
+- `meta.escala`: `predio` | `acesso` | `mapa` (mapa ainda não existe). Tipos novos: `ont`, `modem`, `conversor`, `splitter`, `olt` (comportamento switch) e `lan-generica` (host).
+- Roteador: `config.wan {modo: 'dhcp'|'pppoe', porta}`, `config.servidorPppoe {ativo, inicio, quantidade}`, `config.redirecionamentos [{portaExterna, ipInterno, portaInterna}]`. Pacotes `tipo: 'pppoe'` (mesmos `dhcpOp`: discover=PADI, offer=PADO, request=PADR, ack=PADS).
+- NAT em cadeia: `natPorFluxo[fluxo]` é uma lista; a resposta traduz o destino passo a passo. Entrada de porta publicada: `tipo: 'redir'`.
+- `modelo.inserirBloco(projeto, dx, dy, prefixo)` junta outro projeto (ids e MACs novos).

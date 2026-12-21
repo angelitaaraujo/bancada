@@ -27,7 +27,19 @@
     { id: 'roteador', nome: 'Roteador', categoria: 'Rede', comportamento: 'roteador', camadas: [1,2,3], portas: 4, nic: G,
       dica: 'Liga redes diferentes e escolhe o caminho dos pacotes (camada 3).' },
     { id: 'roteador-domestico', nome: 'Roteador doméstico', categoria: 'Rede', comportamento: 'roteador', camadas: [1,2,3,4,5], portas: 4, nic: 100 * M,
-      dica: 'Roteador de casa: junta switch, roteador, DHCP e NAT numa caixa só.' }
+      dica: 'Roteador de casa: junta switch, roteador, DHCP e NAT numa caixa só.' },
+    { id: 'ont', nome: 'ONT / ONU (fibra)', categoria: 'Acesso e provedor', comportamento: 'switch', camadas: [1,2], portas: 2, nic: G,
+      dica: 'Terminal óptico na casa do cliente: converte a luz da fibra em sinal elétrico (Ethernet). Não tem endereço IP: é o ponto de demarcação entre o provedor e o cliente.' },
+    { id: 'modem', nome: 'Modem (cabo ou DSL)', categoria: 'Acesso e provedor', comportamento: 'switch', camadas: [1,2], portas: 2, nic: 100 * M,
+      dica: 'Converte o sinal do cabo coaxial ou da linha telefônica em Ethernet. Aqui só repassa quadros; o IP fica no roteador do cliente.' },
+    { id: 'conversor', nome: 'Conversor de mídia', categoria: 'Acesso e provedor', comportamento: 'switch', camadas: [1], portas: 2, nic: G,
+      dica: 'Liga um trecho de fibra a um trecho de cabo de cobre. Trabalha só na camada física.' },
+    { id: 'splitter', nome: 'Splitter óptico (passivo)', categoria: 'Acesso e provedor', comportamento: 'switch', camadas: [1], portas: 4, nic: G,
+      dica: 'Divide uma fibra do provedor entre vários clientes, sem energia elétrica. Na rede real (PON) todos compartilham a mesma fibra; aqui ele só repassa.' },
+    { id: 'olt', nome: 'OLT (central do provedor)', categoria: 'Acesso e provedor', comportamento: 'switch', camadas: [1,2], portas: 8, nic: 10 * G,
+      dica: 'Equipamento do provedor que atende as ONTs dos clientes pela fibra.' },
+    { id: 'lan-generica', nome: 'LAN genérica (resumo)', categoria: 'Blocos', comportamento: 'host', camadas: [1,2,3,4,5], portas: 1, nic: G,
+      dica: 'Representa uma rede inteira que não é o foco do projeto: um ponto só, com endereço, que gera tráfego como se fossem vários computadores.' }
   ];
 
   /* maximo: taxa máxima (bit/s); alcance: comprimento máximo em metros antes de degradar. */

@@ -80,13 +80,13 @@
     function lerp(a, b, f) { return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f }; }
     function estiloDe(fluxoId) { var i = idxFluxo[fluxoId]; return P.estiloFluxo(i === undefined ? 0 : i); }
     function simbolo(v, x, y) {
-      var st = estiloDe(v.fluxo), arpv = v.tipo === 'arp' || v.tipo === 'dhcp', ack = v.tipo === 'ack' || v.tipo === 'pong' || arpv, r = ack ? (arpv ? 6 : 4.5) : 7.5, g = mk('g', { 'data-voo': v.id, 'pointer-events': 'all', style: 'cursor:pointer' }, camada);
+      var st = estiloDe(v.fluxo), arpv = v.tipo === 'arp' || v.tipo === 'dhcp' || v.tipo === 'pppoe', ack = v.tipo === 'ack' || v.tipo === 'pong' || arpv, r = ack ? (arpv ? 6 : 4.5) : 7.5, g = mk('g', { 'data-voo': v.id, 'pointer-events': 'all', style: 'cursor:pointer' }, camada);
       if (ctx.analise && ctx.analise.pacoteAberto() === v.id) mk('circle', { cx: x, cy: y, r: r + 6, fill: 'none', stroke: 'var(--destaque)', 'stroke-width': 3 }, g);
       mk('circle', { cx: x, cy: y, r: r + 7, fill: 'transparent' }, g);
       var atr = ack ? { fill: 'var(--painel)', stroke: st.cor, 'stroke-width': 2.2 } : { fill: 'url(#pf-' + (idxFluxo[v.fluxo] || 0) % 8 + ')', stroke: 'var(--contorno-fluxo)', 'stroke-width': 1.6 };
       if (v.retrans) atr['stroke-dasharray'] = '3 2';
       forma(st.forma, x, y, r, atr, g);
-      if (arpv) { var ta = mk('text', { x: x, y: y - 9, 'text-anchor': 'middle', 'font-size': 9, 'font-weight': 700, fill: 'var(--texto)', stroke: 'var(--painel)', 'stroke-width': 2.4, 'paint-order': 'stroke' }, g); ta.textContent = v.tipo === 'dhcp' ? 'DHCP' : 'ARP'; }
+      if (arpv) { var ta = mk('text', { x: x, y: y - 9, 'text-anchor': 'middle', 'font-size': 9, 'font-weight': 700, fill: 'var(--texto)', stroke: 'var(--painel)', 'stroke-width': 2.4, 'paint-order': 'stroke' }, g); ta.textContent = v.tipo === 'dhcp' ? 'DHCP' : v.tipo === 'pppoe' ? 'PPPoE' : 'ARP'; }
       if (!ack) { var t = mk('text', { x: x, y: y + 3, 'text-anchor': 'middle', 'font-size': 8, 'font-weight': 700, fill: 'var(--contorno-fluxo)', stroke: 'var(--painel)', 'stroke-width': 2.2, 'paint-order': 'stroke' }, g); t.textContent = st.numero; }
       return g;
     }
@@ -166,10 +166,10 @@
         case 'cabo-voltou': return h + 'o cabo de ' + nomes[e.onde.split('/')[0]] + ' voltou';
         case 'disp-caiu': return h + nomes[e.de] + ' desligou';
         case 'disp-voltou': return h + nomes[e.de] + ' ligou de novo (tabelas apagadas)';
-        case 'dhcp-discover': return h + nomes[e.de] + ' não tem IP e pergunta em broadcast: "tem servidor DHCP?" (discover)';
-        case 'dhcp-offer': return h + nomes[e.de] + ' oferece o IP ' + e.ip + ' (offer)';
-        case 'dhcp-request': return h + 'o computador aceita e pede o IP ' + e.ip + ' (request)';
-        case 'dhcp-ack': return h + nomes[e.de] + ' confirma o IP ' + e.ip + ' (ack)';
+        case 'dhcp-discover': if (e.pppoe) return h + nomes[e.de] + ' procura o provedor em broadcast (PPPoE: PADI)'; return h + nomes[e.de] + ' não tem IP e pergunta em broadcast: "tem servidor DHCP?" (discover)';
+        case 'dhcp-offer': if (e.pppoe) return h + nomes[e.de] + ' responde ao cliente (PPPoE: PADO)'; return h + nomes[e.de] + ' oferece o IP ' + e.ip + ' (offer)';
+        case 'dhcp-request': if (e.pppoe) return h + 'o roteador do cliente pede a sessão (PPPoE: PADR)'; return h + 'o computador aceita e pede o IP ' + e.ip + ' (request)';
+        case 'dhcp-ack': if (e.pppoe) return h + nomes[e.de] + ' abre a sessão e entrega o IP ' + e.ip + ' (PPPoE: PADS)'; return h + nomes[e.de] + ' confirma o IP ' + e.ip + ' (ack)';
         case 'dhcp-ok': return h + nomes[e.de] + ' configurou o IP ' + e.ip + ' e o gateway ' + e.gateway;
         case 'dhcp-falhou': return h + nomes[e.de] + ' desistiu: nenhum servidor DHCP respondeu';
         case 'nat-nova': return h + nomes[e.onde] + ' (NAT) cria uma tradução: ' + e.de + ' vira ' + e.para;

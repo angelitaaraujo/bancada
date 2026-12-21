@@ -361,4 +361,31 @@ t('materiais: ocupação da calha, conferência, rótulos e lista de materiais',
   pl.cabos[cb1.id].permanente = 95; pl.cabos[cb1.id].total = 99; assert(M.conferir(pl, m.projeto).some(function (x) { return !x.ok && /90 m/.test(x.msg); }));
   var grande = { id: 'c3', nome: 'G', x1: 1, y1: 1, x2: 9, y2: 1, secao: '100x50' }; pl.calhas = [grande]; for (var q = 0; q < 50; q++) { var id = 'k' + q; m.projeto.cabos.push({ id: id, tipo: 'cat6a', a: [a.id, 'p0'], b: [b.id, 'p0'], comprimento: 10 }); pl.cabos[id] = { caminho: [{ x: 5, y: 1 }], modo: 'teto', total: 12, permanente: 8, cordoes: 4, rotulo: 'Z' + q }; }
   var uu = M.usoCalhas(pl, m.projeto); assert.strictEqual(uu[0].status, 'excedido'); assert(M.conferir(pl, m.projeto).some(function (x) { return !x.ok && /40%/.test(x.msg); })); });
+function acesso(cgnat) {
+  var m = rede(), pc = m.adicionar('pc', 0, 0), cpe = m.adicionar('roteador-domestico', 0, 0), pop = m.adicionar('roteador', 0, 0), srv = m.adicionar('servidor', 0, 0);
+  m.ligar(pc.id, cpe.id, 'cat6', 5); m.ligar(cpe.id, pop.id, 'fibra-mono', 2000); m.ligar(pop.id, srv.id, 'cat6', 10);
+  m.configurarPorta(pc.id, 'p0', { ip: '192.168.0.10', prefixo: 24 }); m.configurarDispositivo(pc.id, { gateway: '192.168.0.1' });
+  m.configurarPorta(cpe.id, 'p0', { ip: '192.168.0.1', prefixo: 24 });
+  m.configurarDispositivo(cpe.id, { wan: { modo: 'pppoe', porta: 'p1' }, nat: { ativo: true, fora: 'p1' } });
+  m.configurarPorta(pop.id, 'p0', { ip: cgnat ? '100.64.0.1' : '203.0.113.1', prefixo: 24 }); m.configurarPorta(pop.id, 'p1', { ip: '198.51.100.1', prefixo: 24 });
+  m.configurarDispositivo(pop.id, { servidorPppoe: { ativo: true, inicio: 10, quantidade: 5 } }); if (cgnat) m.configurarDispositivo(pop.id, { nat: { ativo: true, fora: 'p1' } });
+  m.configurarPorta(srv.id, 'p0', { ip: '198.51.100.10', prefixo: 24 }); m.configurarDispositivo(srv.id, { gateway: '198.51.100.1' });
+  return { m: m, pc: pc, cpe: cpe, pop: pop, srv: srv };
+}
+t('acesso: PPPoE dá IP público ao roteador do cliente e o NAT funciona', function () {
+  var x = acesso(false); x.m.projeto.envios.push({ id: 'p', tipo: 'ping', de: x.pc.id, para: x.srv.id, repeticoes: 2, intervalo: 0.5, inicio: 1 });
+  var sim = rodar(x.m), f = sim.medicoes().fluxos.p; assert.strictEqual(f.entregues, 2, JSON.stringify(f.perdas));
+  var ops = sim.registro.filter(function (e) { return /^dhcp-/.test(e.ev) && e.pppoe; }).map(function (e) { return e.ev; }); assert.deepStrictEqual(ops.slice(0, 4), ['dhcp-discover', 'dhcp-offer', 'dhcp-request', 'dhcp-ack']);
+  var tb = sim.tabelaNAT(x.cpe.id); assert.strictEqual(tb.length, 1); assert(/^203\.0\.113\.10:1024$/.test(tb[0].externo), tb[0].externo); assert.strictEqual(sim.tabelaDHCP(x.cpe.id).estado, 'ok'); });
+t('acesso: CGNAT traduz duas vezes e a resposta volta pela cadeia', function () {
+  var x = acesso(true); x.m.projeto.envios.push({ id: 'p', tipo: 'ping', de: x.pc.id, para: x.srv.id, repeticoes: 2, intervalo: 0.5, inicio: 1 }, { id: 'f', tipo: 'arquivo', de: x.pc.id, para: x.srv.id, tamanho: 60000, inicio: 2 });
+  var sim = rodar(x.m), m = sim.medicoes(); assert.strictEqual(m.fluxos.p.entregues, 2, JSON.stringify(m.fluxos.p.perdas)); assert.strictEqual(m.fluxos.f.bytesEntregues, 60000);
+  var a = sim.tabelaNAT(x.cpe.id), b = sim.tabelaNAT(x.pop.id); assert(/^100\.64\.0\.10:/.test(a[0].externo)); assert(/^100\.64\.0\.10:/.test(b[0].interno)); assert(/^198\.51\.100\.1:/.test(b[0].externo)); });
+t('acesso: porta publicada funciona com IP público e falha atrás de CGNAT', function () {
+  [false, true].forEach(function (cg) {
+    var x = acesso(cg); x.m.configurarDispositivo(x.cpe.id, { redirecionamentos: [{ portaExterna: 8080, ipInterno: '192.168.0.10', portaInterna: 80 }] });
+    x.m.projeto.envios.push({ id: 'f', tipo: 'arquivo', de: x.srv.id, para: x.pc.id, tamanho: 50000, inicio: 1 });
+    var sim = rodar(x.m), f = sim.medicoes().fluxos.f;
+    if (!cg) { assert.strictEqual(f.bytesEntregues, 50000, JSON.stringify(f.perdas)); assert.strictEqual(sim.tabelaNAT(x.cpe.id)[0].externo, '203.0.113.10:8080'); }
+    else { assert.strictEqual(f.bytesEntregues, 0); assert(f.perdas['IP privado não é roteado na Internet'] >= 1, JSON.stringify(f.perdas)); } }); });
 Promise.all(pend).then(function () { console.log(ok + ' testes passaram'); });

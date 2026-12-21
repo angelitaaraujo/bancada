@@ -30,7 +30,7 @@
     return d;
   }
   BC.catalogo.dispositivos.forEach(function (d) {
-    if (d.categoria !== cat) { cat = d.categoria; paleta.appendChild(el('h2', {}, cat)); grade = el('div', { 'class': 'itens' }); paleta.appendChild(grade); }
+    if (d.categoria !== cat) { cat = d.categoria; var acs = cat === 'Acesso e provedor' ? ' cat-acesso' : ''; paleta.appendChild(el('h2', { 'class': acs.trim() }, cat)); grade = el('div', { 'class': 'itens' + acs }); paleta.appendChild(grade); }
     var b = el('button', { type: 'button', 'class': 'item', 'data-tipo': d.id, 'aria-pressed': 'false', title: d.dica }, BC.icones.svg(d.id, 40) + '<span>' + d.nome + '</span>');
     b.addEventListener('click', function (ev) {
       if (tempo.ativo()) { aviso('Volte à vista Lógica para editar a rede'); return; }
@@ -197,6 +197,15 @@
     document.body.classList.toggle('em-simulacao', sim);
     envios.bloquear(sim); if (sim) envios.progresso({ med: { fluxos: {} }, t: 0, terminou: false });
   }
+  function aplicarEscala() {
+    var e = modelo.projeto.meta.escala || 'predio';
+    document.body.classList.toggle('escala-predio', e === 'predio'); document.body.classList.toggle('escala-acesso', e !== 'predio');
+    [['predio', 'b-esc-predio'], ['acesso', 'b-esc-acesso']].forEach(function (x) { var b = $(x[1]); b.classList.toggle('ativo', e === x[0] || (x[0] === 'acesso' && e === 'mapa')); b.setAttribute('aria-pressed', e === x[0]); });
+  }
+  $('b-esc-predio').addEventListener('click', function () { if (bloqueado()) return; modelo.definirEscala('predio'); aplicarEscala(); aviso('Escala Prédio: só a rede local.'); });
+  $('b-esc-acesso').addEventListener('click', function () { if (bloqueado()) return; modelo.definirEscala('acesso'); aplicarEscala(); aviso('Escala Acesso: a paleta agora mostra os equipamentos do provedor.'); });
+  modelo.aoMudar(function (tipo) { if (tipo === 'carregado' || tipo === 'tudo') aplicarEscala(); });
+  aplicarEscala();
   $('v-logica').addEventListener('click', function () { vista('logica'); });
   $('v-planta').addEventListener('click', function () { vista('planta'); });
   $('v-tempo').addEventListener('click', function () { vista('tempo'); });
@@ -211,6 +220,15 @@
   BC.exemplos.lista.forEach(function (x) {
     var li = el('li', {}, '<strong>' + esc(x.nome) + '</strong> <span class="suave">(' + esc(x.nivel) + ')</span><br>' + esc(x.descricao) + '<br>');
     var b = el('button', { type: 'button' }, 'Abrir este exemplo'); li.appendChild(b); exPainel.querySelector('.ex-lista').appendChild(li);
+    var bj = el('button', { type: 'button', title: 'Coloca este exemplo ao lado da rede atual, como um bloco' }, 'Juntar à rede atual'); li.appendChild(document.createTextNode(' ')); li.appendChild(bj);
+    bj.addEventListener('click', function () {
+      if (bloqueado()) return;
+      var p = modelo.projeto, ex = x.montar(), maxX = -1e9, minY = 1e9, bMinX = 1e9, bMinY = 1e9;
+      p.dispositivos.forEach(function (d) { maxX = Math.max(maxX, d.x); minY = Math.min(minY, d.y); });
+      ex.dispositivos.forEach(function (d) { bMinX = Math.min(bMinX, d.x); bMinY = Math.min(bMinY, d.y); });
+      var vazio = !p.dispositivos.length, r = modelo.inserirBloco(ex, vazio ? 0 : maxX + 220 - bMinX, vazio ? 0 : minY - bMinY, vazio ? '' : x.nome.split(':')[0].slice(0, 12));
+      desenho.selecionar(null); desenho.render(); desenho.ajustar(); exemplos(false); aviso('Bloco juntado: ' + r.dispositivos + ' equipamentos e ' + r.cabos + ' cabos. Confira os endereços IP para não repetir.');
+    });
     b.addEventListener('click', function () {
       if (bloqueado()) return;
       modelo.carregar(x.montar()); desenho.selecionar(null); desenho.render(); desenho.ajustar(); exemplos(false); aviso('Exemplo aberto: ' + x.nome);

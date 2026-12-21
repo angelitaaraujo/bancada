@@ -136,6 +136,9 @@
       if (campos.dhcp !== undefined) d.config.dhcp = !!campos.dhcp;
       if (campos.servidorDhcp !== undefined) d.config.servidorDhcp = campos.servidorDhcp;
       if (campos.nat !== undefined) d.config.nat = campos.nat;
+      if (campos.wan !== undefined) d.config.wan = campos.wan;
+      if (campos.servidorPppoe !== undefined) d.config.servidorPppoe = campos.servidorPppoe;
+      if (campos.redirecionamentos !== undefined) d.config.redirecionamentos = campos.redirecionamentos;
       avisar('cabos');
     }
     function enderecarAutomatico(opc) {
@@ -177,6 +180,18 @@
     function refazer() { if (!futuro.length) return false; passado.push(foto()); proj = JSON.parse(futuro.pop()); avisar('tudo'); return true; }
     /* Troca a planta inteira. semHistorico: só avisa (a mudança já foi feita no próprio objeto, depois de iniciarMovimento). */
     function definirPlanta(pl, semHistorico) { if (!semHistorico) { antes(); proj.planta = JSON.parse(JSON.stringify(pl)); } avisar('planta'); }
+    function definirEscala(e) { if (['predio', 'acesso', 'mapa'].indexOf(e) < 0) return; proj.meta.escala = e; avisar('escala'); }
+    /* Junta outro projeto a este (bloco): ids novos, nomes com prefixo, posição deslocada. */
+    function inserirBloco(outro, dx, dy, prefixo) {
+      antes(); var mapa = {}, o = JSON.parse(JSON.stringify(outro)), nd = 0, nc = 0;
+      o.dispositivos.forEach(function (d) {
+        var id = proxId('d'); mapa[d.id] = id; d.id = id; d.x = Math.round(d.x + dx); d.y = Math.round(d.y + dy); d.config = d.config || {}; d.config.mac = mac(proj.meta.seq); d.nome = String((prefixo ? prefixo + ' ' : '') + d.nome).slice(0, 30); d.trava = 'editavel';
+        proj.dispositivos.push(d); nd++;
+      });
+      o.cabos.forEach(function (c) { var n = { id: proxId('c'), tipo: c.tipo, a: [mapa[c.a[0]], c.a[1]], b: [mapa[c.b[0]], c.b[1]], comprimento: c.comprimento }; proj.cabos.push(n); nc++; });
+      (o.envios || []).forEach(function (e) { var n = JSON.parse(JSON.stringify(e)); n.id = proxId('e'); n.de = mapa[e.de]; n.para = mapa[e.para]; proj.envios.push(n); });
+      avisar('dispositivos'); avisar('cabos'); return { dispositivos: nd, cabos: nc };
+    }
     function definirFalhas(l) { antes(); proj.falhas = JSON.parse(JSON.stringify(l)); avisar('falhas'); }
     function definirEnderecamento(pl) { antes(); proj.enderecamento = JSON.parse(JSON.stringify(pl)); avisar('enderecamento'); }
     function carregar(obj) { var p = migrar(obj); passado.push(foto()); futuro.length = 0; proj = p; avisar('carregado'); avisar('tudo'); }
@@ -185,7 +200,7 @@
     return {
       get projeto() { return proj; },
       dispositivo: disp, adicionar: adicionar, mover: mover, renomear: renomear, remover: remover,
-      ligar: ligar, removerCabo: removerCabo, adicionarEnvio: adicionarEnvio, alterarEnvio: alterarEnvio, envio: envio, removerEnvio: removerEnvio, cabo: cabo, alterarCabo: alterarCabo, configurarPorta: configurarPorta, configurarDispositivo: configurarDispositivo, definirEnderecamento: definirEnderecamento, definirFalhas: definirFalhas, definirPlanta: definirPlanta, enderecarAutomatico: enderecarAutomatico, trocar: trocar, portaLivre: portaLivre, taxaCabo: taxaCabo,
+      ligar: ligar, removerCabo: removerCabo, adicionarEnvio: adicionarEnvio, alterarEnvio: alterarEnvio, envio: envio, removerEnvio: removerEnvio, cabo: cabo, alterarCabo: alterarCabo, configurarPorta: configurarPorta, configurarDispositivo: configurarDispositivo, definirEnderecamento: definirEnderecamento, definirFalhas: definirFalhas, definirEscala: definirEscala, inserirBloco: inserirBloco, definirPlanta: definirPlanta, enderecarAutomatico: enderecarAutomatico, trocar: trocar, portaLivre: portaLivre, taxaCabo: taxaCabo,
       desfazer: desfazer, refazer: refazer, podeDesfazer: function () { return passado.length > 0; }, podeRefazer: function () { return futuro.length > 0; },
       iniciarMovimento: antes, serializar: function () { return JSON.stringify(proj, null, 1); },
       carregar: carregar, novo: novo, aoBloqueio: function (f) { bloqueioOuv.push(f); }, travadoDisp: travadoDisp, aoMudar: function (f) { ouvintes.push(f); }

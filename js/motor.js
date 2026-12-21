@@ -21,7 +21,7 @@
     function macRoteador(base, i) { var s = String(base || '02:bc:00:00:00:00').split(':'); s[2] = '01'; s[3] = ('0' + (i + 1).toString(16)).slice(-2); return s.join(':'); }
     projeto.dispositivos.forEach(function (d) {
       var t = C().dispositivo(d.tipo);
-      disp[d.id] = { id: d.id, nome: d.nome, tipo: d.tipo, comp: t.comportamento, mac: d.config.mac, portas: [], tabela: {}, gateway: d.config.gateway || '', modoRota: d.config.modoRota === 'manual' ? 'manual' : 'automatico', rotasCfg: d.config.rotas || [], rotas: [], dhcpCli: !!d.config.dhcp, dhcpSrv: d.config.servidorDhcp && d.config.servidorDhcp.ativo ? { inicio: +d.config.servidorDhcp.inicio || 100, quantidade: +d.config.servidorDhcp.quantidade || 50 } : null, leases: {}, natCfg: d.config.nat && d.config.nat.ativo ? d.config.nat : null, natTab: [], dhcpEstado: null };
+      disp[d.id] = { id: d.id, nome: d.nome, tipo: d.tipo, comp: t.comportamento, mac: d.config.mac, portas: [], tabela: {}, gateway: d.config.gateway || '', modoRota: d.config.modoRota === 'manual' ? 'manual' : 'automatico', rotasCfg: d.config.rotas || [], rotas: [], dhcpCli: !!d.config.dhcp, dhcpSrv: d.config.servidorDhcp && d.config.servidorDhcp.ativo ? { inicio: +d.config.servidorDhcp.inicio || 100, quantidade: +d.config.servidorDhcp.quantidade || 50 } : null, leases: {}, natCfg: d.config.nat && d.config.nat.ativo ? d.config.nat : null, natTab: [], dhcpEstado: null, wanModo: d.config.wan && (d.config.wan.modo === 'dhcp' || d.config.wan.modo === 'pppoe') ? d.config.wan.modo : null, wanPorta: (d.config.wan && d.config.wan.porta) || 'p1', pppoeSrv: d.config.servidorPppoe && d.config.servidorPppoe.ativo ? { inicio: +d.config.servidorPppoe.inicio || 100, quantidade: +d.config.servidorPppoe.quantidade || 50 } : null, redir: (d.config.redirecionamentos || []).filter(function (x) { return x && x.portaExterna && x.ipInterno; }) };
       arp[d.id] = {};
       d.portas.forEach(function (p) {
         var port = { chave: d.id + '/' + p.id, dev: d.id, pid: p.id, nic: p.nic, fila: p.fila, fifo: [], ocupada: false, enlace: null, par: null, dom: null,
@@ -159,15 +159,15 @@
     function hashFluxo(id) { var h = 0; String(id).split('').forEach(function (c) { h = (h * 31 + c.charCodeAt(0)) % 16000; }); return h; }
     /* ---------- DHCP simplificado: discover, offer, request, ack ---------- */
     function pacoteDhcp(dev, porta, op, campos) {
-      var q = { id: ++idPacote, fluxo: 'dhcp', seq: 0, tipo: 'dhcp', dhcpOp: op, tamanho: 342, origem: dev.id, destino: null, ttl: 1, tCriacao: agora, t0: agora, proto: 'udp', carga: 0, l2src: porta.mac };
+      var q = { id: ++idPacote, fluxo: 'dhcp', seq: 0, tipo: campos.tipo || 'dhcp', dhcpOp: op, tamanho: campos.tipo === 'pppoe' ? 64 : 342, origem: dev.id, destino: null, ttl: 1, tCriacao: agora, t0: agora, proto: 'udp', carga: 0, l2src: porta.mac };
       for (var k in campos) q[k] = campos[k];
-      log('dhcp-' + op, { pacote: q.id, fluxo: 'dhcp', onde: porta.chave, de: dev.id, ip: q.oferta || q.pedido || null });
+      log('dhcp-' + op, { pacote: q.id, fluxo: 'dhcp', onde: porta.chave, de: dev.id, ip: q.oferta || q.pedido || null, pppoe: q.tipo === 'pppoe' });
       enfileirar(porta, q);
     }
     function iniciarDhcp(h) {
-      var hp = h.portas.filter(function (x) { return x.enlace; })[0]; if (!hp) return;
-      h.dhcpEstado = 'procurando'; var tent = 1;
-      function discover() { pacoteDhcp(h, hp, 'discover', { ipSrc: '0.0.0.0', ipDst: '255.255.255.255', l2dst: BROADCAST, portaSrc: 68, portaDst: 67 }); }
+      var hp = h.comp === 'roteador' ? h.portas.filter(function (x) { return x.pid === h.wanPorta && x.enlace; })[0] : h.portas.filter(function (x) { return x.enlace; })[0]; if (!hp) return;
+      var tp = h.comp === 'roteador' && h.wanModo === 'pppoe' ? 'pppoe' : 'dhcp'; h.dhcpEstado = 'procurando'; var tent = 1;
+      function discover() { pacoteDhcp(h, hp, 'discover', { tipo: tp, ipSrc: '0.0.0.0', ipDst: '255.255.255.255', l2dst: BROADCAST, portaSrc: tp === 'dhcp' ? 68 : null, portaDst: tp === 'dhcp' ? 67 : null }); }
       discover();
       (function vigiar() {
         agendar(agora + 1, function () {
@@ -181,37 +181,50 @@
         });
       })();
     }
-    function alugar(r, p, mac) {
+    function alugar(r, p, mac, srv) {
       if (r.leases[mac]) return r.leases[mac].ip;
       var net = IPN.rede(p.ip, p.prefixo), tam = Math.pow(2, 32 - p.prefixo), usados = {};
       Object.keys(disp).forEach(function (id) { disp[id].portas.forEach(function (x) { if (x.ip) usados[x.ip] = 1; }); });
       Object.keys(r.leases).forEach(function (m) { usados[r.leases[m].ip] = 1; });
-      for (var o = r.dhcpSrv.inicio; o < r.dhcpSrv.inicio + r.dhcpSrv.quantidade && o < tam - 1; o++) {
+      for (var o = srv.inicio; o < srv.inicio + srv.quantidade && o < tam - 1; o++) {
         var ip = IPN.paraTexto(net + o); if (!usados[ip]) { r.leases[mac] = { ip: ip, prefixo: p.prefixo, porta: p.pid, desde: agora }; return ip; }
       }
       return null;
     }
     function dhcpRecebe(d, p, q) {
-      if (d.comp === 'roteador') {
-        if (!d.dhcpSrv || !p.ip) return;
+      if (d.comp === 'roteador' && (q.dhcpOp === 'discover' || q.dhcpOp === 'request')) {
+        var srv = q.tipo === 'pppoe' ? d.pppoeSrv : d.dhcpSrv; if (!srv || !p.ip) return;
         if (q.dhcpOp === 'discover') {
-          var ip = alugar(d, p, q.l2src); if (!ip) { log('dhcp-esgotado', { de: d.id, onde: p.chave }); return; }
-          pacoteDhcp(d, p, 'offer', { destino: q.origem, ipSrc: p.ip, ipDst: ip, oferta: ip, dhcpPrefixo: p.prefixo, dhcpGateway: p.ip, l2dst: q.l2src, portaSrc: 67, portaDst: 68 });
+          var ip = alugar(d, p, q.l2src, srv); if (!ip) { log('dhcp-esgotado', { de: d.id, onde: p.chave }); return; }
+          pacoteDhcp(d, p, 'offer', { tipo: q.tipo, destino: q.origem, ipSrc: p.ip, ipDst: ip, oferta: ip, dhcpPrefixo: p.prefixo, dhcpGateway: p.ip, l2dst: q.l2src, portaSrc: 67, portaDst: 68 });
         } else if (q.dhcpOp === 'request') {
           var l = d.leases[q.l2src]; if (!l || l.ip !== q.pedido) return;
-          pacoteDhcp(d, p, 'ack', { destino: q.origem, ipSrc: p.ip, ipDst: l.ip, oferta: l.ip, dhcpPrefixo: l.prefixo, dhcpGateway: p.ip, l2dst: q.l2src, portaSrc: 67, portaDst: 68 });
+          pacoteDhcp(d, p, 'ack', { tipo: q.tipo, destino: q.origem, ipSrc: p.ip, ipDst: l.ip, oferta: l.ip, dhcpPrefixo: l.prefixo, dhcpGateway: p.ip, l2dst: q.l2src, portaSrc: 67, portaDst: 68 });
         }
-      } else if (d.comp === 'host' && d.dhcpCli && q.destino === d.id) {
+      } else if (d.dhcpCli && q.destino === d.id && ((d.comp === 'roteador' && d.wanModo === 'pppoe') === (q.tipo === 'pppoe'))) {
         if (q.dhcpOp === 'offer' && d.dhcpEstado === 'procurando') {
           d.dhcpEstado = 'pedindo';
-          pacoteDhcp(d, p, 'request', { ipSrc: '0.0.0.0', ipDst: '255.255.255.255', pedido: q.oferta, servidor: q.ipSrc, dhcpPrefixo: q.dhcpPrefixo, dhcpGateway: q.dhcpGateway, l2dst: BROADCAST, portaSrc: 68, portaDst: 67 });
+          pacoteDhcp(d, p, 'request', { tipo: q.tipo, ipSrc: '0.0.0.0', ipDst: '255.255.255.255', pedido: q.oferta, servidor: q.ipSrc, dhcpPrefixo: q.dhcpPrefixo, dhcpGateway: q.dhcpGateway, l2dst: BROADCAST, portaSrc: q.tipo === 'dhcp' ? 68 : null, portaDst: q.tipo === 'dhcp' ? 67 : null });
         } else if (q.dhcpOp === 'ack' && d.dhcpEstado === 'pedindo') {
-          p.ip = q.oferta; p.prefixo = q.dhcpPrefixo; d.gateway = q.dhcpGateway; d.dhcpEstado = 'ok'; arp[d.id] = {};
+          p.ip = q.oferta; p.prefixo = q.dhcpPrefixo; d.dhcpEstado = 'ok'; arp[d.id] = {};
+          if (d.comp === 'roteador') d.rotas.push({ rede: '0.0.0.0', prefixo: 0, via: q.dhcpGateway, porta: p, tipo: 'padrão' }); else d.gateway = q.dhcpGateway;
           log('dhcp-ok', { de: d.id, onde: p.chave, ip: p.ip, gateway: d.gateway });
           var fila = aguardaDhcp[d.id] || []; aguardaDhcp[d.id] = []; fila.forEach(function (w) { enviarIP(w.de, w.para, w.base); });
         }
       }
     }
+    /* Porta publicada: quem está fora fala com o IP de fora do roteador, na porta externa da regra. */
+    function achaRedir(ipDestino, ipOrigem) {
+      var res = null;
+      Object.keys(disp).forEach(function (id) {
+        var r = disp[id]; if (res || r.comp !== 'roteador' || !r.natCfg || !r.redir.length) return;
+        var fora = r.portas.filter(function (x) { return x.pid === r.natCfg.fora && x.ip; })[0]; if (!fora) return;
+        var atras = r.portas.some(function (x) { return x !== fora && x.ip && IPN.mesmaRede(x.ip, x.prefixo, ipOrigem); }); if (atras) return;
+        r.redir.forEach(function (rg) { if (!res && rg.ipInterno === ipDestino) res = { ip: fora.ip, porta: +rg.portaExterna }; });
+      });
+      return res;
+    }
+    function ipPrivado(ip) { var n = IPN.paraNum(ip); if (n === null) return false; return IPN.mesmaRede(ip, 8, '10.0.0.0') || IPN.mesmaRede(ip, 12, '172.16.0.0') || IPN.mesmaRede(ip, 16, '192.168.0.0') || IPN.mesmaRede(ip, 10, '100.64.0.0'); }
     function ipDe(id) { var p = portaIP(disp[id]); return p ? p.ip : null; }
     /* Melhor rota (prefixo mais longo; conectada ganha empate). */
     function buscarRota(r, ipDst) {
@@ -265,8 +278,14 @@
       q.ipSrc = hp.ip; q.ipDst = dst;
       var pc = 49152 + hashFluxo(base.fluxo), icmp = base.tipo === 'ping' || base.tipo === 'pong', ps = base.proto === 'tcp' ? 80 : icmp ? pc : 5000, resp = base.tipo === 'ack' || base.tipo === 'pong';
       q.portaSrc = resp ? ps : pc; q.portaDst = resp ? pc : ps;
-      var en = natPorFluxo[base.fluxo];
-      if (en && resp && en.ipInt === dst) { q.ipDst = dst = en.ipExt; q.portaDst = en.portaExt; }
+      var cadeia = natPorFluxo[base.fluxo] || [];
+      if (resp) {
+        var deRedir = cadeia.filter(function (en) { return en.tipo === 'redir' && en.ipInt === hp.ip; })[0];
+        if (deRedir) q.portaSrc = deRedir.portaInt;
+        cadeia.forEach(function (en) { if (en.tipo !== 'redir' && en.ipInt === dst) { q.ipDst = dst = en.ipExt; q.portaDst = en.portaExt; } });
+      } else {
+        var al = achaRedir(dst, hp.ip); if (al) { q.ipDst = dst = al.ip; q.portaDst = al.porta; }
+      }
       var prox = IPN.mesmaRede(hp.ip, hp.prefixo, dst) ? dst : h.gateway;
       if (!prox || !IPN.valido(prox) || !IPN.mesmaRede(hp.ip, hp.prefixo, prox)) return descartar(q, 'sem gateway', hp);
       log('envio', { pacote: q.id, fluxo: q.fluxo, de: de, para: para, tipo: q.tipo });
@@ -392,7 +411,7 @@
       if (d.comp === 'hub') return;
       if (q.l2dst !== p.mac && q.l2dst !== BROADCAST) { log('ignorado', { pacote: q.id, fluxo: q.fluxo, onde: p.chave }); return; }
       if (q.tipo === 'arp') return arpRecebe(d, p, q);
-      if (q.tipo === 'dhcp') return dhcpRecebe(d, p, q);
+      if (q.tipo === 'dhcp' || q.tipo === 'pppoe') return dhcpRecebe(d, p, q);
       if (q.l2dst === BROADCAST) { log('ignorado', { pacote: q.id, fluxo: q.fluxo, onde: p.chave }); return; }
       if (d.comp === 'roteador') return roteadorRecebe(d, p, q);
       hostRecebe(d, q);
@@ -411,17 +430,22 @@
         var fora = r.natCfg ? r.portas.filter(function (x) { return x.pid === r.natCfg.fora && x.ip; })[0] : null, novo = { ttl: q.ttl - 1 };
         if (fora && p === fora && q.ipDst === fora.ip) {
           var ent = r.natTab.filter(function (e) { return e.fluxo === q.fluxo && e.portaExt === q.portaDst; })[0];
+          if (!ent) {
+            var rg = r.redir.filter(function (x) { return +x.portaExterna === q.portaDst; })[0];
+            if (rg) { ent = { fluxo: q.fluxo, proto: q.proto === 'tcp' ? 'TCP' : (q.tipo === 'ping' || q.tipo === 'pong') ? 'ICMP' : 'UDP', tipo: 'redir', ipInt: rg.ipInterno, portaInt: +rg.portaInterna || q.portaDst, ipExt: fora.ip, portaExt: q.portaDst, ipDst: q.ipSrc, portaDst: q.portaSrc, desde: agora, pacotes: 0 }; r.natTab.push(ent); (natPorFluxo[q.fluxo] = natPorFluxo[q.fluxo] || []).push(ent); log('nat-nova', { fluxo: q.fluxo, onde: r.id, de: ent.ipExt + ':' + ent.portaExt, para: ent.ipInt + ':' + ent.portaInt }); }
+          }
           if (!ent) return descartar(q, 'NAT sem tradução', p);
           ent.pacotes++; novo.ipDst = ent.ipInt; novo.portaDst = ent.portaInt; novo.natTraduzido = true;
           log('nat-volta', { pacote: q.id, fluxo: q.fluxo, onde: r.id, de: ent.ipExt + ':' + ent.portaExt, para: ent.ipInt + ':' + ent.portaInt });
           var rv = buscarRota(r, ent.ipInt); if (!rv) return descartar(q, 'sem rota', p);
           return resolverEEnviar(r, rv.porta, rv.proximo, clonar(q, novo));
         }
+        if (fora && p === fora && q.ipDst !== fora.ip && ipPrivado(q.ipDst)) return descartar(q, 'IP privado não é roteado na Internet', p);
         if (r.portas.some(function (x) { return x.ip === q.ipDst; })) return descartar(q, 'destino é o próprio roteador', p);
         var rota = buscarRota(r, q.ipDst); if (!rota) return descartar(q, 'sem rota', p);
         if (fora && rota.porta === fora && p !== fora) {
           var e2 = r.natTab.filter(function (e) { return e.fluxo === q.fluxo && e.ipInt === q.ipSrc && e.portaInt === q.portaSrc; })[0];
-          if (!e2) { e2 = { fluxo: q.fluxo, proto: q.proto === 'tcp' ? 'TCP' : (q.tipo === 'ping' || q.tipo === 'pong') ? 'ICMP' : 'UDP', ipInt: q.ipSrc, portaInt: q.portaSrc, ipExt: fora.ip, portaExt: 1024 + r.natTab.length, ipDst: q.ipDst, portaDst: q.portaDst, desde: agora, pacotes: 0 }; r.natTab.push(e2); natPorFluxo[q.fluxo] = e2; log('nat-nova', { fluxo: q.fluxo, onde: r.id, de: e2.ipInt + ':' + e2.portaInt, para: e2.ipExt + ':' + e2.portaExt }); }
+          if (!e2) { e2 = { fluxo: q.fluxo, proto: q.proto === 'tcp' ? 'TCP' : (q.tipo === 'ping' || q.tipo === 'pong') ? 'ICMP' : 'UDP', ipInt: q.ipSrc, portaInt: q.portaSrc, ipExt: fora.ip, portaExt: 1024 + r.natTab.length, ipDst: q.ipDst, portaDst: q.portaDst, desde: agora, pacotes: 0 }; r.natTab.push(e2); (natPorFluxo[q.fluxo] = natPorFluxo[q.fluxo] || []).push(e2); log('nat-nova', { fluxo: q.fluxo, onde: r.id, de: e2.ipInt + ':' + e2.portaInt, para: e2.ipExt + ':' + e2.portaExt }); }
           e2.pacotes++; novo.ipSrc = e2.ipExt; novo.portaSrc = e2.portaExt; novo.natTraduzido = true;
         }
         return resolverEEnviar(r, rota.porta, rota.proximo, clonar(q, novo));
@@ -546,7 +570,7 @@
       tcpEnviar(s);
     }
 
-    Object.keys(disp).forEach(function (id) { var h = disp[id]; if (h.comp === 'host' && h.dhcpCli && ipModo && !portaIP(h)) agendar(0, function () { iniciarDhcp(h); }); else h.dhcpCli = false; });
+    Object.keys(disp).forEach(function (id) { var h = disp[id], wp = h.comp === 'roteador' ? h.portas.filter(function (x) { return x.pid === h.wanPorta; })[0] : null; if (h.comp === 'roteador') h.dhcpCli = !!h.wanModo && !!wp && !wp.ip; if (h.dhcpCli && ipModo && (h.comp === 'roteador' || !portaIP(h))) agendar(0, function () { iniciarDhcp(h); }); else h.dhcpCli = false; });
     projeto.dispositivos.forEach(function (d, i) { ordemDisp[d.id] = i; });
     (projeto.falhas || []).forEach(function (f) {
       agendar(+f.t || 0, function () {
@@ -618,7 +642,7 @@
       tabelaARP: function (id) { return arp[id] ? JSON.parse(JSON.stringify(arp[id])) : null; },
       tabelaRotas: function (id) { return disp[id] ? disp[id].rotas.map(function (x) { return { rede: x.rede, prefixo: x.prefixo, via: x.via, porta: x.porta.pid, tipo: x.tipo }; }) : []; },
       capturas: function () { return capturas; }, falhasAtivas: function () { return { cabos: enlaces.filter(function (e) { return e.caido; }).map(function (e) { return e.id; }), disp: Object.keys(disp).filter(function (i) { return disp[i].desligado; }) }; },
-      tabelaNAT: function (id) { return disp[id] ? disp[id].natTab.map(function (e) { return { proto: e.proto, interno: e.ipInt + ':' + e.portaInt, externo: e.ipExt + ':' + e.portaExt, destino: e.ipDst + ':' + e.portaDst, pacotes: e.pacotes }; }) : []; },
+      tabelaNAT: function (id) { return disp[id] ? disp[id].natTab.map(function (e) { return { tipo: e.tipo || 'dinâmico', proto: e.proto, interno: e.ipInt + ':' + e.portaInt, externo: e.ipExt + ':' + e.portaExt, destino: e.ipDst + ':' + e.portaDst, pacotes: e.pacotes }; }) : []; },
       tabelaDHCP: function (id) { var d = disp[id]; if (!d) return null; return { servidor: !!d.dhcpSrv, cliente: d.dhcpCli, estado: d.dhcpEstado, concessoes: Object.keys(d.leases).map(function (m) { return { mac: m, ip: d.leases[m].ip }; }) }; },
       get modoIP() { return ipModo; }, enlaces: enlaces, dominios: dominios
     };
