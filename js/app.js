@@ -187,15 +187,18 @@
   /* ---------- Vistas: Lógica (editar) e Tempo (simular) ---------- */
   var analise = BC.analise.criar({ modelo: modelo, lateral: $('lateral'), corpo: document.querySelector('#painel-rodape .painel-corpo'), aviso: aviso, fechar: function () { pn.atualizar(); } });
   var tempo = BC.tempo.criar({ modelo: modelo, desenho: desenho, aviso: aviso, area: area, corpo: document.querySelector('#painel-rodape .painel-corpo'), envios: envios, analise: analise, aoTick: function () { pn.atualizarTabelas(); } });
+  var planta = BC.planta.criar({ modelo: modelo, area: area, corpo: document.querySelector('#painel-rodape .painel-corpo'), aviso: aviso });
   function vista(v) {
-    var sim = v === 'tempo';
-    if (sim) { ferramenta('selecionar'); armar(null); fecharMenu(false); tempo.entrar(); } else tempo.sair();
-    $('v-logica').setAttribute('aria-selected', !sim); $('v-logica').classList.toggle('ativo', !sim);
+    var sim = v === 'tempo', pl = v === 'planta';
+    if (sim) { ferramenta('selecionar'); armar(null); fecharMenu(false); planta.sair(); tempo.entrar(); } else { tempo.sair(); if (pl) { ferramenta('selecionar'); armar(null); fecharMenu(false); planta.entrar(); } else planta.sair(); }
+    $('v-logica').setAttribute('aria-selected', v === 'logica'); $('v-logica').classList.toggle('ativo', v === 'logica');
+    $('v-planta').setAttribute('aria-selected', pl); $('v-planta').classList.toggle('ativo', pl);
     $('v-tempo').setAttribute('aria-selected', sim); $('v-tempo').classList.toggle('ativo', sim);
     document.body.classList.toggle('em-simulacao', sim);
     envios.bloquear(sim); if (sim) envios.progresso({ med: { fluxos: {} }, t: 0, terminou: false });
   }
   $('v-logica').addEventListener('click', function () { vista('logica'); });
+  $('v-planta').addEventListener('click', function () { vista('planta'); });
   $('v-tempo').addEventListener('click', function () { vista('tempo'); });
   function bloqueado() { if (tempo.ativo()) { aviso('Volte à vista Lógica para editar a rede'); return true; } return false; }
   ['click', 'change'].forEach(function (tipo) {

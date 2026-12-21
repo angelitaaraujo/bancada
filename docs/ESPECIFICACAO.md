@@ -335,3 +335,8 @@ Painel **Acessibilidade** (botão fixo no cabeçalho, atalho Alt+A). Preferênci
 
 - `projeto.falhas = [{ t, alvo: 'cabo'|'dispositivo', id, estado: 'cai'|'volta' }]`. Motivos de perda novos: `cabo caído`, `equipamento desligado`.
 - Captura: `criar(proj, { captura: true })`, `capturas()` (tx na saída de cada porta e rx na chegada); `BC.pcap.filtrar/gerar`. Quadros sintéticos (carga zerada), timestamps relativos a t = 0.
+
+## 20. Planta (L17)
+
+- `projeto.planta = { modelo, largura, altura, peDireito, paredes[], portas[], moveis[], fundo: {url, larguraPx, alturaPx, mPorPx}|null, pos: {idDisp: {x,y}}, infra: [{id,tipo:'tomada'|'rack'|'patch',nome,x,y}], cabos: {idCabo: {caminho:[{x,y}], modo:'teto'|'rodape', folga, cordoes, total, permanente}}, seq }`. Unidade: metros.
+- Medição: `BC.plantas.comprimento(pontos, {peDireito, modo, folga, cordoes, alturaA, alturaB})`: horizontal + vertical (teto: soma das subidas até o pé-direito) + folga; `conferir` aplica 90 m permanente + 10 m cordões.

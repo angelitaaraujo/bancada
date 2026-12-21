@@ -6,7 +6,7 @@
 
   function novoProjeto() {
     return { versao: VERSAO, meta: { titulo: 'Sem título', modo: 'tecnico', escala: 'predio', criado: new Date().toISOString(), seq: 0 },
-      dispositivos: [], cabos: [], envios: [], simulacao: { semente: 1, fim: null }, atividade: null, aluno: null, enderecamento: { sub: [] }, falhas: [], historico: [] };
+      dispositivos: [], cabos: [], envios: [], simulacao: { semente: 1, fim: null }, atividade: null, aluno: null, enderecamento: { sub: [] }, falhas: [], planta: null, historico: [] };
   }
 
   /* Atualiza projetos de versões antigas. Hoje só existe a versão 1. */
@@ -175,6 +175,8 @@
 
     function desfazer() { if (!passado.length) return false; futuro.push(foto()); proj = JSON.parse(passado.pop()); avisar('tudo'); return true; }
     function refazer() { if (!futuro.length) return false; passado.push(foto()); proj = JSON.parse(futuro.pop()); avisar('tudo'); return true; }
+    /* Troca a planta inteira. semHistorico: só avisa (a mudança já foi feita no próprio objeto, depois de iniciarMovimento). */
+    function definirPlanta(pl, semHistorico) { if (!semHistorico) { antes(); proj.planta = JSON.parse(JSON.stringify(pl)); } avisar('planta'); }
     function definirFalhas(l) { antes(); proj.falhas = JSON.parse(JSON.stringify(l)); avisar('falhas'); }
     function definirEnderecamento(pl) { antes(); proj.enderecamento = JSON.parse(JSON.stringify(pl)); avisar('enderecamento'); }
     function carregar(obj) { var p = migrar(obj); passado.push(foto()); futuro.length = 0; proj = p; avisar('carregado'); avisar('tudo'); }
@@ -183,7 +185,7 @@
     return {
       get projeto() { return proj; },
       dispositivo: disp, adicionar: adicionar, mover: mover, renomear: renomear, remover: remover,
-      ligar: ligar, removerCabo: removerCabo, adicionarEnvio: adicionarEnvio, alterarEnvio: alterarEnvio, envio: envio, removerEnvio: removerEnvio, cabo: cabo, alterarCabo: alterarCabo, configurarPorta: configurarPorta, configurarDispositivo: configurarDispositivo, definirEnderecamento: definirEnderecamento, definirFalhas: definirFalhas, enderecarAutomatico: enderecarAutomatico, trocar: trocar, portaLivre: portaLivre, taxaCabo: taxaCabo,
+      ligar: ligar, removerCabo: removerCabo, adicionarEnvio: adicionarEnvio, alterarEnvio: alterarEnvio, envio: envio, removerEnvio: removerEnvio, cabo: cabo, alterarCabo: alterarCabo, configurarPorta: configurarPorta, configurarDispositivo: configurarDispositivo, definirEnderecamento: definirEnderecamento, definirFalhas: definirFalhas, definirPlanta: definirPlanta, enderecarAutomatico: enderecarAutomatico, trocar: trocar, portaLivre: portaLivre, taxaCabo: taxaCabo,
       desfazer: desfazer, refazer: refazer, podeDesfazer: function () { return passado.length > 0; }, podeRefazer: function () { return futuro.length > 0; },
       iniciarMovimento: antes, serializar: function () { return JSON.stringify(proj, null, 1); },
       carregar: carregar, novo: novo, aoBloqueio: function (f) { bloqueioOuv.push(f); }, travadoDisp: travadoDisp, aoMudar: function (f) { ouvintes.push(f); }

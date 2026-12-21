@@ -8,6 +8,7 @@ require('../js/ip.js');
 require('../js/enderecos.js');
 require('../js/ip6.js');
 require('../js/pcap.js');
+require('../js/plantas.js');
 require('../js/enderecamento.js');
 require('../js/modelo.js');
 require('../js/motor.js');
@@ -332,4 +333,12 @@ t('pcap: arquivo válido com ARP, ICMP e TCP com somas corretas', function () {
   rede2.forEach(function (q) { var et = (q.f[12] << 8) | q.f[13]; if (et === 0x0806) tipos.arp = 1; else { assert.strictEqual(et, 0x0800); assert(somaOk(q.f, 14, 34), 'checksum IP'); var pr = q.f[23]; tipos[pr] = 1;
     if (pr === 6) { var ps = 0; for (var k = 26; k < 34; k += 2) ps += (q.f[k] << 8) | q.f[k + 1]; ps += 6 + (q.f.length - 34); assert(somaOk(q.f, 34, q.f.length, ps), 'checksum TCP'); } if (pr === 1) assert(somaOk(q.f, 34, q.f.length), 'checksum ICMP'); } });
   assert(tipos.arp && tipos[1] && tipos[6]); });
+t('plantas: medição de cabo pelo teto, rodapé e conferência 90 + 10 m', function () {
+  var Pl = BC.plantas, r = Pl.comprimento([{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 20 }], { peDireito: 3, alturaA: 0.75, alturaB: 1.2, folga: 10, cordoes: 4 });
+  perto(r.horizontal, 30, 1e-9); perto(r.vertical, 2.25 + 1.8, 1e-9); perto(r.total, (30 + 4.05) * 1.1, 1e-9); assert.strictEqual(r.arredondado, 38); perto(r.permanente, r.total - 4, 1e-9); assert.strictEqual(Pl.conferir(r).length, 0);
+  var rr = Pl.comprimento([{ x: 0, y: 0 }, { x: 3, y: 4 }], { modo: 'rodape', folga: 0 }); perto(rr.total, 5.6, 1e-9);
+  var longo = Pl.comprimento([{ x: 0, y: 0 }, { x: 95, y: 0 }], { peDireito: 3 }); assert(Pl.conferir(longo).some(function (x) { return /90 m/.test(x); }));
+  var f = { mPorPx: 0.05 }; perto(Pl.calibrar(f, { x: 0, y: 0 }, { x: 6, y: 8 }, 20), 0.1, 1e-12); assert.strictEqual(Pl.calibrar(f, { x: 1, y: 1 }, { x: 1, y: 1 }, 5), null);
+  var pl = Pl.novaPlanta('lab'); assert.strictEqual(pl.largura, 10); var m = rede(); m.adicionar('pc', 0, 0); m.adicionar('pc', 0, 0); Pl.posicionarFaltantes(pl, m.projeto.dispositivos); assert.strictEqual(Object.keys(pl.pos).length, 2);
+  Pl.ordem.forEach(function (k) { var x = Pl.modelos[k]; assert(x.paredes.length >= 4 && x.largura > 0 && x.peDireito >= 2.5); }); });
 Promise.all(pend).then(function () { console.log(ok + ' testes passaram'); });
