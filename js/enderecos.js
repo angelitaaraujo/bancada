@@ -26,7 +26,7 @@
       k++; var rotRouters = s.filter(function (e) { return BC.catalogo.dispositivo(dev[e.dev].tipo).comportamento === 'roteador'; }), hostsS = s.filter(function (e) { return BC.catalogo.dispositivo(dev[e.dev].tipo).comportamento === 'host'; });
       var ri = 1, hi = 10, gw = null;
       rotRouters.forEach(function (e) { var p = dev[e.dev].portas.filter(function (x) { return x.id === e.porta; })[0]; p.ip = base + k + '.' + (ri++); p.prefixo = prefixo; if (!gw) gw = p.ip; });
-      hostsS.forEach(function (e) { var d = dev[e.dev], p = d.portas.filter(function (x) { return x.id === e.porta; })[0]; p.ip = base + k + '.' + (hi++); p.prefixo = prefixo; d.config.gateway = gw || ''; nh++; });
+      hostsS.forEach(function (e) { var d = dev[e.dev], p = d.portas.filter(function (x) { return x.id === e.porta; })[0]; if (d.config.dhcp) { p.ip = ''; d.config.gateway = ''; return; } p.ip = base + k + '.' + (hi++); p.prefixo = prefixo; d.config.gateway = gw || ''; nh++; });
     });
     return { segmentos: k, hosts: nh };
   }

@@ -72,6 +72,19 @@
         m.adicionarEnvio({ tipo: 'ping', de: a.id, para: b.id, repeticoes: 3, intervalo: 1 });
         return fim(m);
       } },
+    { id: 'casa-dhcp-nat', nome: 'Casa: DHCP e NAT', nivel: 'Técnico e Graduação',
+      descricao: 'Computador e notebook sem IP fixo ligados ao roteador doméstico, que dá endereços (DHCP) e traduz os IPs para sair (NAT). Na vista Tempo veja discover, offer, request e ack; depois abra a aba Tabelas do roteador: concessões e tabela NAT. Quem o servidor enxerga?',
+      montar: function () {
+        var m = nova('Casa: DHCP e NAT');
+        var pc = m.adicionar('pc', 200, 140), nb = m.adicionar('notebook', 200, 340), sw = m.adicionar('switch', 400, 240), rd = m.adicionar('roteador-domestico', 620, 240), pv = m.adicionar('roteador', 840, 240), sv = m.adicionar('servidor', 1060, 240);
+        m.ligar(pc.id, sw.id, 'cat6', 5); m.ligar(nb.id, sw.id, 'cat6', 5); m.ligar(sw.id, rd.id, 'cat6', 3); m.ligar(rd.id, pv.id, 'fibra-mono', 500); m.ligar(pv.id, sv.id, 'cat6', 10);
+        m.configurarDispositivo(pc.id, { dhcp: true }); m.configurarDispositivo(nb.id, { dhcp: true });
+        m.enderecarAutomatico();
+        m.configurarDispositivo(rd.id, { servidorDhcp: { ativo: true, inicio: 100, quantidade: 20 }, nat: { ativo: true, fora: 'p1' } });
+        m.adicionarEnvio({ tipo: 'ping', de: nb.id, para: sv.id, repeticoes: 3, intervalo: 0.5, inicio: 1 });
+        m.adicionarEnvio({ tipo: 'arquivo', de: pc.id, para: sv.id, tamanho: 2e6, inicio: 1.5 });
+        return fim(m);
+      } },
     { id: 'angelcorp', nome: 'AngelCorp simplificada (matriz e filial)', nivel: 'Técnico e Graduação',
       descricao: 'Matriz com servidor e computadores, filial com dois computadores e um enlace de 10 Mb/s entre os roteadores (a Internet virá nas próximas fases). Quem limita o backup da filial para a matriz? E o ping?',
       montar: function () {

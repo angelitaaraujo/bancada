@@ -285,4 +285,25 @@ t('enderecamento: conferência de sub-redes', function () {
   var x = duasRedes(); BC.enderecos.automatico(x.m.projeto); x.m.dispositivo(x.a.id).config.gateway = '192.168.2.1';
   r = E.conferir({ sub: [{ nome: 'L1', hosts: 5, v4: '192.168.1.0/24' }, { nome: 'L2', hosts: 5, v4: '192.168.2.0/24' }] }, { v4: '192.168.0.0/16', v6: '2001:db8::/48' }, x.m.projeto);
   assert(r.some(function (y) { return /gateway/.test(y.msg); })); });
+t('DHCP: host sem IP recebe endereço do roteador e depois o ping funciona', function () {
+  var x = duasRedes(); BC.enderecos.automatico(x.m.projeto); var pa = x.m.dispositivo(x.a.id); pa.portas[0].ip = ''; pa.config.gateway = ''; x.m.configurarDispositivo(x.a.id, { dhcp: true });
+  x.m.configurarDispositivo(x.r.id, { servidorDhcp: { ativo: true, inicio: 100, quantidade: 5 } });
+  x.m.projeto.envios.push({ id: 'p', tipo: 'ping', de: x.a.id, para: x.b.id, repeticoes: 2, intervalo: 0.5 });
+  var sim = rodar(x.m), f = sim.medicoes().fluxos.p; assert.strictEqual(f.entregues, 2); assert.strictEqual(f.perdidos, 0);
+  var tb = sim.tabelaDHCP(x.r.id); assert.strictEqual(tb.concessoes.length, 1); assert.strictEqual(tb.concessoes[0].ip, '192.168.1.100'); assert.strictEqual(sim.tabelaDHCP(x.a.id).estado, 'ok');
+  var tipos = sim.registro.filter(function (e) { return /^dhcp-/.test(e.ev); }).map(function (e) { return e.ev; }); assert.deepStrictEqual(tipos.slice(0, 4), ['dhcp-discover', 'dhcp-offer', 'dhcp-request', 'dhcp-ack']); });
+t('DHCP: sem servidor, o envio é perdido com motivo claro', function () {
+  var x = duasRedes(); BC.enderecos.automatico(x.m.projeto); var pa = x.m.dispositivo(x.a.id); pa.portas[0].ip = ''; x.m.configurarDispositivo(x.a.id, { dhcp: true });
+  x.m.projeto.envios.push({ id: 'p', tipo: 'pacote', de: x.a.id, para: x.b.id });
+  var f = rodar(x.m).medicoes().fluxos.p; assert.strictEqual(f.entregues, 0); assert.strictEqual(f.perdas['DHCP sem resposta'], 1); });
+t('NAT: ping de dentro para fora é traduzido e a resposta volta', function () {
+  var x = cadeia(); BC.enderecos.automatico(x.m.projeto); x.m.configurarDispositivo(x.r1.id, { nat: { ativo: true, fora: 'p1' } });
+  x.m.projeto.envios.push({ id: 'p', tipo: 'ping', de: x.a.id, para: x.b.id, repeticoes: 2, intervalo: 0.5 }, { id: 'f', tipo: 'arquivo', de: x.a.id, para: x.b.id, tamanho: 100000, inicio: 2 });
+  var sim = rodar(x.m), m = sim.medicoes(); assert.strictEqual(m.fluxos.p.entregues, 2); assert.strictEqual(m.fluxos.f.bytesEntregues, 100000);
+  var tb = sim.tabelaNAT(x.r1.id); assert.strictEqual(tb.length, 2); assert.strictEqual(tb[0].proto, 'ICMP'); assert(/^192\.168\.1\.10:\d+$/.test(tb[0].interno)); assert(/^192\.168\.2\.1:1024$/.test(tb[0].externo)); assert(tb[0].pacotes >= 4);
+  assert.strictEqual(tb[1].proto, 'TCP'); });
+t('NAT: pacote único atravessa o NAT', function () {
+  var x = cadeia(); BC.enderecos.automatico(x.m.projeto); x.m.configurarDispositivo(x.r1.id, { nat: { ativo: true, fora: 'p1' } });
+  x.m.projeto.envios.push({ id: 'p', tipo: 'pacote', de: x.a.id, para: x.b.id }); var sim = rodar(x.m); var vistos = []; sim.registro.forEach(function (e) { if (e.ev === 'chegada') vistos.push(e); });
+  assert.strictEqual(sim.medicoes().fluxos.p.entregues, 1); });
 Promise.all(pend).then(function () { console.log(ok + ' testes passaram'); });

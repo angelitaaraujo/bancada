@@ -87,8 +87,8 @@
       3: ['Lê o IP de destino, decide a próxima interface pela tabela de rotas e diminui o TTL.', 'Tabela de rotas (fase 2) e TTL.'] }
   };
   FICHAS['roteador-domestico'] = Object.assign({}, FICHAS.roteador, {
-    4: ['Faz NAT: troca IP e porta de dentro pelo IP público e guarda a correspondência.', 'Tabela NAT (fase 2).'],
-    5: ['Oferece serviços simples: DHCP para dar endereços e DNS para a rede de casa.', 'Faixa DHCP, servidor DNS (fase 2).'] });
+    4: ['Faz NAT: troca IP e porta de dentro pelo IP público e guarda a correspondência.', 'Tabela NAT (aba Tabelas, vista Tempo).'],
+    5: ['Oferece serviços simples: DHCP para dar endereços e DNS para a rede de casa.', 'Faixa DHCP e concessões (aba Tabelas). DNS vem depois.'] });
   function ficha(tipoId) {
     var t = porId(dispositivos, tipoId); if (!t) return [];
     var f = FICHAS[t.comportamento === 'roteador' && t.id === 'roteador-domestico' ? 'roteador-domestico' : t.comportamento] || {};

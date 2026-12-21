@@ -30,6 +30,13 @@
   function lerBloco(t) {
     var m = /^([0-9a-fA-F:]+)\/(\d{1,3})$/.exec(String(t).trim()); if (!m) return null; var n = paraNum(m[1]), p = +m[2]; if (n === null || p > 128) return null; return { n: n, p: p };
   }
-  BC.ip6 = { paraNum: paraNum, paraTexto: paraTexto, mascara: mascara, rede: rede, valido: valido, lerBloco: lerBloco };
+  /* SLAAC: prefixo /64 anunciado + identificador da interface (EUI-64 a partir do MAC). */
+  function slaac(prefixo, mac) {
+    var b = lerBloco(prefixo), m = String(mac || '').split(':').map(function (x) { return parseInt(x, 16); });
+    if (!b || b.p !== 64 || m.length !== 6 || m.some(isNaN)) return null;
+    var eui = [m[0] ^ 2, m[1], m[2], 0xff, 0xfe, m[3], m[4], m[5]], id = 0n; eui.forEach(function (x) { id = (id << 8n) | BigInt(x); });
+    return paraTexto(rede(b.n, 64) | id);
+  }
+  BC.ip6 = { slaac: slaac, paraNum: paraNum, paraTexto: paraTexto, mascara: mascara, rede: rede, valido: valido, lerBloco: lerBloco };
   if (typeof module !== 'undefined' && module.exports) module.exports = BC;
 })(typeof window !== 'undefined' ? window : globalThis);

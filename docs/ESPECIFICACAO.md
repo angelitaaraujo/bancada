@@ -323,3 +323,10 @@ Painel **Acessibilidade** (botão fixo no cabeçalho, atalho Alt+A). Preferênci
 - Bloco do aluno: `BC.enderecamento.bloco(matricula, atividadeId)` (hash estável; o corretor recalcula). Sem matrícula: 10.0.0.0/24 e 2001:db8::/48.
 - Verificação `enderecamento`: o plano confere (formato, rede alinhada, dentro do bloco, tamanho, sem sobreposição, IPv6 /64, IPs e gateways do projeto dentro do plano).
 - O motor ainda não encaminha IPv6 (L15).
+
+## 18. DHCP, NAT e SLAAC (L15)
+
+- Host: `config.dhcp` (só pede se não tiver IP fixo). Roteador: `config.servidorDhcp {ativo, inicio, quantidade}` (faixa na rede da interface em que o pedido chegou), `config.nat {ativo, fora: "p1"}`; porta de roteador: `v6` (prefixo /64 anunciado).
+- Pacotes `tipo: 'dhcp'` (`dhcpOp`: discover, offer, request, ack; UDP 68/67; 342 B). Pacotes IP agora trazem `portaSrc`/`portaDst`.
+- NAT: tradução por fluxo (`tabelaNAT`), porta externa a partir de 1024; resposta usa o IP externo do roteador e é traduzida na volta.
+- API: `tabelaNAT(id)`, `tabelaDHCP(id)`. SLAAC: `BC.ip6.slaac(prefixo64, mac)` (apenas exibição).

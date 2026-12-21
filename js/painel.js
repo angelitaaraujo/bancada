@@ -19,6 +19,25 @@
       return (o ? o.nome : '?') + ' · ' + nomeCabo(c.tipo) + ' · ' + c.comprimento + ' m · ' + U.fmtTaxa(r.taxa);
     }
 
+    /* DHCP, NAT e IPv6 (SLAAC) */
+    function secaoServicos(d, t) {
+      var comp = t ? t.comportamento : 'host', c = d.config, h = '';
+      if (comp === 'host') {
+        h += '<h3>Endereço automático</h3><label class="linha-check"><input type="checkbox" id="pn-dhcp"' + (c.dhcp ? ' checked' : '') + '> Pedir endereço por DHCP</label><p class="suave">O computador pergunta em broadcast se há um servidor DHCP e recebe IP, máscara e gateway. Ao marcar, o IP fixo é apagado.</p>';
+        var p = modelo.projeto, mac = c.mac, segs = BC.enderecos.segmentos(p), meu = segs.filter(function (s) { return s.some(function (e) { return e.dev === d.id; }); })[0], v6s = [];
+        if (meu) meu.forEach(function (e) { var r = modelo.dispositivo(e.dev), rt = r && BC.catalogo.dispositivo(r.tipo); if (r && rt && rt.comportamento === 'roteador') { var pt = r.portas.filter(function (x) { return x.id === e.porta; })[0]; if (pt && pt.v6) { var a = BC.ip6.slaac(pt.v6, mac); if (a) v6s.push(a + ' (prefixo ' + pt.v6 + ' de ' + r.nome + ')'); } } });
+        h += '<h4>IPv6 por SLAAC</h4>' + (v6s.length ? '<p>' + v6s.map(esc).join('<br>') + '</p><p class="suave">O roteador anuncia o prefixo /64; o computador completa com o identificador montado a partir do seu MAC (EUI-64). A animação do IPv6 ainda não existe.</p>' : '<p class="suave">Sem IPv6: o roteador desta rede ainda não anuncia um prefixo /64.</p>');
+      } else if (comp === 'roteador') {
+        var ds = c.servidorDhcp || {}, nt = c.nat || {};
+        h += '<h3>Serviços do roteador</h3><label class="linha-check"><input type="checkbox" id="pn-srv"' + (ds.ativo ? ' checked' : '') + '> Servidor DHCP</label>' +
+          '<label for="pn-srv-i">Primeiro endereço a distribuir (posição na rede, ex.: 100)</label><input type="number" id="pn-srv-i" min="2" value="' + (ds.inicio || 100) + '">' +
+          '<label for="pn-srv-q">Quantos endereços</label><input type="number" id="pn-srv-q" min="1" value="' + (ds.quantidade || 50) + '">' +
+          '<label class="linha-check"><input type="checkbox" id="pn-nat"' + (nt.ativo ? ' checked' : '') + '> NAT (traduz os IPs de dentro para o IP de fora)</label>' +
+          '<label for="pn-nat-f">Porta do lado de fora (Internet)</label><select id="pn-nat-f">' + d.portas.map(function (pt) { return '<option value="' + pt.id + '"' + ((nt.fora || 'p1') === pt.id ? ' selected' : '') + '>Porta ' + (+pt.id.slice(1) + 1) + '</option>'; }).join('') + '</select>' +
+          '<h4>IPv6 (RA/SLAAC)</h4><ul class="portas">' + d.portas.map(function (pt) { return '<li><label for="pn-v6-' + pt.id + '">Porta ' + (+pt.id.slice(1) + 1) + ': prefixo IPv6 anunciado (/64)</label><input type="text" id="pn-v6-' + pt.id + '" data-v6="' + pt.id + '" placeholder="2001:db8:1:1::/64" value="' + esc(pt.v6 || '') + '"></li>'; }).join('') + '</ul>';
+      }
+      return h;
+    }
     function secaoIP(d, t) {
       var comp = t ? t.comportamento : 'host', I = BC.ip;
       if (comp === 'hub' || comp === 'switch') return '<h3>Endereço IP</h3><p class="suave">' + esc(t.nome) + ' trabalha só na camada de enlace (ou abaixo): não tem endereço IP.</p>';
@@ -46,6 +65,10 @@
       if (t && (t.comportamento === 'host' || t.comportamento === 'roteador')) {
         var as = Object.keys(tb.arp || {}); h += '<h3>Tabela ARP (IP → MAC)</h3>' + (as.length ? '<table class="med"><thead><tr><th scope="col">IP</th><th scope="col">MAC</th></tr></thead><tbody>' + as.map(function (k) { return '<tr><td>' + esc(k) + '</td><td>' + esc(tb.arp[k]) + '</td></tr>'; }).join('') + '</tbody></table>' : '<p>Ainda vazia: o ARP pergunta "quem tem este IP?" quando precisa.</p>');
       }
+      if (tb.dhcp && tb.dhcp.servidor) h += '<h3>Concessões DHCP</h3>' + (tb.dhcp.concessoes.length ? '<table class="med"><thead><tr><th scope="col">MAC do cliente</th><th scope="col">IP concedido</th></tr></thead><tbody>' + tb.dhcp.concessoes.map(function (x) { return '<tr><td>' + esc(x.mac) + '</td><td>' + esc(x.ip) + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="suave">Nenhum cliente pediu endereço ainda.</p>');
+      if (tb.dhcp && tb.dhcp.cliente) h += '<h3>DHCP deste computador</h3><p>' + esc({ procurando: 'procurando um servidor (discover)', pedindo: 'pedindo o endereço oferecido (request)', ok: 'endereço recebido', falhou: 'nenhum servidor respondeu' }[tb.dhcp.estado] || 'ainda não começou') + '.</p>';
+      if (tb.nat && tb.nat.length) h += '<h3>Tabela NAT</h3><table class="med"><thead><tr><th scope="col">Tipo</th><th scope="col">Dentro (IP:porta)</th><th scope="col">Fora (IP:porta)</th><th scope="col">Destino</th><th scope="col">Pacotes</th></tr></thead><tbody>' + tb.nat.map(function (x) { return '<tr><td>' + esc(x.proto) + '</td><td>' + esc(x.interno) + '</td><td>' + esc(x.externo) + '</td><td>' + esc(x.destino) + '</td><td>' + x.pacotes + '</td></tr>'; }).join('') + '</tbody></table>';
+      else if (t && t.comportamento === 'roteador' && modelo.dispositivo(d.id).config.nat && modelo.dispositivo(d.id).config.nat.ativo) h += '<h3>Tabela NAT</h3><p class="suave">Vazia: ninguém de dentro falou com o lado de fora ainda.</p>';
       if (t && t.comportamento === 'roteador') h += '<h3>Tabela de rotas</h3>' + (tb.rotas && tb.rotas.length ? '<table class="med"><thead><tr><th scope="col">Rede</th><th scope="col">Próximo salto</th><th scope="col">Porta</th><th scope="col">Origem</th></tr></thead><tbody>' + tb.rotas.map(function (r) { return '<tr><td>' + esc(r.rede) + '/' + r.prefixo + '</td><td>' + esc(r.via || 'direto') + '</td><td>' + (+String(r.porta).slice(1) + 1) + '</td><td>' + esc(r.tipo) + '</td></tr>'; }).join('') + '</tbody></table>' : '<p>Sem rotas (a rede não tem endereços IP).</p>');
       return h;
     }
@@ -96,7 +119,7 @@
         h += '<div role="tabpanel" aria-labelledby="aba-config"><dl><dt>Tipo</dt><dd>' + esc(t ? t.nome : d.tipo) + '</dd><dt>Camadas em que atua</dt><dd>' + (t ? t.camadas.join(', ') : '') +
           '</dd><dt>Endereço MAC</dt><dd>' + esc(d.config.mac) + '</dd></dl><p>' + esc(t ? t.dica : '') + '</p><h3>Fila de saída por porta</h3><p class="suave">Quantos pacotes cabem esperando para sair. Fila pequena perde pacotes mais cedo.</p><ul class="portas">';
         d.portas.forEach(function (pt) { h += '<li><label for="pn-fila-' + pt.id + '">Porta ' + (+pt.id.slice(1) + 1) + ': pacotes na fila</label><input type="number" id="pn-fila-' + pt.id + '" data-porta="' + pt.id + '" min="1" max="1000" value="' + pt.fila + '"></li>'; });
-        h += '</ul>' + secaoIP(d, t) + '</div>';
+        h += '</ul>' + secaoIP(d, t) + secaoServicos(d, t) + '</div>';
       }
       corpo.innerHTML = h; ligarDispositivo(d);
     }
@@ -129,6 +152,17 @@
       var gw = $('pn-gw'); if (gw) gw.addEventListener('change', function () {
         if (gw.value.trim() && !BC.ip.valido(gw.value.trim())) { ctx.aviso('O gateway precisa ser um endereço IP válido, como 192.168.1.1'); return; }
         modelo.configurarDispositivo(d.id, { gateway: gw.value }); ctx.aviso('Gateway guardado'); });
+      var dh = $('pn-dhcp'); if (dh) dh.addEventListener('change', function () {
+        var dd = modelo.dispositivo(d.id); if (dh.checked) { dd.portas.forEach(function (pt) { if (pt.ip) modelo.configurarPorta(d.id, pt.id, { ip: '' }); }); modelo.configurarDispositivo(d.id, { gateway: '', dhcp: true }); } else modelo.configurarDispositivo(d.id, { dhcp: false });
+        dispositivo(modelo.dispositivo(d.id)); ctx.aviso(dh.checked ? 'DHCP ligado: o IP fixo foi apagado' : 'DHCP desligado: configure o IP à mão'); var e = $('pn-dhcp'); if (e) e.focus(); });
+      function guardarSrv() { modelo.configurarDispositivo(d.id, { servidorDhcp: { ativo: $('pn-srv').checked, inicio: +$('pn-srv-i').value || 100, quantidade: +$('pn-srv-q').value || 50 } }); ctx.aviso('Servidor DHCP guardado'); }
+      ['pn-srv', 'pn-srv-i', 'pn-srv-q'].forEach(function (i) { var e = $(i); if (e) e.addEventListener('change', guardarSrv); });
+      function guardarNat() { modelo.configurarDispositivo(d.id, { nat: { ativo: $('pn-nat').checked, fora: $('pn-nat-f').value } }); ctx.aviso('NAT guardado'); }
+      ['pn-nat', 'pn-nat-f'].forEach(function (i) { var e = $(i); if (e) e.addEventListener('change', guardarNat); });
+      corpo.querySelectorAll('input[data-v6]').forEach(function (inp) { inp.addEventListener('change', function () {
+        var v = inp.value.trim(), b = v && BC.ip6.lerBloco(v);
+        if (v && (!b || b.p !== 64)) { ctx.aviso('Use um prefixo IPv6 /64, como 2001:db8:1:1::/64'); return; }
+        modelo.configurarPorta(d.id, inp.getAttribute('data-v6'), { v6: v ? BC.ip6.paraTexto(BC.ip6.rede(b.n, 64)) + '/64' : '' }); dispositivo(modelo.dispositivo(d.id)); ctx.aviso('Prefixo IPv6 guardado'); }); });
       var modo = $('pn-modo'); if (modo) modo.addEventListener('change', function () { modelo.configurarDispositivo(d.id, { modoRota: modo.value }); ctx.aviso(modo.value === 'manual' ? 'Rotas manuais: só as redes ligadas e as que você escrever' : 'Rotas automáticas'); });
       var rok = $('pn-r-ok'); if (rok) rok.addEventListener('click', function () {
         var rede = $('pn-r-rede').value.trim(), pf = BC.ip.lerPrefixo($('pn-r-pf').value), via = $('pn-r-via').value.trim();

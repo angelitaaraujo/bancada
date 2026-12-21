@@ -122,6 +122,7 @@
       if (campos.fila) p.fila = Math.max(1, Math.min(1000, Math.round(+campos.fila) || p.fila));
       if (campos.ip !== undefined) { if (campos.ip === '' || campos.ip === null) { delete p.ip; delete p.prefixo; } else p.ip = String(campos.ip).trim(); }
       if (campos.prefixo !== undefined && campos.prefixo !== null) p.prefixo = +campos.prefixo;
+      if (campos.v6 !== undefined) { if (!campos.v6) delete p.v6; else p.v6 = String(campos.v6).trim(); }
       avisar('cabos');
     }
     /* Gateway, modo de rotas e rotas estáticas (roteador). */
@@ -132,6 +133,9 @@
       if (campos.gateway !== undefined) d.config.gateway = String(campos.gateway || '').trim();
       if (campos.modoRota !== undefined) d.config.modoRota = campos.modoRota === 'manual' ? 'manual' : 'automatico';
       if (campos.rotas !== undefined) d.config.rotas = campos.rotas;
+      if (campos.dhcp !== undefined) d.config.dhcp = !!campos.dhcp;
+      if (campos.servidorDhcp !== undefined) d.config.servidorDhcp = campos.servidorDhcp;
+      if (campos.nat !== undefined) d.config.nat = campos.nat;
       avisar('cabos');
     }
     function enderecarAutomatico(opc) {
