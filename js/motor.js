@@ -332,7 +332,7 @@
       var h = disp[de];
       if (h.dhcpCli && !portaIP(h) && h.dhcpEstado !== 'falhou') { (aguardaDhcp[de] = aguardaDhcp[de] || []).push({ de: de, para: para, base: base }); return; }
       var f = fluxo(base.fluxo);
-      var q = { id: ++idPacote, fluxo: base.fluxo, seq: base.seq || 0, tipo: base.tipo, tamanho: base.tamanho, origem: de, destino: para, l2src: null, l2dst: null, ttl: 64, tCriacao: agora, t0: base.t0 !== undefined ? base.t0 : agora, proto: base.proto || null, carga: base.carga || base.tamanho, retrans: !!base.retrans };
+      var q = { id: ++idPacote, fluxo: base.fluxo, seq: base.seq || 0, tipo: base.tipo, tamanho: base.tamanho, origem: de, destino: para, l2src: null, l2dst: null, ttl: base.ttl || 64, trace: base.trace, tCriacao: agora, t0: base.t0 !== undefined ? base.t0 : agora, proto: base.proto || null, carga: base.carga || base.tamanho, retrans: !!base.retrans };
       if (!base.semContar) { f.enviados++; if (f.primeiroEnvio === null) f.primeiroEnvio = agora; }
       var hp = portaIP(h), dst = ipDe(para);
       if (!hp) return descartar(q, h.portas.some(function (p) { return p.enlace; }) ? 'sem endereço IP' : 'porta sem cabo', null);
@@ -510,7 +510,15 @@
     }
     function roteadorRecebe(r, p, q) {
       if (ipModo) {
-        if (q.ttl - 1 <= 0) return descartar(q, 'TTL expirado', p);
+        if (q.ttl - 1 <= 0) {
+          if (q.trace && q.tipo === 'ping') {
+            var rq = { id: ++idPacote, fluxo: q.fluxo, seq: q.seq, tipo: 'ttl-exc', trace: q.trace, tamanho: 100, origem: r.id, destino: q.origem, ipSrc: p.ip, ipDst: q.ipSrc, l2src: null, l2dst: null, ttl: 64, tCriacao: agora, t0: q.t0, proto: null, carga: 100 }, rr = p.ip ? buscarRota(r, rq.ipDst) : null;
+            log('ttl-expirou', { pacote: q.id, fluxo: q.fluxo, onde: r.id, salto: q.trace });
+            if (!rr) return descartar(q, 'sem rota', p);
+            return resolverEEnviar(r, rr.porta, rr.proximo, rq);
+          }
+          return descartar(q, 'TTL expirado', p);
+        }
         var viaVpn = false;
         if (q.encap && r.portas.some(function (x) { return x.ip === q.ipDst; })) {
           if (!r.vpn || r.vpn.par !== q.ipSrc) return descartar(q, 'VPN: este roteador não tem túnel com ' + q.ipSrc, p);
@@ -555,9 +563,10 @@
       if (q.destino !== h.id) return descartar(q, 'destino errado', null);
       var f = fluxo(q.fluxo);
       if (q.proto === 'tcp') { if (q.tipo === 'ack') tcpAck(q, f); else tcpDados(h, q, f); return; }
-      if (q.tipo === 'pong') { var rtt = agora - q.t0; f.rtts.push(rtt); log('pong', { fluxo: q.fluxo, rtt: rtt }); return; }
+      if (q.tipo === 'ttl-exc') { f.trace = f.trace || {}; if (!f.trace[q.trace]) f.trace[q.trace] = { ip: q.ipSrc, dev: disp[q.origem] ? disp[q.origem].nome : '?', rtt: agora - q.t0, fim: false }; entregue(q, f); log('trace-salto', { fluxo: q.fluxo, salto: q.trace, ip: q.ipSrc, de: q.origem }); return; }
+      if (q.tipo === 'pong') { var rtt = agora - q.t0; f.rtts.push(rtt); if (q.trace) { f.trace = f.trace || {}; f.trace[q.trace] = { ip: q.ipSrc, dev: disp[q.origem] ? disp[q.origem].nome : '?', rtt: rtt, fim: true }; log('trace-fim', { fluxo: q.fluxo, salto: q.trace, ip: q.ipSrc }); } log('pong', { fluxo: q.fluxo, rtt: rtt }); return; }
       entregue(q, f);
-      if (q.tipo === 'ping') enviar(h.id, q.origem, { fluxo: q.fluxo, tipo: 'pong', tamanho: TAM_PING, t0: q.t0, seq: q.seq, semContar: true });
+      if (q.tipo === 'ping') enviar(h.id, q.origem, { fluxo: q.fluxo, tipo: 'pong', tamanho: TAM_PING, t0: q.t0, seq: q.seq, semContar: true, trace: q.trace });
     }
     function entregue(q, f) {
       f.entregues++; f.bytesEntregues += q.tamanho; f.ultimaEntrega = agora;
@@ -711,6 +720,15 @@
       } else if (e.tipo === 'ping') {
         var n = e.repeticoes || 1, iv = e.intervalo || 1;
         for (var k = 0; k < n; k++) (function (k) { agendar(t0 + k * iv, function () { enviar(e.de, e.para, { fluxo: id, tipo: 'ping', tamanho: TAM_PING, seq: k + 1 }); }); })(k);
+      } else if (e.tipo === 'traceroute') {
+        var maxS = Math.max(1, Math.min(30, e.saltos || 12)), ivT = e.intervalo || 0.5;
+        (function sonda(k) {
+          agendar(t0 + (k - 1) * ivT, function () {
+            var f = fluxo(id); if (f.trace) { var u = Object.keys(f.trace).some(function (x) { return f.trace[x].fim; }); if (u) return; }
+            if (k > maxS) return;
+            enviar(e.de, e.para, { fluxo: id, tipo: 'ping', tamanho: TAM_PING, seq: k, ttl: k, trace: k }); if (k < maxS) sonda(k + 1);
+          });
+        })(1);
       } else if (e.tipo === 'fluxo') {
         var tam = e.tamanhoPacote || TAM_UDP, dt = tam * 8 / e.taxa, dur = e.duracao || (projeto.simulacao && projeto.simulacao.fim) || 10, total = Math.floor(dur / dt + 1e-9);
         (function gerar(k) {
@@ -746,7 +764,7 @@
           atrasoMedio: f.entregues ? f.atrasoSoma / f.entregues : null, atrasoMin: f.entregues ? f.atrasoMin : null, atrasoMax: f.entregues ? f.atrasoMax : null,
           vazao: dur > 0 ? f.bytesEntregues * 8 / dur : null, bytesPedidos: f.tamanhoArquivo || null, primeiroEnvio: f.primeiroEnvio, ultimaEntrega: f.ultimaEntrega, rtts: f.rtts,
           retransmissoes: f.retransmissoes, timeouts: f.timeouts, concluidoEm: f.concluidoEm, tempoTotal: f.primeiroEnvio === null ? null : ((f.concluidoEm !== null ? f.concluidoEm : f.ultimaEntrega) === null ? null : (f.concluidoEm !== null ? f.concluidoEm : f.ultimaEntrega) - f.primeiroEnvio),
-          serieCwnd: f.serieCwnd, serieEntrega: f.serieEntrega, tcp: !!f.tcp };
+          serieCwnd: f.serieCwnd, serieEntrega: f.serieEntrega, tcp: !!f.tcp, trace: f.trace || null };
       });
       Object.keys(portas).forEach(function (k) { var p = portas[k]; if (p.enlace && !p.fisica) out.portas[k] = { filaMax: p.st.filaMax, descartes: p.st.descartes, colisoes: p.st.colisoes, enviados: p.st.enviados, serie: p.serie }; });
       return out;

@@ -449,4 +449,22 @@ t('L23 VPN: sem túnel o IP privado não passa; com túnel o ping e o arquivo ch
   assert(ev.indexOf('vpn-fecha') >= 0 && ev.indexOf('vpn-abre') >= 0); });
 t('L23: cabos de WAN suportam centenas de km; fibra comum não', function () {
   var C = BC.catalogo; assert(C.capacidadeCabo('link-dedicado', 500000).taxa === 100e6); assert(C.capacidadeCabo('fibra-mono', 500000).taxa === 0); assert(C.capacidadeCabo('metro-ethernet', 50000).taxa === 1e9); assert(C.capacidadeCabo('metro-ethernet', 200000).taxa === 0); });
+function traceRede(semRota) {
+  var m = rede(), a = m.adicionar('pc', 0, 0), r1 = m.adicionar('roteador', 0, 0), r2 = m.adicionar('roteador', 0, 0), r3 = m.adicionar('roteador', 0, 0), b = m.adicionar('pc', 0, 0);
+  var c = [m.ligar(a.id, r1.id, 'cat6', 5), m.ligar(r1.id, r2.id, 'cat6', 5), m.ligar(r2.id, r3.id, 'cat6', 5), m.ligar(r3.id, b.id, 'cat6', 5)];
+  function pt(x, y) { var cb = m.projeto.cabos.filter(function (k) { return (k.a[0] === x.id && k.b[0] === y.id) || (k.b[0] === x.id && k.a[0] === y.id); })[0]; return cb.a[0] === x.id ? cb.a[1] : cb.b[1]; }
+  m.configurarPorta(a.id, 'p0', { ip: '10.0.1.10', prefixo: 24 }); m.configurarDispositivo(a.id, { gateway: '10.0.1.1' }); m.configurarPorta(b.id, 'p0', { ip: '10.0.4.10', prefixo: 24 }); m.configurarDispositivo(b.id, { gateway: '10.0.4.1' });
+  m.configurarPorta(r1.id, pt(r1, a), { ip: '10.0.1.1', prefixo: 24 }); m.configurarPorta(r1.id, pt(r1, r2), { ip: '10.0.2.1', prefixo: 24 });
+  m.configurarPorta(r2.id, pt(r2, r1), { ip: '10.0.2.2', prefixo: 24 }); m.configurarPorta(r2.id, pt(r2, r3), { ip: '10.0.3.1', prefixo: 24 });
+  m.configurarPorta(r3.id, pt(r3, r2), { ip: '10.0.3.2', prefixo: 24 }); m.configurarPorta(r3.id, pt(r3, b), { ip: '10.0.4.1', prefixo: 24 });
+  m.configurarDispositivo(r1.id, { modoRota: 'manual', rotas: [{ rede: '10.0.3.0', prefixo: 24, via: '10.0.2.2' }, { rede: '10.0.4.0', prefixo: 24, via: '10.0.2.2' }] });
+  m.configurarDispositivo(r2.id, { modoRota: 'manual', rotas: semRota ? [{ rede: '10.0.1.0', prefixo: 24, via: '10.0.2.1' }] : [{ rede: '10.0.1.0', prefixo: 24, via: '10.0.2.1' }, { rede: '10.0.4.0', prefixo: 24, via: '10.0.3.2' }] });
+  m.configurarDispositivo(r3.id, { modoRota: 'manual', rotas: [{ rede: '10.0.1.0', prefixo: 24, via: '10.0.3.1' }, { rede: '10.0.2.0', prefixo: 24, via: '10.0.3.1' }] });
+  m.projeto.envios.push({ id: 'tr', tipo: 'traceroute', de: a.id, para: b.id, saltos: 8, intervalo: 0.2, inicio: 0.1 });
+  return m; }
+t('L24 traceroute: cada roteador revela seu IP e o destino fecha; sem rota o rastro para', function () {
+  var f = rodar(traceRede(false)).medicoes().fluxos.tr, tr = f.trace; assert.strictEqual(Object.keys(tr).length, 4, JSON.stringify(tr));
+  assert.strictEqual(tr[1].ip, '10.0.1.1'); assert.strictEqual(tr[2].ip, '10.0.2.2'); assert.strictEqual(tr[3].ip, '10.0.3.2'); assert.strictEqual(tr[4].ip, '10.0.4.10'); assert(tr[4].fim && !tr[3].fim); assert(tr[2].rtt > tr[1].rtt);
+  assert(!f.perdas['TTL expirado'], JSON.stringify(f.perdas));
+  var g = rodar(traceRede(true)).medicoes().fluxos.tr; assert.strictEqual(Object.keys(g.trace).length, 2, JSON.stringify(g.trace)); assert(g.perdas['sem rota'] >= 1); });
 Promise.all(pend).then(function () { console.log(ok + ' testes passaram'); });

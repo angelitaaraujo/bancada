@@ -111,7 +111,13 @@
       envios.forEach(function (e, i) {
         var f = med.fluxos[e.id], st = P.estiloFluxo(i);
         h += '<section class="med-envio"><h3>Envio ' + (i + 1) + ' (' + st.forma + ', ' + st.padrao + '): ' + esc(nome(e.de)) + ' → ' + esc(nome(e.para)) + '</h3>';
-        if (grad) h += previsao(e, f);
+        if (e.tipo === 'traceroute' && f && f.trace) {
+          var ks = Object.keys(f.trace).map(Number).sort(function (x, y) { return x - y; }), ult = ks.length ? ks[ks.length - 1] : 0, chegou = ks.some(function (k) { return f.trace[k].fim; });
+          h += '<table class="med"><caption>Caminho descoberto (traceroute)</caption><thead><tr><th scope="col">Salto</th><th scope="col">Equipamento</th><th scope="col">Endereço</th><th scope="col">Tempo de ida e volta</th></tr></thead><tbody>' +
+            ks.map(function (k) { var x = f.trace[k]; return '<tr><td>' + k + '</td><td>' + esc(x.dev) + (x.fim ? ' (destino)' : '') + '</td><td>' + esc(x.ip) + '</td><td>' + esc(U.fmtTempo(x.rtt)) + '</td></tr>'; }).join('') + '</tbody></table>' +
+            (chegou ? '<p class="suave">O TTL começa em 1 e sobe de 1 em 1. Quem zera o TTL avisa quem é. Quando o destino responde, o caminho terminou.</p>' : '<p class="alerta">O rastro parou depois do salto ' + ult + '. O próximo roteador não sabe para onde mandar (falta rota) ou o caminho de volta não existe. Veja a tabela de rotas dele.</p>');
+        }
+        if (grad && e.tipo !== 'traceroute') h += previsao(e, f);
         else if (f && s && (s.terminou || f.concluidoEm !== null)) h += '<p><strong>Por que ficou assim?</strong></p>' + diagnostico(e, i, f, med);
         h += '</section>';
       });
@@ -159,7 +165,7 @@
       aberto = v.id; var envios = modelo.projeto.envios, i = envios.map(function (e) { return e.id; }).indexOf(v.fluxo), st = P.estiloFluxo(Math.max(i, 0));
       var ack = v.tipo === 'ack', tcp = v.proto === 'tcp', bits = v.tamanho * 8, e = envios[i];
       var camadas = [];
-      camadas.push(['5. Aplicação', v.tipo === 'ping' ? 'Pergunta "você está aí?" (ping).' : v.tipo === 'pong' ? 'Resposta do ping.' : ack ? 'Sem dados do usuário: é só uma confirmação.' : 'Dados do usuário: ' + U.fmtTamanho(v.carga || v.tamanho, BC.emBits) + (e ? ' do envio ' + (i + 1) + ' (' + e.tipo + ')' : '') + '.']);
+      camadas.push(['5. Aplicação', v.tipo === 'ttl-exc' ? 'ICMP "tempo excedido": o roteador avisa que o TTL do salto ' + v.trace + ' chegou a zero.' : v.trace && v.tipo === 'ping' ? 'Sonda do traceroute (salto ' + v.trace + '): ping com TTL ' + v.trace + '.' : v.tipo === 'ping' ? 'Pergunta "você está aí?" (ping).' : v.tipo === 'pong' ? 'Resposta do ping.' : ack ? 'Sem dados do usuário: é só uma confirmação.' : 'Dados do usuário: ' + U.fmtTamanho(v.carga || v.tamanho, BC.emBits) + (e ? ' do envio ' + (i + 1) + ' (' + e.tipo + ')' : '') + '.']);
       camadas.push(['4. Transporte', tcp ? (ack ? 'TCP, confirmação (ACK) até o segmento ' + (v.seq - 1) + '.' : 'TCP, segmento nº ' + v.seq + (v.retrans ? ' (reenviado)' : '') + '. Cabeçalho de 40 bytes (TCP + IP).') : (v.tipo === 'ping' || v.tipo === 'pong' ? 'ICMP (eco), sem portas.' : 'UDP, datagrama nº ' + v.seq + '. Sem confirmação.')]);
       var bc = v.l2dst === 'ff:ff:ff:ff:ff:ff';
       if (v.tipo === 'arp') { camadas.length = 0; camadas.push([v.v6 ? '3. Rede (NDP, parte do ICMPv6)' : '3. Rede (ARP)', v.arpOp === 'pedido' ? 'Pergunta: "quem tem o IP ' + v.ipDst + '? Responda para ' + v.ipSrc + '."' : 'Resposta: "o IP ' + v.ipSrc + ' está no MAC ' + v.l2src + '."']); }

@@ -100,6 +100,23 @@
     { id: 'angelcorp-dedicado', nome: 'AngelCorp: filial ligada por link dedicado de 300 km', nivel: 'Técnico e Graduação',
       descricao: 'Os dois roteadores são ligados por um link dedicado (circuito alugado) de 100 Mb/s e 300 km. Veja que a vazão do arquivo é limitada pelo link e que cada pacote leva 1,5 ms só de propagação. Troque o cabo por Metro Ethernet no painel do cabo: passa de 100 km e a Bancada avisa que está fora de alcance.',
       montar: function () { return angelWan('dedicado'); } },
+    { id: 'traceroute-estatico', nome: 'Rotas estáticas e traceroute (três roteadores)', nivel: 'Técnico e Graduação',
+      descricao: 'Três roteadores em fila, cada um com rotas estáticas escritas à mão (veja a aba Tabelas de cada um). O traceroute mostra cada salto. Depois, APAGUE a rota do roteador 2 para a rede do fundo e rode de novo: o rastro para no salto que não sabe o caminho.',
+      montar: function () {
+        var m = nova('Rotas estáticas e traceroute'), a = m.adicionar('pc', 60, 250), r1 = m.adicionar('roteador', 300, 250), r2 = m.adicionar('roteador', 560, 250), r3 = m.adicionar('roteador', 820, 250), b = m.adicionar('pc', 1060, 250);
+        r1.nome = 'Roteador 1'; r2.nome = 'Roteador 2'; r3.nome = 'Roteador 3'; a.nome = 'PC de origem'; b.nome = 'PC de destino';
+        m.ligar(a.id, r1.id, 'cat6', 10); m.ligar(r1.id, r2.id, 'cat6', 50); m.ligar(r2.id, r3.id, 'cat6', 80); m.ligar(r3.id, b.id, 'cat6', 10);
+        function pt(x, y) { var cb = m.projeto.cabos.filter(function (k) { return (k.a[0] === x.id && k.b[0] === y.id) || (k.b[0] === x.id && k.a[0] === y.id); })[0]; return cb.a[0] === x.id ? cb.a[1] : cb.b[1]; }
+        m.configurarPorta(a.id, 'p0', { ip: '10.0.1.10', prefixo: 24 }); m.configurarDispositivo(a.id, { gateway: '10.0.1.1' }); m.configurarPorta(b.id, 'p0', { ip: '10.0.4.10', prefixo: 24 }); m.configurarDispositivo(b.id, { gateway: '10.0.4.1' });
+        m.configurarPorta(r1.id, pt(r1, a), { ip: '10.0.1.1', prefixo: 24 }); m.configurarPorta(r1.id, pt(r1, r2), { ip: '10.0.2.1', prefixo: 24 });
+        m.configurarPorta(r2.id, pt(r2, r1), { ip: '10.0.2.2', prefixo: 24 }); m.configurarPorta(r2.id, pt(r2, r3), { ip: '10.0.3.1', prefixo: 24 });
+        m.configurarPorta(r3.id, pt(r3, r2), { ip: '10.0.3.2', prefixo: 24 }); m.configurarPorta(r3.id, pt(r3, b), { ip: '10.0.4.1', prefixo: 24 });
+        m.configurarDispositivo(r1.id, { modoRota: 'manual', rotas: [{ rede: '10.0.3.0', prefixo: 24, via: '10.0.2.2' }, { rede: '10.0.4.0', prefixo: 24, via: '10.0.2.2' }] });
+        m.configurarDispositivo(r2.id, { modoRota: 'manual', rotas: [{ rede: '10.0.1.0', prefixo: 24, via: '10.0.2.1' }, { rede: '10.0.4.0', prefixo: 24, via: '10.0.3.2' }] });
+        m.configurarDispositivo(r3.id, { modoRota: 'manual', rotas: [{ rede: '10.0.1.0', prefixo: 24, via: '10.0.3.1' }, { rede: '10.0.2.0', prefixo: 24, via: '10.0.3.1' }] });
+        m.adicionarEnvio({ tipo: 'traceroute', de: a.id, para: b.id, saltos: 8, intervalo: 0.5, inicio: 0.5 });
+        return fim(m);
+      } },
     { id: 'hub5', nome: 'Cinco computadores num hub', nivel: 'Técnico',
       descricao: 'Cinco computadores ligados a um hub, todos mandando arquivos ao mesmo tempo. Veja as colisões (⚡) na vista Tempo. Depois, troque o hub por um switch (botão direito no hub) e rode de novo.',
       montar: function () {

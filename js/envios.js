@@ -7,7 +7,8 @@
     ['fluxo', 'Fluxo contínuo (UDP)', 'Manda pacotes num ritmo constante, sem confirmação. Parece voz ou vídeo ao vivo.'],
     ['rajadas', 'Rajadas (UDP)', 'Manda vários pacotes de uma vez, de tempos em tempos.'],
     ['pacote', 'Pacote único', 'Um pacote só, para ver o caminho que ele faz.'],
-    ['ping', 'Ping', 'Pergunta "você está aí?" e mede o tempo da resposta (RTT).']
+    ['ping', 'Ping', 'Pergunta "você está aí?" e mede o tempo da resposta (RTT).'],
+    ['traceroute', 'Traceroute', 'Descobre o caminho: manda pacotes com TTL 1, 2, 3… Cada roteador que zera o TTL responde "o tempo acabou" e revela o seu endereço. Precisa de endereços IP.']
   ];
   var TAM = [['1', 'B'], ['1000', 'kB'], ['1000000', 'MB'], ['1000000000', 'GB']];
   var TAXA = [['1000', 'kb/s'], ['1000000', 'Mb/s'], ['1000000000', 'Gb/s']];
@@ -51,6 +52,7 @@
         case 'fluxo': return 'fluxo de ' + U.fmtTaxa(e.taxa) + ' por ' + U.fmtTempo(e.duracao || 10) + ' (UDP)';
         case 'rajadas': return (e.rajadas || 5) + ' rajadas de ' + (e.pacotes || 10) + ' pacotes (UDP)';
         case 'ping': return (e.repeticoes || 1) + ' ping(s)';
+        case 'traceroute': return 'traceroute (até ' + (e.saltos || 12) + ' saltos)';
         default: return 'pacote de ' + U.fmtTamanho(e.tamanho || 1000, u);
       }
     }
@@ -63,6 +65,7 @@
         var frac = e.tamanho ? Math.min(1, f.bytesEntregues / e.tamanho) : 0;
         return { txt: f.concluidoEm !== null ? '✓ concluído' : '… em andamento: ' + U.fmtTamanho(f.bytesEntregues, BC.emBits) + ' de ' + U.fmtTamanho(e.tamanho, BC.emBits), frac: frac };
       }
+      if (e.tipo === 'traceroute') { var tn = f.trace ? Object.keys(f.trace).length : 0, tf = f.trace && Object.keys(f.trace).some(function (k) { return f.trace[k].fim; }); return { txt: tf ? '✓ chegou ao destino em ' + tn + ' salto(s)' : (prog.terminou ? '✕ o rastro parou no salto ' + tn : '… ' + tn + ' salto(s) descoberto(s)'), frac: tf ? 1 : null }; }
       if (e.tipo === 'ping') return { txt: (f.rtts.length ? '✓ ' + f.rtts.length + ' resposta(s), último RTT ' + U.fmtTempo(f.rtts[f.rtts.length - 1]) : '… sem resposta ainda'), frac: Math.min(1, f.rtts.length / (e.repeticoes || 1)) };
       var perd = f.perdidos ? ', ' + f.perdidos + ' perdido(s) ✕' : '';
       return { txt: (prog.terminou ? '✓ terminou: ' : '… ') + f.entregues + ' de ' + f.enviados + ' entregues' + perd, frac: f.enviados ? f.entregues / f.enviados : 0 };
@@ -128,6 +131,7 @@
         '<div data-so="ping"><label for="en-rep">Quantos pings</label><input type="number" id="en-rep" min="1" max="1000" value="' + (pre.repeticoes || 4) + '">' +
         '<label for="en-int2">Intervalo entre pings (s)</label><input type="number" id="en-int2" min="0.000001" step="any" value="' + (pre.intervalo || 1) + '"></div>' +
         '<label class="linha" for="en-v6"><input type="checkbox" id="en-v6"' + (pre.ipv6 ? ' checked' : '') + '> Usar IPv6 (precisa de prefixo /64 nos roteadores)</label>' +
+        '<div data-so="traceroute"><label for="en-saltos">Máximo de saltos</label><input type="number" id="en-saltos" min="1" max="30" value="' + (pre.saltos || 12) + '"></div>' +
         '<p class="alerta" id="en-erro" role="alert" hidden></p><div class="linha"><button type="submit" id="en-ok">' + (e ? 'Salvar alterações' : 'Adicionar envio') + '</button><button type="button" id="en-cancela">Cancelar</button></div></form>';
       lateral.innerHTML = h;
       function mostrar() {
@@ -158,6 +162,7 @@
       if (t === 'fluxo') { c.taxa = +$('en-taxa').value * +$('en-taxa-u').value; c.duracao = +$('en-dur').value; c.transporte = 'udp'; if (!(c.taxa > 0)) return erro('Informe um ritmo maior que zero.'); if (!(c.duracao > 0)) return erro('Informe uma duração maior que zero.'); if (c.taxa * c.duracao / 8000 > 2e6) return erro('Esse fluxo gera mais de 2 milhões de pacotes. Diminua o ritmo ou a duração.'); }
       if (t === 'rajadas') { c.pacotes = Math.round(+$('en-pac').value); c.rajadas = Math.round(+$('en-raj').value); c.intervalo = +$('en-int').value; c.transporte = 'udp'; if (!(c.pacotes >= 1 && c.rajadas >= 1 && c.intervalo > 0)) return erro('Preencha pacotes, rajadas e intervalo com valores maiores que zero.'); }
       if (t === 'ping') { c.repeticoes = Math.round(+$('en-rep').value); c.intervalo = +$('en-int2').value; if (!(c.repeticoes >= 1 && c.intervalo > 0)) return erro('Preencha quantos pings e o intervalo.'); }
+      if (t === 'traceroute') { c.saltos = Math.max(1, Math.min(30, Math.round(+$('en-saltos').value) || 12)); c.intervalo = 0.5; }
       c.ipv6 = $('en-v6').checked;
       if (editando) { modelo.alterarEnvio(editando, c); ctx.aviso('Envio alterado'); }
       else { var n = modelo.adicionarEnvio(c); ctx.aviso('Envio ' + modelo.projeto.envios.length + ' criado: ' + nome(n.de) + ' para ' + nome(n.para)); }

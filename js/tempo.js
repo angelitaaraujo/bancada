@@ -5,7 +5,7 @@
   var ORCAMENTO_MS = 9, LIMITE_TREM = 40;
   var VELOCIDADES = [['auto', 'Automático'], [1e-6, '1 µs'], [1e-5, '10 µs'], [1e-4, '100 µs'], [1e-3, '1 ms'], [1e-2, '10 ms'], [1e-1, '100 ms'], [1, '1 s'], [10, '10 s'], [60, '1 min']];
   var INTERESSANTES = { descarte: 1, colisao: 1, retransmissao: 1, 'retransmissao-rapida': 1, timeout: 1, 'arquivo-concluido': 1 };
-  var NO_REGISTRO = { 'cabo-caiu': 1, 'cabo-voltou': 1, 'disp-caiu': 1, 'disp-voltou': 1, 'dhcp-discover': 1, 'dhcp-offer': 1, 'dhcp-request': 1, 'dhcp-ack': 1, 'dhcp-ok': 1, 'dhcp-falhou': 1, 'nat-nova': 1, 'nat-volta': 1, 'arp-pedido': 1, 'arp-resposta': 1, envio: 1, descarte: 1, colisao: 1, retransmissao: 1, 'retransmissao-rapida': 1, timeout: 1, 'arquivo-inicio': 1, 'arquivo-concluido': 1, pong: 1, aprendeu: 1, 'vpn-fecha': 1, 'vpn-abre': 1 };
+  var NO_REGISTRO = { 'cabo-caiu': 1, 'cabo-voltou': 1, 'disp-caiu': 1, 'disp-voltou': 1, 'dhcp-discover': 1, 'dhcp-offer': 1, 'dhcp-request': 1, 'dhcp-ack': 1, 'dhcp-ok': 1, 'dhcp-falhou': 1, 'nat-nova': 1, 'nat-volta': 1, 'arp-pedido': 1, 'arp-resposta': 1, envio: 1, descarte: 1, colisao: 1, retransmissao: 1, 'retransmissao-rapida': 1, timeout: 1, 'arquivo-inicio': 1, 'arquivo-concluido': 1, pong: 1, aprendeu: 1, 'vpn-fecha': 1, 'vpn-abre': 1, 'ttl-expirou': 1, 'trace-salto': 1, 'trace-fim': 1 };
 
   function criar(ctx) {
     var modelo = ctx.modelo, desenho = ctx.desenho, U = BC.util, P = BC.prefs, area = ctx.area, corpo = ctx.corpo;
@@ -180,6 +180,9 @@
         case 'arp-resposta': return h + nomes[e.de] + ' responde ao ' + (e.v6 ? 'NDP' : 'ARP') + ': o IP ' + e.ip + ' está em ' + e.mac;
         case 'vpn-fecha': return h + nomes[e.onde] + ' (VPN) cifra o pacote e o fecha dentro de outro, endereçado ao roteador ' + e.para;
         case 'vpn-abre': return h + nomes[e.onde] + ' (VPN) recebeu o túnel de ' + e.de + ', abriu e decifrou o pacote original';
+        case 'ttl-expirou': return h + nomes[e.onde] + ' zerou o TTL da sonda ' + e.salto + ' e responde "tempo excedido" a quem enviou (traceroute)';
+        case 'trace-salto': return h + 'salto ' + e.salto + ' descoberto: ' + e.ip + ' (' + nomes[e.de] + ')';
+        case 'trace-fim': return h + 'salto ' + e.salto + ': o destino ' + e.ip + ' respondeu. Caminho completo';
         case 'aprendeu': return h + nomes[e.onde] + ' aprendeu que ' + e.mac + (e.vlan ? ' (VLAN ' + e.vlan + ')' : '') + ' está na porta ' + e.porta;
       }
       return h + e.ev;
@@ -194,7 +197,7 @@
       if (passoExp && EXPLICA[e.ev]) filaExp.push(e);
     }
     var achado = null, filaExp = [], passoExp = false, histExp = [];
-    var EXPLICA = { 'vpn-fecha': 1, 'vpn-abre': 1, 'espera-meio': 1, tx: 1, colisao: 1, recuo: 1, aprendeu: 1, inundou: 1, encaminhou: 1, filtrado: 1, descarte: 1, entregue: 1, 'arp-pedido': 1, 'arp-resposta': 1, envio: 1 };
+    var EXPLICA = { 'ttl-expirou': 1, 'trace-salto': 1, 'trace-fim': 1, 'vpn-fecha': 1, 'vpn-abre': 1, 'espera-meio': 1, tx: 1, colisao: 1, recuo: 1, aprendeu: 1, inundou: 1, encaminhou: 1, filtrado: 1, descarte: 1, entregue: 1, 'arp-pedido': 1, 'arp-resposta': 1, envio: 1 };
     function tabelaTexto(id) {
       var t = sim.tabelaSwitch(id) || {}, ks = Object.keys(t);
       return ks.length ? ks.map(function (k) { return k + ' → porta ' + (+String(t[k]).slice(1) + 1); }).join('; ') : 'vazia';
