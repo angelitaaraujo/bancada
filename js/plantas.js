@@ -40,7 +40,7 @@
   function novaPlanta(modeloId) {
     var m = MODELOS[modeloId] || MODELOS.sala;
     return { modelo: m.id, largura: m.largura, altura: m.altura, peDireito: m.peDireito, paredes: JSON.parse(JSON.stringify(m.paredes)), portas: JSON.parse(JSON.stringify(m.portas)), moveis: JSON.parse(JSON.stringify(m.moveis)),
-      fundo: null, pos: {}, infra: [], cabos: {}, seq: 0 };
+      fundo: null, pos: {}, infra: [], calhas: [], norma: 'nbr', cabos: {}, seq: 0 };
   }
 
   /* Posição inicial dos equipamentos que ainda não foram colocados na planta (grade ao longo do topo). */

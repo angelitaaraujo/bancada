@@ -9,6 +9,8 @@ require('../js/enderecos.js');
 require('../js/ip6.js');
 require('../js/pcap.js');
 require('../js/plantas.js');
+require('../js/precos.js');
+require('../js/materiais.js');
 require('../js/enderecamento.js');
 require('../js/modelo.js');
 require('../js/motor.js');
@@ -341,4 +343,22 @@ t('plantas: medição de cabo pelo teto, rodapé e conferência 90 + 10 m', func
   var f = { mPorPx: 0.05 }; perto(Pl.calibrar(f, { x: 0, y: 0 }, { x: 6, y: 8 }, 20), 0.1, 1e-12); assert.strictEqual(Pl.calibrar(f, { x: 1, y: 1 }, { x: 1, y: 1 }, 5), null);
   var pl = Pl.novaPlanta('lab'); assert.strictEqual(pl.largura, 10); var m = rede(); m.adicionar('pc', 0, 0); m.adicionar('pc', 0, 0); Pl.posicionarFaltantes(pl, m.projeto.dispositivos); assert.strictEqual(Object.keys(pl.pos).length, 2);
   Pl.ordem.forEach(function (k) { var x = Pl.modelos[k]; assert(x.paredes.length >= 4 && x.largura > 0 && x.peDireito >= 2.5); }); });
+t('materiais: ocupação da calha, conferência, rótulos e lista de materiais', function () {
+  var M = BC.materiais, m = rede(), a = m.adicionar('pc', 0, 0), b = m.adicionar('switch', 0, 0), c2 = m.adicionar('pc', 0, 0); var cb1 = m.ligar(a.id, b.id, 'cat6', 10), cb2 = m.ligar(c2.id, b.id, 'cat6a', 10);
+  var pl = BC.plantas.novaPlanta('lab'); pl.pos[a.id] = { x: 1, y: 1 }; pl.pos[b.id] = { x: 9, y: 1 }; pl.pos[c2.id] = { x: 1, y: 3 };
+  [cb1, cb2].forEach(function (c) { var pts = [pl.pos[c.a[0]], { x: 5, y: 1 }, pl.pos[c.b[0]]]; var r = BC.plantas.comprimento(pts, { peDireito: 3, alturaA: 0.75, alturaB: 1.2 }); pl.cabos[c.id] = { caminho: [{ x: 5, y: 1 }], modo: 'teto', folga: 10, cordoes: 4, total: r.total, permanente: r.permanente }; });
+  pl.calhas = [{ id: 'c1', nome: 'Calha 1', x1: 1, y1: 1, x2: 9, y2: 1, secao: '100x50' }];
+  var u = M.usoCalhas(pl, m.projeto); assert.strictEqual(u.length, 1); assert.strictEqual(u[0].cabos.length, 2); perto(u[0].areaUsada, M.area('cat6') + M.area('cat6a'), 1e-9); assert.strictEqual(u[0].status, 'ok');
+  pl.calhas[0].secao = '100x50'; for (var i = 0; i < 0; i++); var cheia = JSON.parse(JSON.stringify(pl)); for (var k = 0; k < 5; k++) { var cx = 'x' + k; cheia.cabos[cx] = pl.cabos[cb1.id]; }
+  var r1 = M.conferir(pl, m.projeto, 'nbr'); assert(r1.some(function (x) { return !x.ok && /identifica/.test(x.msg); })); assert(r1.some(function (x) { return !x.ok && /rack/.test(x.msg); }));
+  M.gerarRotulos(pl, m.projeto); assert.strictEqual(pl.cabos[cb1.id].rotulo, 'C01'); assert.strictEqual(pl.cabos[cb2.id].rotulo, 'C02'); pl.infra.push({ id: 'x1', tipo: 'rack', nome: 'Rack 1', x: 9, y: 2 });
+  var r2 = M.conferir(pl, m.projeto, 'tia'); assert(r2.every(function (x) { return x.ok; }), JSON.stringify(r2));
+  pl.cabos[cb2.id].rotulo = 'C01'; assert(M.conferir(pl, m.projeto).some(function (x) { return /repetidos/.test(x.msg); })); pl.cabos[cb2.id].rotulo = 'C02';
+  var pequena = { id: 'c2', nome: 'Mini', x1: 1, y1: 1, x2: 9, y2: 1, secao: '100x50' }; pl.calhas = [pequena];
+  var L = M.lista(pl, m.projeto, BC.precos), por = {}; L.linhas.forEach(function (x) { por[x.id] = x; });
+  assert.strictEqual(por['conector-rj45'].qtd, 4); assert.strictEqual(por['keystone'].qtd, 2); assert.strictEqual(por['patch-panel'].qtd, 1); assert.strictEqual(por['rack'].qtd, 1); assert.strictEqual(por['calha-100x50'].qtd, 8); assert.strictEqual(por['patch-cord'].qtd, 4);
+  assert.strictEqual(por['cabo-cat6'].qtd, Math.ceil(pl.cabos[cb1.id].total)); perto(L.total, L.linhas.reduce(function (s2, x) { return s2 + x.qtd * x.preco; }, 0), 1e-9); assert(/total;/.test(M.csv(L)));
+  pl.cabos[cb1.id].permanente = 95; pl.cabos[cb1.id].total = 99; assert(M.conferir(pl, m.projeto).some(function (x) { return !x.ok && /90 m/.test(x.msg); }));
+  var grande = { id: 'c3', nome: 'G', x1: 1, y1: 1, x2: 9, y2: 1, secao: '100x50' }; pl.calhas = [grande]; for (var q = 0; q < 50; q++) { var id = 'k' + q; m.projeto.cabos.push({ id: id, tipo: 'cat6a', a: [a.id, 'p0'], b: [b.id, 'p0'], comprimento: 10 }); pl.cabos[id] = { caminho: [{ x: 5, y: 1 }], modo: 'teto', total: 12, permanente: 8, cordoes: 4, rotulo: 'Z' + q }; }
+  var uu = M.usoCalhas(pl, m.projeto); assert.strictEqual(uu[0].status, 'excedido'); assert(M.conferir(pl, m.projeto).some(function (x) { return !x.ok && /40%/.test(x.msg); })); });
 Promise.all(pend).then(function () { console.log(ok + ' testes passaram'); });

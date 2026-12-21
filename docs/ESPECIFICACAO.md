@@ -340,3 +340,9 @@ Painel **Acessibilidade** (botão fixo no cabeçalho, atalho Alt+A). Preferênci
 
 - `projeto.planta = { modelo, largura, altura, peDireito, paredes[], portas[], moveis[], fundo: {url, larguraPx, alturaPx, mPorPx}|null, pos: {idDisp: {x,y}}, infra: [{id,tipo:'tomada'|'rack'|'patch',nome,x,y}], cabos: {idCabo: {caminho:[{x,y}], modo:'teto'|'rodape', folga, cordoes, total, permanente}}, seq }`. Unidade: metros.
 - Medição: `BC.plantas.comprimento(pontos, {peDireito, modo, folga, cordoes, alturaA, alturaB})`: horizontal + vertical (teto: soma das subidas até o pé-direito) + folga; `conferir` aplica 90 m permanente + 10 m cordões.
+
+## 21. Eletrocalhas, identificação, norma e materiais (L18)
+
+- `planta.calhas = [{id, nome, x1, y1, x2, y2, secao: '100x50'|'200x50'|'300x75'}]`, `planta.norma = 'nbr'|'tia'`, `planta.cabos[id].rotulo`.
+- Diâmetros usados (mm): cat5e 5,0; cat6 6,0; cat6a 7,5; fibra 3,0. Ocupação máxima recomendada 40%.
+- Lista: metros de cabo por tipo (do traçado; sem traçado usa o comprimento da vista Lógica), 2 conectores por cabo (RJ45 ou LC), keystone por ponto, patch panel de 24 portas, caixas de tomada, racks, metros de calha, 2 cordões de manobra por cabo cobre com cordões > 0. Preços em `js/precos.js`.

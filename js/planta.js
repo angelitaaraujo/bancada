@@ -11,7 +11,7 @@
     criar: function (ctx) {
       var modelo = ctx.modelo, area = ctx.area, ativo = false, modo = null, trace = null, calib = null, sel = null, view = null, passoAtual = 0, ultimaTecla = 0;
       var svg = s('svg', { 'class': 'planta-svg', role: 'group', 'aria-label': 'Planta baixa. Tab percorre os equipamentos; as setas movem o item em foco (Shift move 1 m).', preserveAspectRatio: 'xMidYMid meet' });
-      var gFundo = s('g', {}, svg), gParedes = s('g', { 'aria-hidden': 'true' }, svg), gMoveis = s('g', { 'aria-hidden': 'true' }, svg), gCabos = s('g', { 'aria-hidden': 'true' }, svg), gInfra = s('g', {}, svg), gDisp = s('g', {}, svg), gPrev = s('g', { 'aria-hidden': 'true', 'pointer-events': 'none' }, svg);
+      var gFundo = s('g', {}, svg), gParedes = s('g', { 'aria-hidden': 'true' }, svg), gMoveis = s('g', { 'aria-hidden': 'true' }, svg), gCalhas = s('g', { 'aria-hidden': 'true' }, svg), gCabos = s('g', { 'aria-hidden': 'true' }, svg), gInfra = s('g', {}, svg), gDisp = s('g', {}, svg), gPrev = s('g', { 'aria-hidden': 'true', 'pointer-events': 'none' }, svg);
       area.insertBefore(svg, area.firstChild);
       var ui = document.createElement('section'); ui.id = 'planta-ui'; ui.className = 'planta-ui'; ui.hidden = true; ui.setAttribute('aria-label', 'Controles da planta');
       ctx.corpo.insertBefore(ui, ctx.corpo.firstChild);
@@ -30,7 +30,7 @@
       function render() {
         if (!ativo) return; var p = P(); if (!p) return;
         BC.plantas.posicionarFaltantes(p, modelo.projeto.dispositivos);
-        [gFundo, gParedes, gMoveis, gCabos, gInfra, gDisp].forEach(function (g) { while (g.firstChild) g.removeChild(g.firstChild); });
+        [gFundo, gParedes, gMoveis, gCalhas, gCabos, gInfra, gDisp].forEach(function (g) { while (g.firstChild) g.removeChild(g.firstChild); });
         var dm = dims();
         if (p.fundo) s('image', { href: p.fundo.url, x: 0, y: 0, width: dm.w, height: dm.h, preserveAspectRatio: 'none', opacity: 0.85 }, gFundo);
         else {
@@ -49,8 +49,17 @@
         }
         /* régua de 5 m */
         var rg = s('g', { 'aria-hidden': 'true' }, gParedes); s('line', { x1: 0, y1: dm.h + 0.6, x2: 5, y2: dm.h + 0.6, stroke: 'var(--texto)', 'stroke-width': 0.08 }, rg); var rt = s('text', { x: 2.5, y: dm.h + 1.2, 'text-anchor': 'middle', 'font-size': 0.5, fill: 'var(--texto)' }, rg); rt.textContent = '5 m';
+        /* eletrocalhas */
+        var usos = BC.materiais.usoCalhas(p, modelo.projeto);
+        usos.forEach(function (u) {
+          var ca = u.calha, esp = ca.secao === '300x75' ? 0.45 : ca.secao === '200x50' ? 0.32 : 0.22;
+          s('line', { x1: ca.x1, y1: ca.y1, x2: ca.x2, y2: ca.y2, stroke: 'var(--borda)', 'stroke-width': esp, 'stroke-linecap': 'butt', opacity: 0.9 }, gCalhas);
+          s('line', { x1: ca.x1, y1: ca.y1, x2: ca.x2, y2: ca.y2, stroke: 'var(--texto)', 'stroke-width': esp * 0.35, 'stroke-dasharray': '0.25 0.25', 'stroke-linecap': 'butt' }, gCalhas);
+          var mx = (ca.x1 + ca.x2) / 2, my = (ca.y1 + ca.y2) / 2, t = s('text', { x: mx, y: my - esp - 0.1, 'text-anchor': 'middle', 'font-size': 0.34, 'font-weight': 700, fill: 'var(--texto)', stroke: 'var(--painel)', 'stroke-width': 0.1, 'paint-order': 'stroke' }, gCalhas);
+          t.textContent = ca.nome + ' · ' + Math.round(u.pct * 100) + '%' + (u.status === 'excedido' ? ' ✕ cheia' : u.status === 'atenção' ? ' ⚠' : '');
+        });
         /* cabos traçados */
-        modelo.projeto.cabos.forEach(function (c) { var pc = p.cabos[c.id]; if (!pc) return; desenharCabo(c, pc.caminho || [], pc.modo, pc.total, false); });
+        modelo.projeto.cabos.forEach(function (c) { var pc = p.cabos[c.id]; if (!pc) return; desenharCabo(c, pc.caminho || [], pc.modo, pc.total, false, pc.rotulo); });
         if (trace) { var c0 = modelo.cabo(trace.caboId); if (c0) desenharCabo(c0, trace.pontos, trace.modo, null, true); }
         /* infraestrutura */
         (p.infra || []).forEach(function (it) {
@@ -70,13 +79,13 @@
         tabelaTexto(); preencherSelects();
       }
       function pontosDoCabo(c, caminho) { var p = P(), a = p.pos[c.a[0]], b = p.pos[c.b[0]]; if (!a || !b) return null; return [a].concat(caminho, [b]); }
-      function desenharCabo(c, caminho, modoC, total, emTraco) {
+      function desenharCabo(c, caminho, modoC, total, emTraco, rotulo) {
         var pts = pontosDoCabo(c, caminho); if (!pts) return;
         var d2 = pts.map(function (q, i) { return (i ? 'L ' : 'M ') + q.x + ' ' + q.y; }).join(' ');
         s('path', { d: d2, fill: 'none', stroke: 'var(--destaque)', 'stroke-width': emTraco ? 0.18 : 0.1, 'stroke-dasharray': modoC === 'rodape' ? '0.35 0.2' : (emTraco ? '0.3 0.15' : ''), 'stroke-linejoin': 'round' }, gCabos);
         if (emTraco) caminho.forEach(function (q, i) { s('circle', { cx: q.x, cy: q.y, r: 0.17, fill: 'var(--painel)', stroke: 'var(--destaque)', 'stroke-width': 0.07 }, gCabos); });
         if (total !== null && total !== undefined) { var m = pts[Math.floor(pts.length / 2)], mm = pts.length % 2 === 0 ? { x: (pts[pts.length / 2 - 1].x + pts[pts.length / 2].x) / 2, y: (pts[pts.length / 2 - 1].y + pts[pts.length / 2].y) / 2 } : m, w = 2.2;
-          s('rect', { x: mm.x - w / 2, y: mm.y - 0.32, width: w, height: 0.5, rx: 0.1, fill: 'var(--painel)', stroke: 'var(--destaque)', 'stroke-width': 0.05 }, gCabos); var t = s('text', { x: mm.x, y: mm.y + 0.06, 'text-anchor': 'middle', 'font-size': 0.36, 'font-weight': 700, fill: 'var(--texto)' }, gCabos); t.textContent = fm(total); }
+          s('rect', { x: mm.x - w / 2, y: mm.y - 0.32, width: w, height: 0.5, rx: 0.1, fill: 'var(--painel)', stroke: 'var(--destaque)', 'stroke-width': 0.05 }, gCabos); var t = s('text', { x: mm.x, y: mm.y + 0.06, 'text-anchor': 'middle', 'font-size': 0.36, 'font-weight': 700, fill: 'var(--texto)' }, gCabos); t.textContent = (rotulo ? rotulo + ' · ' : '') + fm(total); }
       }
       function prever() {
         while (gPrev.firstChild) gPrev.removeChild(gPrev.firstChild);
@@ -109,7 +118,18 @@
           '<label for="pl-folga">Folga e sobras (%)</label><input type="number" id="pl-folga" min="0" max="50" value="10"><label for="pl-cord">Cordões nas pontas (m, soma dos dois)</label><input type="number" id="pl-cord" min="0" max="20" step="0.5" value="4">' +
           '<div class="linha"><button type="button" id="pl-tracar">Traçar caminho</button><button type="button" id="pl-concluir" disabled>Concluir cabo</button><button type="button" id="pl-cancelar" disabled>Cancelar</button><button type="button" id="pl-limpar">Apagar o caminho</button></div>' +
           '<label for="pl-px">Ponto do caminho: x (m)</label><input type="number" id="pl-px" step="0.1"><label for="pl-py">y (m)</label><input type="number" id="pl-py" step="0.1"> <button type="button" id="pl-addpt" disabled>Adicionar ponto</button></details>' +
+          '<details><summary>Eletrocalhas</summary><p class="suave">A calha passa por cima, junto ao teto. Os cabos traçados pelo teto que correm até 0,5 m dela contam na ocupação. O recomendado é no máximo 40% da seção.</p>' +
+          '<label for="pl-secao">Seção da calha (largura × altura, mm)</label><select id="pl-secao"><option value="100x50">100 × 50</option><option value="200x50">200 × 50</option><option value="300x75">300 × 75</option></select>' +
+          '<label for="pl-cx1">Início: x (m)</label><input type="number" id="pl-cx1" step="0.1"><label for="pl-cy1">y (m)</label><input type="number" id="pl-cy1" step="0.1"><label for="pl-cx2">Fim: x (m)</label><input type="number" id="pl-cx2" step="0.1"><label for="pl-cy2">y (m)</label><input type="number" id="pl-cy2" step="0.1">' +
+          '<div class="linha"><button type="button" id="pl-calha-add">Adicionar calha pelos números</button><button type="button" id="pl-calha-clq">Traçar calha com 2 cliques</button></div>' +
+          '<label for="pl-calha">Calha</label><select id="pl-calha"></select> <button type="button" id="pl-calha-rm">Remover calha</button><div id="pl-calhas"></div></details>' +
+          '<details><summary>Identificação, norma e conferência</summary><label for="pl-norma">Norma de referência</label><select id="pl-norma"><option value="nbr">ABNT NBR 14565</option><option value="tia">ANSI/TIA-568</option></select><p class="suave" id="pl-normatxt"></p>' +
+          '<div class="linha"><button type="button" id="pl-ger">Gerar identificação dos cabos</button></div><label for="pl-rot">Rótulo do cabo escolhido acima (igual nas duas pontas)</label><input type="text" id="pl-rot" maxlength="12"> <button type="button" id="pl-rot-ok">Guardar rótulo</button>' +
+          '<div class="linha"><button type="button" id="pl-conf">Conferir o projeto</button></div><ul id="pl-confl" class="sem-marcador"></ul></details>' +
+          '<details><summary>Lista de materiais e preço aproximado</summary><div class="linha"><button type="button" id="pl-lista-b">Gerar lista</button><button type="button" id="pl-lista-csv">Baixar planilha (CSV)</button></div><div id="pl-lista"></div></details>' +
           '<p id="pl-res" role="status" aria-live="polite"></p><details><summary>Tabela da planta (texto)</summary><div id="pl-tabela"></div></details>';
+        ui.querySelector('#pl-norma').value = p.norma || 'nbr';
+        ui.querySelector('#pl-normatxt').textContent = 'Termos: ' + BC.materiais.NORMAS[p.norma || 'nbr'].termos + '. Os limites usados são os mesmos nas duas: 90 m permanente, 10 m de cordões, 100 m no total.';
         ui.querySelector('#pl-desc').textContent = (BC.plantas.modelos[p.modelo] || {}).descricao || (p.fundo ? 'Planta real importada.' : '');
         ligar();
       }
@@ -118,6 +138,9 @@
         si.innerHTML = modelo.projeto.dispositivos.map(function (dv) { return '<option value="d:' + esc(dv.id) + '">' + esc(dv.nome) + '</option>'; }).join('') + (p.infra || []).map(function (it) { return '<option value="i:' + esc(it.id) + '">' + esc(it.nome) + '</option>'; }).join('');
         sc.innerHTML = modelo.projeto.cabos.map(function (c) { return '<option value="' + esc(c.id) + '">' + esc(d(c.a[0]).nome + ' ⇄ ' + d(c.b[0]).nome + ' (' + c.comprimento + ' m)') + '</option>'; }).join('');
         if (sel && si.querySelector('option[value="' + sel + '"]')) si.value = sel; else if (v1) si.value = v1; if (v2) sc.value = v2;
+        var sk = ui.querySelector('#pl-calha'); if (sk) { var vk = sk.value; sk.innerHTML = (p.calhas || []).map(function (ca) { return '<option value="' + esc(ca.id) + '">' + esc(ca.nome + ' (' + ca.secao + ')') + '</option>'; }).join(''); if (vk) sk.value = vk; }
+        var cl = ui.querySelector('#pl-calhas'); if (cl) cl.innerHTML = (p.calhas || []).length ? '<table class="med"><thead><tr><th scope="col">Calha</th><th scope="col">Seção (mm)</th><th scope="col">Cabos</th><th scope="col">Ocupação</th><th scope="col">Situação</th></tr></thead><tbody>' + BC.materiais.usoCalhas(p, modelo.projeto).map(function (u) { return '<tr><td>' + esc(u.calha.nome) + '</td><td>' + u.calha.secao + '</td><td>' + u.cabos.length + '</td><td>' + (u.pct * 100).toFixed(0) + '%</td><td>' + (u.status === 'excedido' ? '✕ cheia (passa de 40%)' : u.status === 'atenção' ? '⚠ quase no limite' : '✓ ok') + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="suave">Nenhuma calha. Adicione uma para ver a ocupação.</p>';
+        var pr = ui.querySelector('#pl-rot'); if (pr && sc.value) { var pcx = p.cabos[sc.value]; pr.value = pcx && pcx.rotulo ? pcx.rotulo : ''; }
         mostrarPos();
       }
       function itemPos(chave) { var p = P(); if (!chave) return null; var t = chave.split(':'), id = t.slice(1).join(':'); if (t[0] === 'd') return p.pos[id] || null; return (p.infra || []).filter(function (x) { return x.id === id; })[0] || null; }
@@ -132,6 +155,10 @@
       }
       function medir(c, caminho, modoC, folga, cordoes) { var pts = pontosDoCabo(c, caminho), A = d(c.a[0]), B = d(c.b[0]); return BC.plantas.comprimento(pts, { peDireito: P().peDireito, modo: modoC, folga: folga, cordoes: cordoes, alturaA: BC.plantas.alturaDe(A.tipo), alturaB: BC.plantas.alturaDe(B.tipo) }); }
 
+      function novaCalha(x1, y1, x2, y2) {
+        var pl = P(); modelo.iniciarMovimento(); pl.seq = (pl.seq || 0) + 1; pl.calhas = pl.calhas || []; var ca = { id: 'c' + pl.seq, nome: 'Calha ' + (pl.calhas.length + 1), x1: r1(x1), y1: r1(y1), x2: r1(x2), y2: r1(y2), secao: ui.querySelector('#pl-secao').value };
+        pl.calhas.push(ca); modelo.definirPlanta(null, true); render(); msg(ca.nome + ' (' + ca.secao + ' mm) com ' + fm(Math.hypot(x2 - x1, y2 - y1)) + '.');
+      }
       function ligar() {
         var q = function (i) { return ui.querySelector(i); }, p = P();
         q('#pl-usar').addEventListener('click', function () { var novo = BC.plantas.novaPlanta(q('#pl-modelo').value), at = P(); novo.pos = at.pos; novo.infra = at.infra; novo.cabos = at.cabos; novo.seq = at.seq; modelo.definirPlanta(novo); montarUI(); ajustar(); render(); msg('Planta trocada. Equipamentos e cabos foram mantidos.'); });
@@ -155,6 +182,17 @@
         q('#pl-concluir').addEventListener('click', concluir);
         q('#pl-cancelar').addEventListener('click', fimTraco);
         q('#pl-limpar').addEventListener('click', function () { var id = q('#pl-cabo').value, pl = P(); if (!id || !pl.cabos[id]) { msg('Este cabo não tem caminho traçado.'); return; } modelo.iniciarMovimento(); delete pl.cabos[id]; modelo.definirPlanta(null, true); render(); msg('Caminho apagado. O comprimento do cabo na vista Lógica continua como estava.'); });
+        q('#pl-norma').addEventListener('change', function () { modelo.iniciarMovimento(); P().norma = q('#pl-norma').value; modelo.definirPlanta(null, true); q('#pl-normatxt').textContent = 'Termos: ' + BC.materiais.NORMAS[P().norma].termos + '. Os limites usados são os mesmos nas duas: 90 m permanente, 10 m de cordões, 100 m no total.'; msg('Norma de referência: ' + BC.materiais.NORMAS[P().norma].nome + '.'); });
+        q('#pl-calha-add').addEventListener('click', function () { var v = ['#pl-cx1', '#pl-cy1', '#pl-cx2', '#pl-cy2'].map(function (i) { return parseFloat(q(i).value); }); if (v.some(isNaN) || (v[0] === v[2] && v[1] === v[3])) { msg('Escreva início e fim da calha (x e y em metros), em pontos diferentes.'); return; } novaCalha(v[0], v[1], v[2], v[3]); });
+        q('#pl-calha-clq').addEventListener('click', function () { modo = 'calha'; calib = { p: [] }; msg('Clique no início da calha e depois no fim.'); });
+        q('#pl-calha-rm').addEventListener('click', function () { var id = q('#pl-calha').value, pl = P(); if (!id) { msg('Não há calha para remover.'); return; } modelo.iniciarMovimento(); pl.calhas = pl.calhas.filter(function (z) { return z.id !== id; }); modelo.definirPlanta(null, true); render(); msg('Calha removida.'); });
+        q('#pl-ger').addEventListener('click', function () { modelo.iniciarMovimento(); BC.materiais.gerarRotulos(P(), modelo.projeto); modelo.definirPlanta(null, true); render(); msg('Identificação gerada: ' + modelo.projeto.cabos.filter(function (c) { return P().cabos[c.id]; }).map(function (c) { return P().cabos[c.id].rotulo; }).join(', ') + '.'); });
+        q('#pl-cabo').addEventListener('change', function () { var pc = P().cabos[q('#pl-cabo').value]; q('#pl-rot').value = pc && pc.rotulo ? pc.rotulo : ''; });
+        q('#pl-rot-ok').addEventListener('click', function () { var id = q('#pl-cabo').value, pc = P().cabos[id]; if (!pc) { msg('Trace o caminho deste cabo antes de identificá-lo.'); return; } modelo.iniciarMovimento(); pc.rotulo = q('#pl-rot').value.trim().slice(0, 12); modelo.definirPlanta(null, true); render(); msg('Rótulo guardado: ' + (pc.rotulo || '(vazio)') + '.'); });
+        q('#pl-conf').addEventListener('click', function () { var r = BC.materiais.conferir(P(), modelo.projeto, P().norma); q('#pl-confl').innerHTML = r.length ? r.map(function (x) { return '<li>' + (x.ok ? '✓ ' : '✕ ') + esc(x.msg) + '</li>'; }).join('') : '<li class="suave">Nada para conferir ainda: trace pelo menos um cabo.</li>'; var ruins = r.filter(function (x) { return !x.ok; }).length; ctx.aviso(ruins ? ruins + ' problema(s) encontrado(s).' : 'Tudo certo na conferência.'); });
+        function lista() { var L = BC.materiais.lista(P(), modelo.projeto, BC.precos); q('#pl-lista').innerHTML = '<p class="suave">' + esc(BC.precos.aviso) + ' Tabela de ' + esc(BC.precos.semestre) + ' (' + esc(BC.precos.data) + ').</p><table class="med"><thead><tr><th scope="col">Item</th><th scope="col">Qtd.</th><th scope="col">Un.</th><th scope="col">Preço (R$)</th><th scope="col">Total (R$)</th></tr></thead><tbody>' + L.linhas.map(function (x) { return '<tr><td>' + esc(x.item) + '</td><td>' + x.qtd + '</td><td>' + esc(x.unidade) + '</td><td>' + x.preco.toFixed(2).replace('.', ',') + '</td><td>' + x.total.toFixed(2).replace('.', ',') + '</td></tr>'; }).join('') + '<tr><th scope="row" colspan="4">Total estimado</th><td><strong>' + L.total.toFixed(2).replace('.', ',') + '</strong></td></tr></tbody></table>' + L.aviso.map(function (a) { return '<p class="alerta">' + esc(a) + '</p>'; }).join(''); return L; }
+        q('#pl-lista-b').addEventListener('click', function () { var L = lista(); ctx.aviso('Lista gerada: ' + L.linhas.length + ' itens, total estimado R$ ' + L.total.toFixed(2).replace('.', ',') + '.'); });
+        q('#pl-lista-csv').addEventListener('click', function () { var L = lista(), a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([BC.materiais.csv(L)], { type: 'text/csv;charset=utf-8' })); a.download = 'lista-de-materiais.csv'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000); ctx.aviso('Planilha baixada.'); });
         tabelaTexto(); preencherSelects();
       }
       function fimTraco() { trace = null; if (modo === 'tracar') modo = null; ['#pl-concluir', '#pl-cancelar', '#pl-addpt'].forEach(function (i) { var e = ui.querySelector(i); if (e) e.disabled = true; }); render(); }
@@ -195,7 +233,7 @@
       svg.addEventListener('pointerdown', function (ev) {
         if (ev.button !== 0) return;
         var alvo = ev.target.closest && ev.target.closest('[data-pid]'), m = tela(ev);
-        if (alvo && modo !== 'tracar' && modo !== 'calibrar') {
+        if (alvo && modo !== 'tracar' && modo !== 'calibrar' && modo !== 'calha') {
           var ch = alvo.getAttribute('data-pid'), it = itemPos(ch); sel = ch; arraste = { ch: ch, dx: it.x - m.x, dy: it.y - m.y, mov: false, ini: { x: ev.clientX, y: ev.clientY } };
         } else arraste = { pan: true, ini: { x: ev.clientX, y: ev.clientY }, view: JSON.parse(JSON.stringify(view)), m: m, mov: false };
         try { svg.setPointerCapture(ev.pointerId); } catch (e) { /* ok */ }
@@ -212,6 +250,7 @@
         if (a.pan && !a.mov) {
           var m = tela(ev), l = limites(m);
           if (modo === 'tracar' && trace) { trace.pontos.push({ x: r1(l.x), y: r1(l.y) }); render(); ctx.aviso(trace.pontos.length + ' ponto(s) no caminho.'); }
+          else if (modo === 'calha' && calib) { calib.p.push({ x: r1(l.x), y: r1(l.y) }); prever(); if (calib.p.length === 2) { var a1 = calib.p[0], a2 = calib.p[1]; modo = null; calib = null; prever(); if (a1.x === a2.x && a1.y === a2.y) msg('Os dois pontos são iguais. Tente de novo.'); else novaCalha(a1.x, a1.y, a2.x, a2.y); } else ctx.aviso('Clique no fim da calha.'); }
           else if (modo === 'calibrar' && calib) { calib.p.push({ x: m.x, y: m.y }); prever(); if (calib.p.length === 2) { ui.querySelector('#pl-calform').hidden = false; ui.querySelector('#pl-dist').focus(); msg('Agora escreva a distância real entre os dois pontos e aplique a escala.'); } else msg('Clique no segundo ponto.'); }
           else { sel = null; render(); }
         } else if (!a.pan && a.mov) { modelo.definirPlanta(null, true); depoisDeMover(a.ch); }
@@ -230,7 +269,7 @@
       document.addEventListener('keydown', function (ev) { if (!ativo || !trace) return; if (ev.key === 'Escape') { ev.preventDefault(); fimTraco(); ctx.aviso('Traçado cancelado'); } });
 
       function entrar() {
-        if (ativo) return; if (!P()) modelo.definirPlanta(BC.plantas.novaPlanta('sala'));
+        if (ativo) return; if (!P()) modelo.definirPlanta(BC.plantas.novaPlanta('sala')); if (!P().calhas) P().calhas = []; if (!P().norma) P().norma = 'nbr';
         ativo = true; ui.hidden = false; area.classList.add('em-planta'); ctx.corpo.classList.add('com-planta'); montarUI(); ajustar(); render();
         ctx.aviso('Vista Planta: ' + (BC.plantas.modelos[P().modelo] ? BC.plantas.modelos[P().modelo].nome : 'planta importada') + '.');
       }
