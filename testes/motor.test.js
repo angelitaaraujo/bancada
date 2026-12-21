@@ -6,6 +6,8 @@ require('../js/catalogo.js');
 require('../js/icones.js');
 require('../js/ip.js');
 require('../js/enderecos.js');
+require('../js/ip6.js');
+require('../js/enderecamento.js');
 require('../js/modelo.js');
 require('../js/motor.js');
 require('../js/verificacoes.js');
@@ -262,4 +264,25 @@ t('ip.js: máscara, rede e conferência', function () {
   var I = BC.ip; assert.strictEqual(I.lerPrefixo('255.255.255.0'), 24); assert.strictEqual(I.lerPrefixo('/26'), 26); assert.strictEqual(I.lerPrefixo('255.0.255.0'), null);
   assert(I.mesmaRede('10.0.0.5', 24, '10.0.0.200')); assert(!I.mesmaRede('10.0.0.5', 25, '10.0.0.200')); assert.strictEqual(I.mascaraTexto(20), '255.255.240.0');
   assert(I.conferir('10.0.0.0', 24)); assert(I.conferir('10.0.0.255', 24)); assert(!I.conferir('10.0.0.1', 24)); assert(I.conferir('300.1.1.1', 24)); });
+t('ip6.js: leitura, compressão e rede', function () {
+  var I = BC.ip6; assert.strictEqual(I.paraTexto(I.paraNum('2001:0db8:0000:0000:0000:0000:0000:0001')), '2001:db8::1'); assert.strictEqual(I.paraTexto(I.paraNum('::')), '::');
+  assert.strictEqual(I.paraTexto(I.paraNum('fe80::1:0:0:2')), 'fe80::1:0:0:2'); assert(!I.valido('2001:db8::1::2')); assert(!I.valido('12345::1')); assert(I.valido('1:2:3:4:5:6:7:8'));
+  assert.strictEqual(I.paraTexto(I.rede(I.paraNum('2001:db8:1:2:3:4:5:6'), 64)), '2001:db8:1:2::'); });
+t('enderecamento: bloco por aluno é estável e distinto', function () {
+  var E = BC.enderecamento, a = E.bloco('2024001', 'ativ1'), b = E.bloco('2024001', 'ativ1'), c = E.bloco('2024002', 'ativ1'), d = E.bloco('2024001', 'ativ2');
+  assert.deepStrictEqual(a, b); assert.notStrictEqual(a.v4, c.v4); assert.notStrictEqual(a.v4, d.v4); assert(/^10\.\d+\.\d+\.0\/24$/.test(a.v4)); assert(/^2001:db8:[0-9a-f]+::\/48$/.test(a.v6));
+  assert(E.bloco('', 'x').generico); });
+t('enderecamento: conferência de sub-redes', function () {
+  var E = BC.enderecamento, blk = { v4: '10.5.6.0/24', v6: '2001:db8:abc::/48' };
+  assert.strictEqual(E.prefixoMinimo4(50), 26); assert.strictEqual(E.prefixoMinimo4(2), 30); assert.strictEqual(E.capacidade4(26), 62);
+  var bom = { sub: [{ nome: 'Vendas', hosts: 50, v4: '10.5.6.0/26', v6: '2001:db8:abc:1::/64' }, { nome: 'TI', hosts: 20, v4: '10.5.6.64/27', v6: '2001:db8:abc:2::/64' }] };
+  assert(E.tudoOk(E.conferir(bom, blk)));
+  var r = E.conferir({ sub: [{ nome: 'A', hosts: 50, v4: '10.5.6.0/27' }] }, blk); assert(!E.tudoOk(r)); assert(/comporta 30/.test(r[0].msg));
+  r = E.conferir({ sub: [{ nome: 'A', hosts: 10, v4: '10.5.6.0/26' }, { nome: 'B', hosts: 10, v4: '10.5.6.32/27' }] }, blk); assert(r.some(function (x) { return /sobrep/.test(x.msg); }));
+  r = E.conferir({ sub: [{ nome: 'A', hosts: 10, v4: '10.5.7.0/26' }] }, blk); assert(r.some(function (x) { return /fora do seu bloco/.test(x.msg); }));
+  r = E.conferir({ sub: [{ nome: 'A', hosts: 10, v4: '10.5.6.10/26' }] }, blk); assert(r.some(function (x) { return /deveria ser 10\.5\.6\.0/.test(x.msg); }));
+  r = E.conferir({ sub: [{ nome: 'A', hosts: 10, v4: '10.5.6.0/26', v6: '2001:db8:abc:1::/60' }] }, blk); assert(r.some(function (x) { return /\/64/.test(x.msg); }));
+  var x = duasRedes(); BC.enderecos.automatico(x.m.projeto); x.m.dispositivo(x.a.id).config.gateway = '192.168.2.1';
+  r = E.conferir({ sub: [{ nome: 'L1', hosts: 5, v4: '192.168.1.0/24' }, { nome: 'L2', hosts: 5, v4: '192.168.2.0/24' }] }, { v4: '192.168.0.0/16', v6: '2001:db8::/48' }, x.m.projeto);
+  assert(r.some(function (y) { return /gateway/.test(y.msg); })); });
 Promise.all(pend).then(function () { console.log(ok + ' testes passaram'); });

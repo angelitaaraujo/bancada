@@ -208,3 +208,13 @@ table.med th, table.med td { border: 1px solid var(--borda); padding: .25rem .4r
 #medicoes select, #comparar select, #envios select { min-height: 44px; }
 .alca::before { inset: 0 -17px; } .alca-h::before { inset: -17px 0; }
 .rodape:not(.colapsado) { min-height: min(var(--ar, 260px), 110px); }
+
+/* Janela Endereçamento */
+#end-jan { width: min(720px, calc(100vw - 1.2rem)); }
+.tabela-end { width: 100%; border-collapse: collapse; font-size: .85rem; }
+.tabela-end th { text-align: left; font-weight: 600; padding: .2rem; }
+.tabela-end td { padding: .15rem; }
+.tabela-end input { width: 100%; min-height: 44px; box-sizing: border-box; }
+.tabela-end button { min-height: 44px; }
+#end-res { list-style: none; padding: 0; }
+@media (max-width: 700px) { .tabela-end, .tabela-end thead, .tabela-end tbody, .tabela-end tr, .tabela-end td { display: block; } .tabela-end thead { position: absolute; left: -9999px; } .tabela-end tr { border: 1px solid var(--borda); border-radius: 8px; margin: .4rem 0; padding: .3rem; } }

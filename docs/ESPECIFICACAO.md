@@ -316,3 +316,10 @@ Painel **Acessibilidade** (botão fixo no cabeçalho, atalho Alt+A). Preferênci
 - Roteador: rotas conectadas + manuais + (se não manual) automáticas; escolhe o prefixo mais longo; TTL.
 - Motivos de descarte: sem endereço IP, destino sem endereço IP, sem gateway, ARP sem resposta, sem rota.
 - API: `tabelaARP`, `tabelaRotas`, `modoIP`; `BC.ip` (conversões, `conferir`), `BC.enderecos.automatico`.
+
+## 17. Projeto de endereçamento (L14)
+
+- `projeto.enderecamento = { sub: [{ nome, hosts, v4: "10.1.2.0/26", v6: "2001:db8:1:1::/64" }] }`.
+- Bloco do aluno: `BC.enderecamento.bloco(matricula, atividadeId)` (hash estável; o corretor recalcula). Sem matrícula: 10.0.0.0/24 e 2001:db8::/48.
+- Verificação `enderecamento`: o plano confere (formato, rede alinhada, dentro do bloco, tamanho, sem sobreposição, IPv6 /64, IPs e gateways do projeto dentro do plano).
+- O motor ainda não encaminha IPv6 (L15).
