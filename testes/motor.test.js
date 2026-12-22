@@ -12,6 +12,7 @@ require('../js/plantas.js');
 require('../js/precos.js');
 require('../js/materiais.js');
 require('../js/enderecamento.js');
+require('../js/roteamento.js');
 require('../js/modelo.js');
 require('../js/motor.js');
 require('../js/verificacoes.js');
@@ -467,4 +468,30 @@ t('L24 traceroute: cada roteador revela seu IP e o destino fecha; sem rota o ras
   assert.strictEqual(tr[1].ip, '10.0.1.1'); assert.strictEqual(tr[2].ip, '10.0.2.2'); assert.strictEqual(tr[3].ip, '10.0.3.2'); assert.strictEqual(tr[4].ip, '10.0.4.10'); assert(tr[4].fim && !tr[3].fim); assert(tr[2].rtt > tr[1].rtt);
   assert(!f.perdas['TTL expirado'], JSON.stringify(f.perdas));
   var g = rodar(traceRede(true)).medicoes().fluxos.tr; assert.strictEqual(Object.keys(g.trace).length, 2, JSON.stringify(g.trace)); assert(g.perdas['sem rota'] >= 1); });
+t('L25 roteamento: Dijkstra do livro, vetor de distância com e sem horizonte, OSPF', function () {
+  var R = BC.roteamento, g = R.exemplo(), d = R.dijkstra(g, 'u');
+  assert.strictEqual(d.tabela.z.custo, 4); assert.strictEqual(d.tabela.y.custo, 2); assert.strictEqual(d.tabela.w.custo, 3); assert.strictEqual(d.tabela.v.custo, 2); assert.strictEqual(d.tabela.z.via, 'x');
+  var l = R.linha(), sem = R.vetor(l, { falha: 'B|C' }), com = R.vetor(l, { falha: 'B|C', envenenamento: true });
+  assert(sem.contagemInfinito, 'sem horizonte deve contar até o infinito'); assert(!com.contagemInfinito, 'com envenenamento deve convergir rápido');
+  assert(sem.rodadas.length > com.rodadas.length);
+  var o = R.ospf(g); assert.strictEqual(o.tabelas.u.z.custo, 4); assert.strictEqual(o.passos[o.passos.length - 1].titulo, 'SPF'); assert(o.passos.length >= 4);
+  var v = R.vetor(g); var fim = v.rodadas[v.rodadas.length - 1].tabelas; assert.strictEqual(fim.u.z.custo, '4'); });
+function trianguloOspf(proto) {
+  var m = rede(), a = m.adicionar('pc', 0, 0), b = m.adicionar('pc', 0, 0), r1 = m.adicionar('roteador', 0, 0), r2 = m.adicionar('roteador', 0, 0), r3 = m.adicionar('roteador', 0, 0);
+  m.ligar(a.id, r1.id, 'cat6', 5); m.ligar(b.id, r3.id, 'cat6', 5);
+  var lento = m.ligar(r1.id, r3.id, 'cat6', 50); m.ligar(r1.id, r2.id, 'cat6', 50); m.ligar(r2.id, r3.id, 'cat6', 50);
+  function pt(x, y, c) { var cb = m.projeto.cabos.filter(function (k) { return (k.a[0] === x.id && k.b[0] === y.id) || (k.b[0] === x.id && k.a[0] === y.id); }); cb = c ? cb[c - 1] : cb[0]; return cb.a[0] === x.id ? cb.a[1] : cb.b[1]; }
+  m.configurarPorta(a.id, 'p0', { ip: '10.1.0.10', prefixo: 24 }); m.configurarDispositivo(a.id, { gateway: '10.1.0.1' }); m.configurarPorta(b.id, 'p0', { ip: '10.3.0.10', prefixo: 24 }); m.configurarDispositivo(b.id, { gateway: '10.3.0.1' });
+  m.configurarPorta(r1.id, pt(r1, a), { ip: '10.1.0.1', prefixo: 24 }); m.configurarPorta(r3.id, pt(r3, b), { ip: '10.3.0.1', prefixo: 24 });
+  m.configurarPorta(r1.id, pt(r1, r3), { ip: '10.9.0.1', prefixo: 30 }); m.configurarPorta(r3.id, pt(r3, r1), { ip: '10.9.0.2', prefixo: 30 });
+  m.configurarPorta(r1.id, pt(r1, r2), { ip: '10.9.1.1', prefixo: 30 }); m.configurarPorta(r2.id, pt(r2, r1), { ip: '10.9.1.2', prefixo: 30 });
+  m.configurarPorta(r2.id, pt(r2, r3), { ip: '10.9.2.1', prefixo: 30 }); m.configurarPorta(r3.id, pt(r3, r2), { ip: '10.9.2.2', prefixo: 30 });
+  /* o enlace direto r1–r3 é lento (10 Mb/s): placa de 10 Mb/s nas duas pontas */
+  m.configurarPorta(r1.id, pt(r1, r3), { nic: 10e6 }); m.configurarPorta(r3.id, pt(r3, r1), { nic: 10e6 });
+  [r1, r2, r3].forEach(function (r) { m.configurarDispositivo(r.id, { protocolo: proto }); });
+  m.projeto.envios.push({ id: 'tr', tipo: 'traceroute', de: a.id, para: b.id, saltos: 8, intervalo: 0.2 });
+  return m; }
+t('L25 OSPF no motor: escolhe o caminho de menor custo (dois saltos rápidos) e não o de menos saltos', function () {
+  var f1 = rodar(trianguloOspf('saltos')).medicoes().fluxos.tr.trace, f2 = rodar(trianguloOspf('ospf')).medicoes().fluxos.tr.trace;
+  assert.strictEqual(Object.keys(f1).length, 3, JSON.stringify(f1)); assert.strictEqual(Object.keys(f2).length, 4, JSON.stringify(f2)); assert(f2[4].fim); });
 Promise.all(pend).then(function () { console.log(ok + ' testes passaram'); });

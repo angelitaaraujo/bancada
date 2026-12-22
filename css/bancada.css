@@ -233,3 +233,12 @@ table.med th, table.med td { border: 1px solid var(--borda); padding: .25rem .4r
 
 body.escala-predio .cat-acesso { display: none; }
 body:not(.escala-mapa) .cat-mapa { display: none; }
+
+/* Janela Roteamento passo a passo */
+#rot-jan { width: min(860px, calc(100vw - 1.2rem)); max-height: 90vh; overflow: auto; }
+#rot-jan .rot-ctl { display: flex; flex-wrap: wrap; gap: .4rem .8rem; align-items: center; margin-bottom: .5rem; }
+#rot-jan .rot-ctl select { min-height: 44px; }
+#rot-jan .rot-corpo { display: flex; flex-wrap: wrap; gap: .8rem; align-items: flex-start; }
+#rot-jan .rot-corpo > svg { flex: 1 1 320px; }
+#rot-jan .rot-tabs { display: flex; flex-wrap: wrap; gap: .5rem; }
+#rot-jan .linha button { min-height: 44px; }

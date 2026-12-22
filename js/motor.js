@@ -21,7 +21,7 @@
     function macRoteador(base, i) { var s = String(base || '02:bc:00:00:00:00').split(':'); s[2] = '01'; s[3] = ('0' + (i + 1).toString(16)).slice(-2); return s.join(':'); }
     projeto.dispositivos.forEach(function (d) {
       var t = C().dispositivo(d.tipo);
-      disp[d.id] = { id: d.id, nome: d.nome, tipo: d.tipo, comp: t.comportamento, mac: d.config.mac, portas: [], tabela: {}, gateway: d.config.gateway || '', modoRota: d.config.modoRota === 'manual' ? 'manual' : 'automatico', rotasCfg: d.config.rotas || [], rotas: [], dhcpCli: !!d.config.dhcp, dhcpSrv: d.config.servidorDhcp && d.config.servidorDhcp.ativo ? { inicio: +d.config.servidorDhcp.inicio || 100, quantidade: +d.config.servidorDhcp.quantidade || 50 } : null, leases: {}, natCfg: d.config.nat && d.config.nat.ativo ? d.config.nat : null, natTab: [], dhcpEstado: null, wanModo: d.config.wan && (d.config.wan.modo === 'dhcp' || d.config.wan.modo === 'pppoe') ? d.config.wan.modo : null, wanPorta: (d.config.wan && d.config.wan.porta) || 'p1', pppoeSrv: d.config.servidorPppoe && d.config.servidorPppoe.ativo ? { inicio: +d.config.servidorPppoe.inicio || 100, quantidade: +d.config.servidorPppoe.quantidade || 50 } : null, redir: (d.config.redirecionamentos || []).filter(function (x) { return x && x.portaExterna && x.ipInterno; }), vpn: d.config.vpn && d.config.vpn.ativo && d.config.vpn.par ? { par: String(d.config.vpn.par).trim(), redes: (d.config.vpn.redes || []).filter(function (x) { return x && IPN.valido(x.rede); }).map(function (x) { return { rede: x.rede, prefixo: +x.prefixo }; }) } : null };
+      disp[d.id] = { id: d.id, nome: d.nome, tipo: d.tipo, comp: t.comportamento, mac: d.config.mac, portas: [], tabela: {}, gateway: d.config.gateway || '', modoRota: d.config.modoRota === 'manual' ? 'manual' : 'automatico', rotasCfg: d.config.rotas || [], rotas: [], dhcpCli: !!d.config.dhcp, dhcpSrv: d.config.servidorDhcp && d.config.servidorDhcp.ativo ? { inicio: +d.config.servidorDhcp.inicio || 100, quantidade: +d.config.servidorDhcp.quantidade || 50 } : null, leases: {}, natCfg: d.config.nat && d.config.nat.ativo ? d.config.nat : null, natTab: [], dhcpEstado: null, wanModo: d.config.wan && (d.config.wan.modo === 'dhcp' || d.config.wan.modo === 'pppoe') ? d.config.wan.modo : null, wanPorta: (d.config.wan && d.config.wan.porta) || 'p1', pppoeSrv: d.config.servidorPppoe && d.config.servidorPppoe.ativo ? { inicio: +d.config.servidorPppoe.inicio || 100, quantidade: +d.config.servidorPppoe.quantidade || 50 } : null, redir: (d.config.redirecionamentos || []).filter(function (x) { return x && x.portaExterna && x.ipInterno; }), protocolo: d.config.protocolo === 'ospf' ? 'ospf' : 'saltos', vpn: d.config.vpn && d.config.vpn.ativo && d.config.vpn.par ? { par: String(d.config.vpn.par).trim(), redes: (d.config.vpn.redes || []).filter(function (x) { return x && IPN.valido(x.rede); }).map(function (x) { return { rede: x.rede, prefixo: +x.prefixo }; }) } : null };
       arp[d.id] = {};
       d.portas.forEach(function (p) {
         var port = { chave: d.id + '/' + p.id, dev: d.id, pid: p.id, nic: p.nic, fila: p.fila, fifo: [], ocupada: false, enlace: null, par: null, dom: null,
@@ -213,6 +213,34 @@
             });
           });
         }
+      });
+      /* OSPF: Dijkstra com custo = 10 Gb/s ÷ velocidade da interface (substitui as rotas automáticas por saltos). */
+      roteadores.forEach(function (r) {
+        if (r.protocolo !== 'ospf' || r.modoRota === 'manual') return;
+        function custo(p) { return p.enlace && p.enlace.taxa > 0 ? Math.max(1, Math.round(1e10 / p.enlace.taxa)) : Infinity; }
+        r.rotas = r.rotas.filter(function (x) { return x.tipo !== 'automática'; });
+        var dist = {}, via = {}, feito = {}; dist[r.id] = 0;
+        for (;;) {
+          var u = null; roteadores.forEach(function (x) { if (!feito[x.id] && dist[x.id] !== undefined && (u === null || dist[x.id] < dist[u.id])) u = x; });
+          if (!u) break; feito[u.id] = true;
+          ifs(u).forEach(function (p) {
+            roteadores.forEach(function (v) {
+              if (v === u || feito[v.id]) return;
+              var vz = ifs(v).filter(function (q) { return IPN.mesmaRede(q.ip, q.prefixo, p.ip) && q.prefixo === p.prefixo; })[0]; if (!vz) return;
+              var novo = dist[u.id] + custo(p); if (dist[v.id] === undefined || novo < dist[v.id]) { dist[v.id] = novo; via[v.id] = u === r ? { via: vz.ip, porta: p } : via[u.id]; }
+            });
+          });
+        }
+        var conhecidas = {}; r.rotas.forEach(function (x) { conhecidas[x.rede + '/' + x.prefixo] = { c: 0 }; });
+        roteadores.forEach(function (v) {
+          if (v === r || dist[v.id] === undefined) return;
+          ifs(v).forEach(function (q) {
+            var rede = IPN.paraTexto(IPN.rede(q.ip, q.prefixo)), k = rede + '/' + q.prefixo, total = dist[v.id] + custo(q), ex = conhecidas[k];
+            if (ex && (ex.c === 0 || ex.c <= total)) return;
+            if (ex) r.rotas = r.rotas.filter(function (x) { return !(x.rede === rede && x.prefixo === q.prefixo && x.tipo === 'automática'); });
+            conhecidas[k] = { c: total }; r.rotas.push({ rede: rede, prefixo: q.prefixo, via: via[v.id].via, porta: via[v.id].porta, tipo: 'automática (OSPF, custo ' + total + ')' });
+          });
+        });
       });
     })();
     function portaIP(d) { return d.portas.filter(function (p) { return p.enlace && p.ip && IPN.valido(p.ip); })[0] || null; }
