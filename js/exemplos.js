@@ -135,6 +135,23 @@
         m.definirFalhas([{ t: 3, alvo: 'cabo', id: enl.R2R4.id, estado: 'cai' }]);
         return fim(m);
       } },
+    { id: 'bgp-transito', nome: 'BGP: política de trânsito (cliente, par e provedor)', nivel: 'Graduação',
+      descricao: 'O AS10 (A) é cliente de dois provedores, AS20 (P) e AS30 (Q), que são pares entre si. O traceroute do PC de Q até o servidor de P vai direto Q → P. Exercício: abra o roteador A (seção BGP) e APAGUE as relações de P e Q (deixe "sem relação"). A passa a repassar as rotas de um provedor ao outro e Q prefere o caminho por A (cliente, preferência 200): o cliente virou trânsito grátis! Recoloque "provedor" e o desvio some. Veja também no botão BGP.',
+      montar: function () {
+        var m = nova('BGP: política de trânsito'), A = m.adicionar('roteador', 560, 90), P = m.adicionar('roteador', 300, 330), Q = m.adicionar('roteador', 820, 330);
+        A.nome = 'A (AS10, cliente)'; P.nome = 'P (AS20, provedor)'; Q.nome = 'Q (AS30, provedor)';
+        var pcA = m.adicionar('pc', 560, 10), srvP = m.adicionar('servidor', 150, 440), pcQ = m.adicionar('pc', 970, 440); pcA.nome = 'PC de A'; srvP.nome = 'Servidor de P'; pcQ.nome = 'PC de Q';
+        function pt(x, y, c) { var cb = m.projeto.cabos.filter(function (k) { return k.id === c.id; })[0]; return cb.a[0] === x.id ? cb.a[1] : cb.b[1]; }
+        var cA = m.ligar(pcA.id, A.id, 'cat6', 10), cP = m.ligar(srvP.id, P.id, 'cat6', 10), cQ = m.ligar(pcQ.id, Q.id, 'cat6', 10);
+        [[A, P, '172.16.1'], [A, Q, '172.16.2'], [P, Q, '172.16.3']].forEach(function (e) { var c = m.ligar(e[0].id, e[1].id, 'fibra-mono', 3000); m.configurarPorta(e[0].id, pt(e[0], e[1], c), { ip: e[2] + '.1', prefixo: 30 }); m.configurarPorta(e[1].id, pt(e[1], e[0], c), { ip: e[2] + '.2', prefixo: 30 }); });
+        [[pcA, A, cA, '10.10.0'], [srvP, P, cP, '10.20.0'], [pcQ, Q, cQ, '10.30.0']].forEach(function (x) { m.configurarPorta(x[0].id, 'p0', { ip: x[3] + '.10', prefixo: 24 }); m.configurarDispositivo(x[0].id, { gateway: x[3] + '.1' }); m.configurarPorta(x[1].id, pt(x[1], x[0], x[2]), { ip: x[3] + '.1', prefixo: 24 }); });
+        m.configurarDispositivo(A.id, { bgp: { as: 10, redes: [{ rede: '10.10.0.0', prefixo: 24 }], vizinhos: {} } }); m.configurarDispositivo(P.id, { bgp: { as: 20, redes: [{ rede: '10.20.0.0', prefixo: 24 }], vizinhos: {} } }); m.configurarDispositivo(Q.id, { bgp: { as: 30, redes: [{ rede: '10.30.0.0', prefixo: 24 }], vizinhos: {} } });
+        var bg = function (r, v) { var c = JSON.parse(JSON.stringify(r.config.bgp)); c.vizinhos = v; m.configurarDispositivo(r.id, { bgp: c }); };
+        var a = m.dispositivo(A.id), p = m.dispositivo(P.id), q = m.dispositivo(Q.id), vA = {}, vP = {}, vQ = {}; vA[P.id] = { relacao: 'provedor' }; vA[Q.id] = { relacao: 'provedor' }; vP[A.id] = { relacao: 'cliente' }; vP[Q.id] = { relacao: 'par' }; vQ[A.id] = { relacao: 'cliente' }; vQ[P.id] = { relacao: 'par' };
+        bg(a, vA); bg(p, vP); bg(q, vQ);
+        m.adicionarEnvio({ tipo: 'traceroute', de: pcQ.id, para: srvP.id, saltos: 8, intervalo: 0.3, inicio: 1 });
+        return fim(m);
+      } },
     { id: 'hub5', nome: 'Cinco computadores num hub', nivel: 'Técnico',
       descricao: 'Cinco computadores ligados a um hub, todos mandando arquivos ao mesmo tempo. Veja as colisões (⚡) na vista Tempo. Depois, troque o hub por um switch (botão direito no hub) e rode de novo.',
       montar: function () {

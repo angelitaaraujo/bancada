@@ -3,14 +3,18 @@
   'use strict';
   var BC = raiz.BC = raiz.BC || {};
   function chave(r) { return r.rede + '/' + r.prefixo; }
+  var LP_PADRAO = { cliente: 200, par: 100, provedor: 50 };
+  function lista(v) { return Array.isArray(v) ? v : String(v || '').split(/[,;\s]+/).filter(Boolean); }
   function texto(path) { return path.length ? path.map(function (a) { return 'AS' + a; }).join(' ') : '(vazio: rede local)'; }
-  /* Melhor rota: origem local > menor AS-PATH > eBGP antes de iBGP > menor identificador do vizinho. */
+  /* Melhor rota: origem local > maior preferência local (local-pref) > menor AS-PATH > menor MED (mesmo AS vizinho) > eBGP antes de iBGP > menor identificador do vizinho. */
   function melhor(c) {
     var b = null; c.forEach(function (x) {
       if (!b) { b = x; return; }
       var xl = x.tipo === 'local', bl = b.tipo === 'local';
       if (xl !== bl) { if (xl) b = x; return; }
+      if ((x.lp || 100) !== (b.lp || 100)) { if ((x.lp || 100) > (b.lp || 100)) b = x; return; }
       if (x.aspath.length !== b.aspath.length) { if (x.aspath.length < b.aspath.length) b = x; return; }
+      if (x.aspath[0] === b.aspath[0] && (x.med || 0) !== (b.med || 0)) { if ((x.med || 0) < (b.med || 0)) b = x; return; }
       if (x.tipo !== b.tipo) { if (x.tipo === 'ebgp') b = x; return; }
       if (String(x.de) < String(b.de)) b = x;
     }); return b;
@@ -22,24 +26,29 @@
     (ent.sessoes || []).forEach(function (s) { if (caidas.indexOf(s.id) < 0 && R[s.a] && R[s.b] && R[s.a].as !== R[s.b].as) pares.push({ a: s.a, b: s.b, tipo: 'ebgp' }); });
     ids.forEach(function (a, i) { ids.slice(i + 1).forEach(function (b) { if (R[a].as === R[b].as) pares.push({ a: a, b: b, tipo: 'ibgp' }); }); });
     var viz = {}; ids.forEach(function (i) { viz[i] = []; }); pares.forEach(function (p) { viz[p.a].push({ id: p.b, tipo: p.tipo }); viz[p.b].push({ id: p.a, tipo: p.tipo }); });
-    var rib = {}, locais = {}; ids.forEach(function (i) { rib[i] = {}; locais[i] = {}; (R[i].redes || []).forEach(function (n) { var k = chave(n); locais[i][k] = { rede: n.rede, prefixo: +n.prefixo, aspath: [], de: null, tipo: 'local', borda: i }; rib[i][k] = locais[i][k]; }); });
-    var rodadas = [], anteriorAnuncios = {};
+    var rib = {}, locais = {}; ids.forEach(function (i) { rib[i] = {}; locais[i] = {}; (R[i].redes || []).forEach(function (n) { var k = chave(n); locais[i][k] = { rede: n.rede, prefixo: +n.prefixo, aspath: [], de: null, tipo: 'local', borda: i, lp: 100, med: 0, rel: null }; rib[i][k] = locais[i][k]; }); });
+    var rodadas = [], anteriorAnuncios = {}, bloqueios = [];
     function foto(titulo, textoR, updates) {
-      var t = {}; ids.forEach(function (i) { t[i] = Object.keys(rib[i]).sort().map(function (k) { var r = rib[i][k]; return { prefixo: k, aspath: texto(r.aspath), de: r.de ? nome(r.de) : '—', tipo: r.tipo === 'local' ? 'local' : r.tipo === 'ebgp' ? 'eBGP' : 'iBGP' }; }); });
+      var t = {}; ids.forEach(function (i) { t[i] = Object.keys(rib[i]).sort().map(function (k) { var r = rib[i][k]; return { prefixo: k, aspath: texto(r.aspath), lp: r.lp || 100, med: r.med || 0, rel: r.rel || '', de: r.de ? nome(r.de) : '—', tipo: r.tipo === 'local' ? 'local' : r.tipo === 'ebgp' ? 'eBGP' : 'iBGP' }; }); });
       rodadas.push({ titulo: titulo, texto: textoR, updates: updates || [], tabelas: t });
     }
     foto('Início', 'Cada roteador conhece só as redes que ele mesmo origina (comando network). Sessões eBGP ligam roteadores de AS diferentes; sessões iBGP ligam os roteadores do mesmo AS. As mensagens UPDATE vão carregar prefixo + AS-PATH (a lista de AS pelos quais o anúncio passou).');
     for (var rodada = 1; rodada <= 20; rodada++) {
       var anuncios = {}, ups = [];
+      function bloq(t) { if (bloqueios.indexOf(t) < 0) { bloqueios.push(t); ups.push('✕ ' + t); } }
       ids.forEach(function (r) {
         viz[r].forEach(function (p) {
           Object.keys(rib[r]).forEach(function (k) {
             var x = rib[r][k]; if (p.tipo === 'ibgp' && x.tipo === 'ibgp') return; /* iBGP não repassa o que aprendeu de iBGP */
-            var path = p.tipo === 'ebgp' ? [R[r].as].concat(x.aspath) : x.aspath.slice();
+            var cfg = (R[r].viz && R[r].viz[p.id]) || {}, rel = cfg.relacao || '';
+            var pre = p.tipo === 'ebgp' ? 1 + Math.max(0, Math.min(5, Math.round(+cfg.prepend) || 0)) : 0, path = []; for (var q = 0; q < pre; q++) path.push(R[r].as); path = path.concat(x.aspath);
             if (p.tipo === 'ebgp' && path.indexOf(R[p.id].as) >= 0) return; /* não anuncia de volta a quem já está no caminho */
-            var ch = r + '>' + p.id + '>' + k, sig = path.join(',');
-            anuncios[ch] = { de: r, para: p.id, tipo: p.tipo, k: k, rede: x.rede, prefixo: x.prefixo, aspath: path, borda: p.tipo === 'ebgp' ? r : x.borda, sig: sig };
-            if (anteriorAnuncios[ch] === undefined || anteriorAnuncios[ch].sig !== sig) ups.push(nome(r) + ' → ' + nome(p.id) + ' (' + (p.tipo === 'ebgp' ? 'eBGP' : 'iBGP') + '): ' + k + ' com ' + texto(path));
+            if (p.tipo === 'ebgp' && lista(cfg.negarSaida).indexOf(k) >= 0) { bloq(nome(r) + ' NÃO anuncia ' + k + ' a ' + nome(p.id) + ' (prefix-list de saída)'); return; }
+            if (p.tipo === 'ebgp' && (rel === 'par' || rel === 'provedor') && (x.rel === 'par' || x.rel === 'provedor')) { bloq(nome(r) + ' NÃO anuncia ' + k + ' a ' + nome(p.id) + ': a rota veio de um ' + x.rel + ' e ' + nome(p.id) + ' é ' + (rel === 'par' ? 'um par' : 'um provedor') + ' (ninguém paga trânsito grátis)'); return; }
+            var med = p.tipo === 'ebgp' ? (+cfg.med || 0) : (x.med || 0);
+            var ch = r + '>' + p.id + '>' + k, sig = path.join(',') + '|' + med;
+            anuncios[ch] = { de: r, para: p.id, tipo: p.tipo, k: k, rede: x.rede, prefixo: x.prefixo, aspath: path, borda: p.tipo === 'ebgp' ? r : x.borda, sig: sig, med: med, lp: x.lp, rel: x.rel };
+            if (anteriorAnuncios[ch] === undefined || anteriorAnuncios[ch].sig !== sig) ups.push(nome(r) + ' → ' + nome(p.id) + ' (' + (p.tipo === 'ebgp' ? 'eBGP' : 'iBGP') + '): ' + k + ' com ' + texto(path) + (med ? ', MED ' + med : '') + (pre > 1 ? ' [prepend ×' + (pre - 1) + ']' : ''));
           });
         });
       });
@@ -50,11 +59,14 @@
         Object.keys(anuncios).forEach(function (ch) {
           var a = anuncios[ch]; if (a.para !== i) return;
           if (a.aspath.indexOf(R[i].as) >= 0) return; /* laço: o próprio AS já está no caminho */
-          (cand[a.k] = cand[a.k] || []).push({ rede: a.rede, prefixo: a.prefixo, aspath: a.aspath, de: a.de, tipo: a.tipo, borda: a.tipo === 'ebgp' ? i : a.borda });
+          var ci = (a.tipo === 'ebgp' && R[i].viz && R[i].viz[a.de]) || {}, relIn = a.tipo === 'ebgp' ? (ci.relacao || '') : (a.rel || '');
+          if (a.tipo === 'ebgp' && lista(ci.negarEntrada).indexOf(a.k) >= 0) { if (bloqueios.indexOf(nome(i) + ' rejeita ' + a.k + ' de ' + nome(a.de)) < 0) { bloqueios.push(nome(i) + ' rejeita ' + a.k + ' de ' + nome(a.de)); ups.push('✕ ' + nome(i) + ' REJEITA ' + a.k + ' vindo de ' + nome(a.de) + ' (prefix-list de entrada)'); } return; }
+          var lp = a.tipo === 'ebgp' ? (ci.lp !== undefined && ci.lp !== '' && !isNaN(+ci.lp) ? +ci.lp : (LP_PADRAO[relIn] || 100)) : (a.lp || 100);
+          (cand[a.k] = cand[a.k] || []).push({ rede: a.rede, prefixo: a.prefixo, aspath: a.aspath, de: a.de, tipo: a.tipo, borda: a.tipo === 'ebgp' ? i : a.borda, lp: lp, med: a.med || 0, rel: relIn });
         });
         novo[i] = {}; Object.keys(cand).forEach(function (k) { novo[i][k] = melhor(cand[k]); });
         Object.keys(novo[i]).concat(Object.keys(rib[i])).forEach(function (k) {
-          var a = rib[i][k], b = novo[i][k]; if ((a && a.aspath.join(',') + a.de + a.tipo) === (b && b.aspath.join(',') + b.de + b.tipo)) return;
+          var a = rib[i][k], b = novo[i][k]; if ((a && a.aspath.join(',') + a.de + a.tipo + a.lp + a.med) === (b && b.aspath.join(',') + b.de + b.tipo + b.lp + b.med)) return;
           if (mudou.indexOf(nome(i) + k) < 0) mudou.push(nome(i) + k);
         });
       });

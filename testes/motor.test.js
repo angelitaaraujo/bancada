@@ -522,4 +522,23 @@ t('L26 BGP no motor: o tráfego segue o AS-PATH mais curto e muda quando o enlac
   var s2 = rodar(bgpRede(3), 30), t1 = s2.medicoes().fluxos.tr.trace, t2 = s2.medicoes().fluxos.tr2.trace;
   assert.strictEqual(t1[2].ip, '172.16.12.2'); assert.strictEqual(Object.keys(t2).length, 5, JSON.stringify(t2)); assert.strictEqual(t2[2].ip, '172.16.13.2');
   assert(sim.tabelaRotas(bgpRede(0).projeto.dispositivos[2].id) !== undefined); });
+t('L27 BGP políticas: valley-free, local-pref, MED, prepend e prefix-list', function () {
+  var B = BC.bgp;
+  function tri(comRegra) {
+    var viz = { Q: { P: { relacao: 'par' }, A: { relacao: 'cliente' } }, P: { Q: { relacao: 'par' }, A: { relacao: 'cliente' } }, A: comRegra ? { P: { relacao: 'provedor' }, Q: { relacao: 'provedor' } } : {} };
+    return { roteadores: [{ id: 'A', nome: 'A', as: 10, redes: [], viz: viz.A }, { id: 'P', nome: 'P', as: 20, redes: [{ rede: '10.20.0.0', prefixo: 24 }], viz: viz.P }, { id: 'Q', nome: 'Q', as: 30, redes: [], viz: viz.Q }],
+      sessoes: [{ id: 'A|P', a: 'A', b: 'P' }, { id: 'A|Q', a: 'A', b: 'Q' }, { id: 'P|Q', a: 'P', b: 'Q' }] };
+  }
+  var vaza = B.convergir(tri(false)).rib.Q['10.20.0.0/24'], certo = B.convergir(tri(true)).rib.Q['10.20.0.0/24'];
+  assert.deepStrictEqual(vaza.aspath, [10, 20]); assert.strictEqual(vaza.lp, 200); assert.deepStrictEqual(certo.aspath, [20]); assert.strictEqual(certo.lp, 100);
+  var base = { roteadores: [{ id: 'R', as: 1, redes: [], viz: {} }, { id: 'X', as: 2, redes: [{ rede: '10.9.0.0', prefixo: 24 }], viz: {} }, { id: 'Y', as: 3, redes: [], viz: {} }, { id: 'Z', as: 4, redes: [{ rede: '10.9.0.0', prefixo: 24 }], viz: {} }],
+    sessoes: [{ id: 'R|X', a: 'R', b: 'X' }, { id: 'R|Y', a: 'R', b: 'Y' }, { id: 'Y|Z', a: 'Y', b: 'Z' }] };
+  function rodar2(mod) { var e = JSON.parse(JSON.stringify(base)); mod(e); return B.convergir(e).rib.R['10.9.0.0/24']; }
+  assert.deepStrictEqual(rodar2(function () {}).aspath, [2]);
+  assert.deepStrictEqual(rodar2(function (e) { e.roteadores[0].viz.Y = { lp: 300 }; }).aspath, [3, 4]);
+  assert.deepStrictEqual(rodar2(function (e) { e.roteadores[1].viz.R = { prepend: 3 }; }).aspath, [3, 4]);
+  assert.deepStrictEqual(rodar2(function (e) { e.roteadores[0].viz.X = { negarEntrada: ['10.9.0.0/24'] }; }).aspath, [3, 4]);
+  assert.deepStrictEqual(rodar2(function (e) { e.roteadores[1].viz.R = { negarSaida: '10.9.0.0/24' }; }).aspath, [3, 4]);
+  var med = B.convergir({ roteadores: [{ id: 'R', as: 1, redes: [], viz: {} }, { id: 'B1', as: 2, redes: [{ rede: '10.9.0.0', prefixo: 24 }], viz: { R: { med: 10 } } }, { id: 'B2', as: 2, redes: [{ rede: '10.9.0.0', prefixo: 24 }], viz: { R: { med: 5 } } }], sessoes: [{ id: 'R|B1', a: 'R', b: 'B1' }, { id: 'R|B2', a: 'R', b: 'B2' }] }).rib.R['10.9.0.0/24'];
+  assert.strictEqual(med.de, 'B2'); });
 Promise.all(pend).then(function () { console.log(ok + ' testes passaram'); });

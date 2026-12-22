@@ -70,6 +70,7 @@
       var v = d.config.vpn || {}, redes = (v.redes || []).map(function (x) { return x.rede + '/' + x.prefixo; }).join(', ');
       var bg = d.config.bgp || {}, bgr = (bg.redes || []).map(function (x) { return x.rede + '/' + x.prefixo; }).join(', ');
       pr += '<h3>BGP (sistema autônomo)</h3><p class="suave">Um AS é um conjunto de redes sob a mesma administração, com um número (ex.: 65001). Roteadores de AS diferentes que se enxergam na mesma rede abrem sessão eBGP; os do mesmo AS formam sessões iBGP. Deixe o AS vazio para não usar BGP. Em cada AS, todos os roteadores com BGP precisam ter o mesmo número.</p><label for="pn-bgp-as">Número do AS</label><input type="number" id="pn-bgp-as" min="1" max="4294967295" placeholder="65001" value="' + (bg.as || '') + '"><label for="pn-bgp-redes">Redes que este roteador anuncia (separadas por vírgula)</label><input type="text" id="pn-bgp-redes" placeholder="10.1.0.0/24" value="' + esc(bgr) + '">';
+      if (bg.as) pr += politicasBgp(d);
       return pr + '<h3>VPN (túnel pela Internet)</h3><p class="suave">A VPN fecha o pacote original dentro de outro, cifrado, e o envia pela Internet até o roteador do outro lado, que o abre. Dá uma rede privada entre filiais sem alugar um link. Cada pacote ganha cerca de 73 bytes de cabeçalho extra.</p>' +
         '<label class="linha" for="pn-vpn"><input type="checkbox" id="pn-vpn"' + (v.ativo ? ' checked' : '') + '> Ligar o túnel VPN neste roteador</label>' +
         '<label for="pn-vpn-par">IP público do roteador do outro lado</label><input type="text" id="pn-vpn-par" placeholder="198.51.100.2" value="' + esc(v.par || '') + '">' +
@@ -80,6 +81,24 @@
       var h = '<svg viewBox="-20 0 280 180" role="img" aria-label="Anel metropolitano: quatro POPs ligados em anel, cada um com roteador de borda e ligação aos clientes" width="100%" height="180"><path d="M100 40L200 90L100 140L0 90Z" fill="none" stroke="currentColor" stroke-width="3"/>';
       pops.forEach(function (p) { h += '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="14" fill="var(--painel)" stroke="currentColor" stroke-width="3"/><text x="' + p[0] + '" y="' + (p[1] + 4) + '" text-anchor="middle" font-size="9" fill="currentColor">' + p[2].slice(4) + '</text><path d="M' + p[0] + ' ' + (p[1] + (p[1] < 90 ? -14 : 14)) + 'l0 ' + (p[1] < 90 ? -10 : 10) + '" stroke="currentColor" stroke-width="2"/>'; });
       return h + '<text x="50" y="100" font-size="9" fill="currentColor">anel de fibra</text></svg>';
+    }
+    /* Vizinhos eBGP e políticas (relação comercial, local-pref, MED, prepend, prefix-lists). */
+    function politicasBgp(d) {
+      var proj = modelo.projeto, C = BC.catalogo, meu = +d.config.bgp.as, vz = d.config.bgp.vizinhos || {}, ach = {}, h = '';
+      BC.enderecos.segmentos(proj).forEach(function (s) {
+        if (!s.some(function (e) { return e.dev === d.id; })) return;
+        s.forEach(function (e) { var o = modelo.dispositivo(e.dev), t = o && C.dispositivo(o.tipo); if (o && o.id !== d.id && t && t.comportamento === 'roteador' && o.config.bgp && +o.config.bgp.as > 0 && +o.config.bgp.as !== meu) ach[o.id] = o; });
+      });
+      var ids = Object.keys(ach); if (!ids.length) return '<p class="suave">Nenhum vizinho eBGP encontrado: ligue este roteador a outro com AS diferente.</p>';
+      h += '<h4>Vizinhos e políticas</h4><p class="suave">A <strong>relação</strong> define a preferência padrão (cliente 200, par 100, provedor 50) e a regra de trânsito: o que veio de um par ou provedor não é repassado a outro par ou provedor. <strong>Preferência local</strong> manda mais que o AS-PATH. <strong>MED</strong> sugere ao vizinho qual entrada usar (menor vence). <strong>Prepend</strong> repete o seu AS para tornar o caminho menos atraente. As prefix-lists bloqueiam prefixos (separe por vírgula, ex.: 10.4.0.0/24).</p>';
+      ids.forEach(function (id) {
+        var o = ach[id], c = vz[id] || {}, f = 'pn-bv-' + id.replace(/[^a-z0-9]/gi, '');
+        h += '<fieldset class="bgp-viz"><legend>' + esc(o.nome) + ' (AS' + o.config.bgp.as + ')</legend>' +
+          '<label for="' + f + '-r">Este vizinho é meu…</label><select id="' + f + '-r" data-bgpviz="' + id + '" data-campo="relacao">' + [['', 'sem relação definida'], ['cliente', 'cliente (me paga)'], ['par', 'par (troca de tráfego)'], ['provedor', 'provedor (eu pago)']].map(function (x) { return '<option value="' + x[0] + '"' + ((c.relacao || '') === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select>' +
+          [['lp', 'Preferência local (vazio = padrão)', 'number'], ['med', 'MED enviado a ele', 'number'], ['prepend', 'Prepend (0 a 5) ao anunciar a ele', 'number'], ['negarEntrada', 'Prefix-list de ENTRADA (bloquear)', 'text'], ['negarSaida', 'Prefix-list de SAÍDA (não anunciar)', 'text']].map(function (x) {
+            return '<label for="' + f + '-' + x[0] + '">' + x[1] + '</label><input type="' + x[2] + '" id="' + f + '-' + x[0] + '" data-bgpviz="' + id + '" data-campo="' + x[0] + '" value="' + esc(Array.isArray(c[x[0]]) ? c[x[0]].join(', ') : (c[x[0]] === undefined ? '' : c[x[0]])) + '">'; }).join('') + '</fieldset>';
+      });
+      return h;
     }
     function secaoIP(d, t) {
       var comp = t ? t.comportamento : 'host', I = BC.ip;
@@ -213,7 +232,11 @@
         var as = Math.round(+$('pn-bgp-as').value) || 0, rs = $('pn-bgp-redes').value.split(/[,;]+/).map(function (x) { return x.trim(); }).filter(Boolean), redes = [], ruim = false;
         rs.forEach(function (x) { var m = /^([0-9.]+)\/(\d{1,2})$/.exec(x); if (!m || !BC.ip.valido(m[1]) || +m[2] > 32) ruim = true; else redes.push({ rede: m[1], prefixo: +m[2] }); });
         if (ruim) { ctx.aviso('Use o formato 10.1.0.0/24, separado por vírgula'); return; }
-        modelo.configurarDispositivo(d.id, { bgp: as ? { as: as, redes: redes } : null }); ctx.aviso(as ? 'BGP: AS' + as + ' guardado' : 'BGP desligado'); }
+        modelo.configurarDispositivo(d.id, { bgp: as ? Object.assign({}, d.config.bgp || {}, { as: as, redes: redes }) : null }); ctx.aviso(as ? 'BGP: AS' + as + ' guardado' : 'BGP desligado'); }
+      corpo.querySelectorAll('[data-bgpviz]').forEach(function (el) { el.addEventListener('change', function () {
+        var bg = JSON.parse(JSON.stringify(modelo.dispositivo(d.id).config.bgp || {})); bg.vizinhos = bg.vizinhos || {}; var id = el.getAttribute('data-bgpviz'), campo = el.getAttribute('data-campo'), v = bg.vizinhos[id] = bg.vizinhos[id] || {};
+        if (el.value === '') delete v[campo]; else v[campo] = (campo === 'negarEntrada' || campo === 'negarSaida' || campo === 'relacao') ? el.value : +el.value;
+        modelo.configurarDispositivo(d.id, { bgp: bg }); ctx.aviso('Política BGP guardada'); }); });
       ['pn-bgp-as', 'pn-bgp-redes'].forEach(function (i) { var e = $(i); if (e) e.addEventListener('change', guardarBgp); });
       var ab = $('pn-abre-nuvem'); if (ab) ab.addEventListener('click', function () {
         var n = $('pn-nuvem'); n.hidden = !n.hidden; ab.textContent = n.hidden ? 'Abrir a nuvem' : 'Fechar a nuvem';
