@@ -541,4 +541,21 @@ t('L27 BGP políticas: valley-free, local-pref, MED, prepend e prefix-list', fun
   assert.deepStrictEqual(rodar2(function (e) { e.roteadores[1].viz.R = { negarSaida: '10.9.0.0/24' }; }).aspath, [3, 4]);
   var med = B.convergir({ roteadores: [{ id: 'R', as: 1, redes: [], viz: {} }, { id: 'B1', as: 2, redes: [{ rede: '10.9.0.0', prefixo: 24 }], viz: { R: { med: 10 } } }, { id: 'B2', as: 2, redes: [{ rede: '10.9.0.0', prefixo: 24 }], viz: { R: { med: 5 } } }], sessoes: [{ id: 'R|B1', a: 'R', b: 'B1' }, { id: 'R|B2', a: 'R', b: 'B2' }] }).rib.R['10.9.0.0/24'];
   assert.strictEqual(med.de, 'B2'); });
+function sdnAnel(modo) {
+  var m = rede(), a = m.adicionar('pc', 0, 0), b = m.adicionar('pc', 0, 0), s1 = m.adicionar('switch-sdn', 0, 0), s2 = m.adicionar('switch-sdn', 0, 0), s3 = m.adicionar('switch-sdn', 0, 0);
+  var ca = m.ligar(a.id, s1.id, 'cat6', 10), cb = m.ligar(b.id, s3.id, 'cat6', 10), c12 = m.ligar(s1.id, s2.id, 'cat6', 10), c23 = m.ligar(s2.id, s3.id, 'cat6', 10), c13 = m.ligar(s1.id, s3.id, 'cat6', 10);
+  function pt(c, dev) { var k = m.projeto.cabos.filter(function (x) { return x.id === c.id; })[0]; return k.a[0] === dev.id ? k.a[1] : k.b[1]; }
+  m.definirSdn({ controlador: modo, latencia: 0.005 });
+  m.projeto.envios.push({ id: 'p', tipo: 'ping', de: a.id, para: b.id, repeticoes: 3, intervalo: 0.1, inicio: 0.1 });
+  return { m: m, a: a, b: b, s1: s1, s2: s2, s3: s3, p12: pt(c12, s1), p13: pt(c13, s1) }; }
+function sdnRodar(x) { var ev = [], sim = BC.motor.criar(x.m.projeto, { aoLog: function (e) { ev.push(e); } }); sim.rodarAteFim(30); return { sim: sim, ev: ev, f: sim.medicoes().fluxos.p }; }
+t('L28 SDN: sem controlador não passa nada; com controlador há packet-in, flow-mod e depois só acertos', function () {
+  var n = sdnRodar(sdnAnel('nenhum')); assert.strictEqual(n.f.entregues, 0); assert(n.f.perdas['sem regra na tabela e sem controlador (SDN)'] >= 1, JSON.stringify(n.f.perdas));
+  var x = sdnAnel('caminho'), r = sdnRodar(x); assert.strictEqual(r.f.entregues, 3, JSON.stringify(r.f.perdas)); assert(r.ev.some(function (e) { return e.ev === 'packet-in'; })); assert(r.ev.some(function (e) { return e.ev === 'flow-mod'; })); assert(r.ev.some(function (e) { return e.ev === 'sdn-acerto'; }));
+  assert(!r.ev.some(function (e) { return e.ev === 'tx' && e.onde.indexOf(x.s2.id + '/') === 0; }), 'o caminho mais curto não passa por S2');
+  var tb = r.sim.tabelaFluxos(x.s1.id); assert(tb.length >= 1 && tb[0].pacotes >= 1, JSON.stringify(tb)); });
+t('L28 SDN: uma regra manual de prioridade maior muda o caminho do fluxo (pelo S2)', function () {
+  var x = sdnAnel('caminho'); x.m.configurarDispositivo(x.s1.id, { sdn: { regras: [{ prioridade: 100, destino: x.b.id, acao: 'encaminhar', porta: x.p12 }, { prioridade: 100, destino: x.a.id, acao: 'inundar' }] } });
+  var r = sdnRodar(x); assert.strictEqual(r.f.entregues, 3, JSON.stringify(r.f.perdas)); assert(r.ev.some(function (e) { return e.ev === 'tx' && e.onde.indexOf(x.s2.id + '/') === 0; }), 'agora o tráfego passa por S2');
+  var y = sdnAnel('aprendizado'), r2 = sdnRodar(y); assert.strictEqual(r2.f.entregues, 3, JSON.stringify(r2.f.perdas)); });
 Promise.all(pend).then(function () { console.log(ok + ' testes passaram'); });

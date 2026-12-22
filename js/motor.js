@@ -21,7 +21,7 @@
     function macRoteador(base, i) { var s = String(base || '02:bc:00:00:00:00').split(':'); s[2] = '01'; s[3] = ('0' + (i + 1).toString(16)).slice(-2); return s.join(':'); }
     projeto.dispositivos.forEach(function (d) {
       var t = C().dispositivo(d.tipo);
-      disp[d.id] = { id: d.id, nome: d.nome, tipo: d.tipo, comp: t.comportamento, mac: d.config.mac, portas: [], tabela: {}, gateway: d.config.gateway || '', modoRota: d.config.modoRota === 'manual' ? 'manual' : 'automatico', rotasCfg: d.config.rotas || [], rotas: [], dhcpCli: !!d.config.dhcp, dhcpSrv: d.config.servidorDhcp && d.config.servidorDhcp.ativo ? { inicio: +d.config.servidorDhcp.inicio || 100, quantidade: +d.config.servidorDhcp.quantidade || 50 } : null, leases: {}, natCfg: d.config.nat && d.config.nat.ativo ? d.config.nat : null, natTab: [], dhcpEstado: null, wanModo: d.config.wan && (d.config.wan.modo === 'dhcp' || d.config.wan.modo === 'pppoe') ? d.config.wan.modo : null, wanPorta: (d.config.wan && d.config.wan.porta) || 'p1', pppoeSrv: d.config.servidorPppoe && d.config.servidorPppoe.ativo ? { inicio: +d.config.servidorPppoe.inicio || 100, quantidade: +d.config.servidorPppoe.quantidade || 50 } : null, redir: (d.config.redirecionamentos || []).filter(function (x) { return x && x.portaExterna && x.ipInterno; }), protocolo: d.config.protocolo === 'ospf' ? 'ospf' : 'saltos', bgpAs: d.config.bgp && +d.config.bgp.as > 0 ? +d.config.bgp.as : 0, bgpViz: (d.config.bgp && d.config.bgp.vizinhos) || {}, bgpRedes: d.config.bgp && d.config.bgp.as ? (d.config.bgp.redes || []).filter(function (x) { return x && IPN.valido(x.rede); }).map(function (x) { return { rede: IPN.paraTexto(IPN.rede(x.rede, +x.prefixo)), prefixo: +x.prefixo }; }) : [], vpn: d.config.vpn && d.config.vpn.ativo && d.config.vpn.par ? { par: String(d.config.vpn.par).trim(), redes: (d.config.vpn.redes || []).filter(function (x) { return x && IPN.valido(x.rede); }).map(function (x) { return { rede: x.rede, prefixo: +x.prefixo }; }) } : null };
+      disp[d.id] = { id: d.id, nome: d.nome, tipo: d.tipo, comp: t.comportamento, mac: d.config.mac, portas: [], tabela: {}, gateway: d.config.gateway || '', modoRota: d.config.modoRota === 'manual' ? 'manual' : 'automatico', rotasCfg: d.config.rotas || [], rotas: [], dhcpCli: !!d.config.dhcp, dhcpSrv: d.config.servidorDhcp && d.config.servidorDhcp.ativo ? { inicio: +d.config.servidorDhcp.inicio || 100, quantidade: +d.config.servidorDhcp.quantidade || 50 } : null, leases: {}, natCfg: d.config.nat && d.config.nat.ativo ? d.config.nat : null, natTab: [], dhcpEstado: null, wanModo: d.config.wan && (d.config.wan.modo === 'dhcp' || d.config.wan.modo === 'pppoe') ? d.config.wan.modo : null, wanPorta: (d.config.wan && d.config.wan.porta) || 'p1', pppoeSrv: d.config.servidorPppoe && d.config.servidorPppoe.ativo ? { inicio: +d.config.servidorPppoe.inicio || 100, quantidade: +d.config.servidorPppoe.quantidade || 50 } : null, redir: (d.config.redirecionamentos || []).filter(function (x) { return x && x.portaExterna && x.ipInterno; }), protocolo: d.config.protocolo === 'ospf' ? 'ospf' : 'saltos', sdn: t.id === 'switch-sdn' ? { regras: ((d.config.sdn && d.config.sdn.regras) || []).map(function (x) { return { fonte: 'manual', prioridade: +x.prioridade || 100, match: { destino: x.destino || '', origem: x.origem || '', proto: x.proto || '', entrada: x.entrada || '' }, acao: x.acao || 'encaminhar', porta: x.porta || '', pacotes: 0, bytes: 0 }; }), fluxos: [] } : null, bgpAs: d.config.bgp && +d.config.bgp.as > 0 ? +d.config.bgp.as : 0, bgpViz: (d.config.bgp && d.config.bgp.vizinhos) || {}, bgpRedes: d.config.bgp && d.config.bgp.as ? (d.config.bgp.redes || []).filter(function (x) { return x && IPN.valido(x.rede); }).map(function (x) { return { rede: IPN.paraTexto(IPN.rede(x.rede, +x.prefixo)), prefixo: +x.prefixo }; }) : [], vpn: d.config.vpn && d.config.vpn.ativo && d.config.vpn.par ? { par: String(d.config.vpn.par).trim(), redes: (d.config.vpn.redes || []).filter(function (x) { return x && IPN.valido(x.rede); }).map(function (x) { return { rede: x.rede, prefixo: +x.prefixo }; }) } : null };
       arp[d.id] = {};
       d.portas.forEach(function (p) {
         var port = { chave: d.id + '/' + p.id, dev: d.id, pid: p.id, nic: p.nic, fila: p.fila, fifo: [], ocupada: false, enlace: null, par: null, dom: null,
@@ -539,7 +539,66 @@
       if (d.comp === 'roteador') return q.v6 ? roteador6Recebe(d, p, q) : roteadorRecebe(d, p, q);
       hostRecebe(d, q);
     }
+    /* ---------- SDN (L28): tabela de fluxos no switch, controlador logico, packet-in / flow-mod / packet-out ---------- */
+    var ctlCfg = projeto.sdn || {}, ctlModo = ['caminho', 'aprendizado', 'nenhum'].indexOf(ctlCfg.controlador) >= 0 ? ctlCfg.controlador : 'caminho', ctlLat = +ctlCfg.latencia > 0 ? +ctlCfg.latencia : 0.005, aprendidoSdn = {}, arvoreSdn = null;
+    function donoMac(mac) { var r = null; Object.keys(portas).forEach(function (k) { if (!r && portas[k].mac === mac && disp[portas[k].dev].comp !== 'switch' && disp[portas[k].dev].comp !== 'hub') r = portas[k].dev; }); return r; }
+    function protoDe(q) { return q.proto === 'tcp' ? 'tcp' : (q.tipo === 'ping' || q.tipo === 'pong' || q.tipo === 'ttl-exc') ? 'icmp' : (q.proto === 'udp' || q.tipo === 'dados') ? 'udp' : 'outro'; }
+    function sdnCasa(r, q, p) {
+      var c = r.match || {}; if (c.destino && q.destino !== c.destino) return false; if (c.origem && q.origem !== c.origem) return false; if (c.macDst && q.l2dst !== c.macDst) return false;
+      if (c.proto && protoDe(q) !== c.proto) return false; if (c.entrada && c.entrada !== p.pid) return false; return true;
+    }
+    function sdnArvore() {
+      if (arvoreSdn) return arvoreSdn; arvoreSdn = {}; var sws = Object.keys(disp).filter(function (i) { return disp[i].sdn; }).sort(), vis = {};
+      sws.forEach(function (raiz) { if (vis[raiz]) return; vis[raiz] = 1; var fila = [raiz]; while (fila.length) { var u = fila.shift(); disp[u].portas.forEach(function (p) { if (!p.enlace || !p.par || !disp[p.par.dev].sdn || vis[p.par.dev]) return; vis[p.par.dev] = 1; arvoreSdn[p.enlace.id] = 1; fila.push(p.par.dev); }); } });
+      return arvoreSdn;
+    }
+    function sdnInundar(sw, p, q) {
+      var t = sdnArvore(); sw.portas.forEach(function (o) { if (o === p || !o.enlace) return; if (o.par && disp[o.par.dev].sdn && !t[o.enlace.id]) return; enfileirar(o, clonar(q)); });
+    }
+    function sdnAplicar(sw, p, q, acao, porta) {
+      if (acao === 'descartar') return descartar(q, 'regra de descarte (SDN)', p);
+      if (acao === 'inundar') return sdnInundar(sw, p, q);
+      var o = portas[sw.id + '/' + porta]; if (!o || !o.enlace) return descartar(q, 'a regra aponta para uma porta sem cabo', p);
+      if (o === p) return descartar(q, 'a regra devolve o quadro pela porta de entrada', p);
+      enfileirar(o, clonar(q));
+    }
+    function sdnInstalar(sw, match, porta) {
+      var ex = sw.sdn.fluxos.filter(function (f) { return JSON.stringify(f.match) === JSON.stringify(match); })[0];
+      if (ex) { ex.porta = porta; return; }
+      sw.sdn.fluxos.push({ fonte: 'controlador', prioridade: 10, match: match, acao: 'encaminhar', porta: porta, pacotes: 0, bytes: 0 });
+      log('flow-mod', { onde: sw.id, destino: match.destino || null, mac: match.macDst || null, porta: porta });
+    }
+    function caminhoSdn(deId, paraId) {
+      var ant = {}, fila = [deId]; ant[deId] = null;
+      while (fila.length) {
+        var u = fila.shift(); if (u === paraId) break;
+        if (u !== deId && disp[u].comp !== 'switch' && disp[u].comp !== 'hub') continue;
+        disp[u].portas.forEach(function (p) { if (!p.enlace || p.enlace.caido || !p.par || ant[p.par.dev] !== undefined) return; if (disp[p.par.dev].desligado) return; ant[p.par.dev] = { de: u, porta: p.pid }; fila.push(p.par.dev); });
+      }
+      if (ant[paraId] === undefined) return null; var seq = [], cur = paraId; while (ant[cur]) { seq.unshift({ dev: ant[cur].de, porta: ant[cur].porta }); cur = ant[cur].de; } return seq;
+    }
+    function sdnControlador(sw, p, q) {
+      if (disp[sw.id].desligado) return;
+      if (ctlModo === 'aprendizado') {
+        aprendidoSdn[sw.id + '|' + q.l2src] = p.pid; var dst = aprendidoSdn[sw.id + '|' + q.l2dst];
+        if (dst && dst !== p.pid) { sdnInstalar(sw, { macDst: q.l2dst }, dst); log('packet-out', { pacote: q.id, fluxo: q.fluxo, onde: sw.id, porta: dst }); return sdnAplicar(sw, p, q, 'encaminhar', dst); }
+        log('packet-out', { pacote: q.id, fluxo: q.fluxo, onde: sw.id, porta: null }); return sdnInundar(sw, p, q);
+      }
+      var dono = donoMac(q.l2dst), seq = dono ? caminhoSdn(sw.id, dono) : null;
+      if (!seq || !seq.length) return descartar(q, 'o controlador não achou caminho até o destino', p);
+      seq.forEach(function (h) { if (disp[h.dev].sdn) sdnInstalar(disp[h.dev], q.destino ? { destino: q.destino } : { macDst: q.l2dst }, h.porta); });
+      log('packet-out', { pacote: q.id, fluxo: q.fluxo, onde: sw.id, porta: seq[0].porta }); sdnAplicar(sw, p, q, 'encaminhar', seq[0].porta);
+    }
+    function sdnRecebe(sw, p, q) {
+      if (q.l2dst === BROADCAST) return sdnInundar(sw, p, q);
+      var tudo = sw.sdn.regras.concat(sw.sdn.fluxos).filter(function (r) { return sdnCasa(r, q, p); }).sort(function (a, b) { return b.prioridade - a.prioridade || (a.fonte === 'manual' ? -1 : 1); }), r = tudo[0];
+      if (r && r.acao !== 'controlador') { r.pacotes++; r.bytes += q.tamanho; log('sdn-acerto', { pacote: q.id, fluxo: q.fluxo, onde: sw.id, porta: r.porta, manual: r.fonte === 'manual' }); return sdnAplicar(sw, p, q, r.acao, r.porta); }
+      if (ctlModo === 'nenhum') return descartar(q, 'sem regra na tabela e sem controlador (SDN)', p);
+      log('packet-in', { pacote: q.id, fluxo: q.fluxo, onde: sw.id });
+      agendar(agora + ctlLat, function () { sdnControlador(sw, p, q); });
+    }
     function switchRecebe(sw, p, q) {
+      if (sw.sdn) return sdnRecebe(sw, p, q);
       var vi = vinfo(p), vid = 1, base = q;
       if (sw.vlanAtivo) {
         if (vi.modo === 'access') { if (q.vlan != null) return descartar(q, 'quadro com etiqueta em porta de acesso', p); vid = vi.id; }
@@ -839,6 +898,10 @@
       enderecosV6: function () { var o = []; Object.keys(portas).forEach(function (k) { var x = portas[k]; if (x.ip6) o.push({ dev: x.dev, porta: x.pid, ip6: x.ip6, rede: x.rede6, gateway: x.gw6 || null }); }); return o; },
       capturas: function () { return capturas; }, falhasAtivas: function () { return { cabos: enlaces.filter(function (e) { return e.caido; }).map(function (e) { return e.id; }), disp: Object.keys(disp).filter(function (i) { return disp[i].desligado; }) }; },
       tabelaNAT: function (id) { return disp[id] ? disp[id].natTab.map(function (e) { return { tipo: e.tipo || 'dinâmico', proto: e.proto, interno: e.ipInt + ':' + e.portaInt, externo: e.ipExt + ':' + e.portaExt, destino: e.ipDst + ':' + e.portaDst, pacotes: e.pacotes }; }) : []; },
+      tabelaFluxos: function (id) { var d = disp[id]; if (!d || !d.sdn) return null; var nm = function (x) { return x && disp[x] ? disp[x].nome : x; };
+        return d.sdn.regras.concat(d.sdn.fluxos).sort(function (a, b) { return b.prioridade - a.prioridade; }).map(function (r) { var c = r.match, partes = []; if (c.destino) partes.push('destino = ' + nm(c.destino)); if (c.origem) partes.push('origem = ' + nm(c.origem)); if (c.macDst) partes.push('MAC destino = ' + c.macDst); if (c.proto) partes.push('protocolo = ' + c.proto.toUpperCase()); if (c.entrada) partes.push('entra pela porta ' + (+String(c.entrada).slice(1) + 1));
+          return { prioridade: r.prioridade, fonte: r.fonte, casa: partes.join(' e ') || 'qualquer quadro', acao: r.acao === 'encaminhar' ? 'encaminhar pela porta ' + (+String(r.porta).slice(1) + 1) : r.acao === 'inundar' ? 'inundar' : r.acao === 'descartar' ? 'descartar' : 'enviar ao controlador', pacotes: r.pacotes, bytes: r.bytes }; }); },
+      modoControlador: ctlModo,
       tabelaDHCP: function (id) { var d = disp[id]; if (!d) return null; return { servidor: !!d.dhcpSrv, cliente: d.dhcpCli, estado: d.dhcpEstado, concessoes: Object.keys(d.leases).map(function (m) { return { mac: m, ip: d.leases[m].ip }; }) }; },
       get modoIP() { return ipModo; }, get modoV6() { return v6Modo; }, enlaces: enlaces, dominios: dominios
     };

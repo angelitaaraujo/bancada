@@ -5,7 +5,7 @@
   var ORCAMENTO_MS = 9, LIMITE_TREM = 40;
   var VELOCIDADES = [['auto', 'Automático'], [1e-6, '1 µs'], [1e-5, '10 µs'], [1e-4, '100 µs'], [1e-3, '1 ms'], [1e-2, '10 ms'], [1e-1, '100 ms'], [1, '1 s'], [10, '10 s'], [60, '1 min']];
   var INTERESSANTES = { descarte: 1, colisao: 1, retransmissao: 1, 'retransmissao-rapida': 1, timeout: 1, 'arquivo-concluido': 1 };
-  var NO_REGISTRO = { 'cabo-caiu': 1, 'cabo-voltou': 1, 'disp-caiu': 1, 'disp-voltou': 1, 'dhcp-discover': 1, 'dhcp-offer': 1, 'dhcp-request': 1, 'dhcp-ack': 1, 'dhcp-ok': 1, 'dhcp-falhou': 1, 'nat-nova': 1, 'nat-volta': 1, 'arp-pedido': 1, 'arp-resposta': 1, envio: 1, descarte: 1, colisao: 1, retransmissao: 1, 'retransmissao-rapida': 1, timeout: 1, 'arquivo-inicio': 1, 'arquivo-concluido': 1, pong: 1, aprendeu: 1, 'vpn-fecha': 1, 'vpn-abre': 1, 'ttl-expirou': 1, 'trace-salto': 1, 'trace-fim': 1 };
+  var NO_REGISTRO = { 'cabo-caiu': 1, 'cabo-voltou': 1, 'disp-caiu': 1, 'disp-voltou': 1, 'dhcp-discover': 1, 'dhcp-offer': 1, 'dhcp-request': 1, 'dhcp-ack': 1, 'dhcp-ok': 1, 'dhcp-falhou': 1, 'nat-nova': 1, 'nat-volta': 1, 'arp-pedido': 1, 'arp-resposta': 1, envio: 1, descarte: 1, colisao: 1, retransmissao: 1, 'retransmissao-rapida': 1, timeout: 1, 'arquivo-inicio': 1, 'arquivo-concluido': 1, pong: 1, aprendeu: 1, 'vpn-fecha': 1, 'vpn-abre': 1, 'ttl-expirou': 1, 'trace-salto': 1, 'trace-fim': 1, 'packet-in': 1, 'flow-mod': 1 };
 
   function criar(ctx) {
     var modelo = ctx.modelo, desenho = ctx.desenho, U = BC.util, P = BC.prefs, area = ctx.area, corpo = ctx.corpo;
@@ -183,6 +183,10 @@
         case 'ttl-expirou': return h + nomes[e.onde] + ' zerou o TTL da sonda ' + e.salto + ' e responde "tempo excedido" a quem enviou (traceroute)';
         case 'trace-salto': return h + 'salto ' + e.salto + ' descoberto: ' + e.ip + ' (' + nomes[e.de] + ')';
         case 'trace-fim': return h + 'salto ' + e.salto + ': o destino ' + e.ip + ' respondeu. Caminho completo';
+        case 'packet-in': return h + nomes[e.onde] + ' (SDN) não tem regra para este quadro e o envia ao controlador (packet-in)';
+        case 'flow-mod': return h + 'o controlador instala em ' + nomes[e.onde] + ' a regra "' + (e.destino ? 'destino = ' + nomes[e.destino] : 'MAC destino = ' + e.mac) + ' → porta ' + (+String(e.porta).slice(1) + 1) + '" (flow-mod)';
+        case 'packet-out': return h + 'o controlador manda ' + nomes[e.onde] + ' encaminhar o quadro retido' + (e.porta ? ' pela porta ' + (+String(e.porta).slice(1) + 1) : ' por todas as portas (inundar)') + ' (packet-out)';
+        case 'sdn-acerto': return h + nomes[e.onde] + ' encontrou uma regra' + (e.manual ? ' manual' : '') + ' e encaminhou pela porta ' + (+String(e.porta).slice(1) + 1);
         case 'aprendeu': return h + nomes[e.onde] + ' aprendeu que ' + e.mac + (e.vlan ? ' (VLAN ' + e.vlan + ')' : '') + ' está na porta ' + e.porta;
       }
       return h + e.ev;
@@ -197,7 +201,7 @@
       if (passoExp && EXPLICA[e.ev]) filaExp.push(e);
     }
     var achado = null, filaExp = [], passoExp = false, histExp = [];
-    var EXPLICA = { 'ttl-expirou': 1, 'trace-salto': 1, 'trace-fim': 1, 'vpn-fecha': 1, 'vpn-abre': 1, 'espera-meio': 1, tx: 1, colisao: 1, recuo: 1, aprendeu: 1, inundou: 1, encaminhou: 1, filtrado: 1, descarte: 1, entregue: 1, 'arp-pedido': 1, 'arp-resposta': 1, envio: 1 };
+    var EXPLICA = { 'packet-in': 1, 'flow-mod': 1, 'packet-out': 1, 'sdn-acerto': 1, 'ttl-expirou': 1, 'trace-salto': 1, 'trace-fim': 1, 'vpn-fecha': 1, 'vpn-abre': 1, 'espera-meio': 1, tx: 1, colisao: 1, recuo: 1, aprendeu: 1, inundou: 1, encaminhou: 1, filtrado: 1, descarte: 1, entregue: 1, 'arp-pedido': 1, 'arp-resposta': 1, envio: 1 };
     function tabelaTexto(id) {
       var t = sim.tabelaSwitch(id) || {}, ks = Object.keys(t);
       return ks.length ? ks.map(function (k) { return k + ' → porta ' + (+String(t[k]).slice(1) + 1); }).join('; ') : 'vazia';
@@ -342,7 +346,7 @@
       if (!ativo) return; ativo = false; tocando = false; limpar(); ui.hidden = true; ctx.corpo.classList.remove('com-tempo'); if (ctx.envios) ctx.envios.progresso(null); if (ctx.analise) { ctx.analise.fecharPacote(); ctx.analise.zerar(); } sim = null; prev = null;
     }
     function reiniciar() { if (!ativo) return; var t = alvo; proj = JSON.parse(JSON.stringify(modelo.projeto)); preparar(); criarSim(); iniciarPrevisao(); alvo = 0; }
-    return { tabelas: function (id) { return sim ? { t: sim.agora, mac: sim.tabelaSwitch(id), arp: sim.tabelaARP(id), rotas: sim.tabelaRotas(id), nat: sim.tabelaNAT(id), dhcp: sim.tabelaDHCP(id) } : null; }, entrar: entrar, sair: sair, ativo: function () { return ativo; }, reiniciar: reiniciar, estado: function () { return { tela: tela, tFim: tFim, tocando: tocando, alvo: alvo }; },
+    return { tabelas: function (id) { return sim ? { t: sim.agora, fluxos: sim.tabelaFluxos(id), mac: sim.tabelaSwitch(id), arp: sim.tabelaARP(id), rotas: sim.tabelaRotas(id), nat: sim.tabelaNAT(id), dhcp: sim.tabelaDHCP(id) } : null; }, entrar: entrar, sair: sair, ativo: function () { return ativo; }, reiniciar: reiniciar, estado: function () { return { tela: tela, tFim: tFim, tocando: tocando, alvo: alvo }; },
       _irPara: function (t) { alvo = t; }, _sim: function () { return sim; } };
   }
   BC.tempo = { criar: criar };

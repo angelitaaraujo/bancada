@@ -94,6 +94,15 @@
     { id: 'vlan-roteador', nome: 'VLAN: roteador numa porta de tronco (router-on-a-stick)', nivel: 'Técnico e Graduação',
       descricao: 'O mesmo switch, agora com um tronco até o roteador, que tem uma subinterface por VLAN. O ping entre VLANs funciona passando pelo roteador. Abra um pacote no tronco e veja a etiqueta 802.1Q.',
       montar: function () { return vlanExemplo(true); } },
+    { id: 'sdn-tres-switches', nome: 'SDN: controlador, packet-in e regra que muda o caminho', nivel: 'Graduação',
+      descricao: 'Três switches SDN em triângulo. O primeiro ping vai ao controlador (packet-in), que instala regras (flow-mod) pelo caminho mais curto: S1 → S3. Exercício: no S1, crie uma regra manual de prioridade 100 (destino = PC B, encaminhar pela porta que liga ao S2) e rode de novo: o caminho passa a ser S1 → S2 → S3, mesmo havendo um caminho mais curto. Veja a tabela de fluxos na aba Tabelas.',
+      montar: function () {
+        var m = nova('SDN: três switches'), a = m.adicionar('pc', 80, 200), b = m.adicionar('pc', 880, 200), s1 = m.adicionar('switch-sdn', 300, 200), s3 = m.adicionar('switch-sdn', 660, 200), s2 = m.adicionar('switch-sdn', 480, 380);
+        a.nome = 'PC A'; b.nome = 'PC B'; s1.nome = 'S1'; s2.nome = 'S2'; s3.nome = 'S3';
+        m.ligar(a.id, s1.id, 'cat6', 10); m.ligar(b.id, s3.id, 'cat6', 10); m.ligar(s1.id, s3.id, 'cat6', 10); m.ligar(s1.id, s2.id, 'cat6', 10); m.ligar(s2.id, s3.id, 'cat6', 10);
+        m.definirSdn({ controlador: 'caminho', latencia: 0.005 });
+        m.projeto.envios.push({ id: 'e1', tipo: 'ping', de: a.id, para: b.id, repeticoes: 4, intervalo: 0.3, inicio: 0.1 });
+        return fim(m); } },
     { id: 'angelcorp-vpn', nome: 'AngelCorp em 3 escalas: matriz e filial por VPN pela Internet', nivel: 'Técnico e Graduação',
       descricao: 'LAN (switch e computadores) → Acesso (roteador, ONT, OLT) → Mapa (roteadores do provedor e nuvem MAN). Os computadores usam endereços privados e só se falam porque os roteadores abrem um túnel VPN. Abra um pacote no meio do caminho: o endereço visível é o do túnel. Clique na nuvem MAN e abra "Abrir a nuvem".',
       montar: function () { return angelWan('vpn'); } },

@@ -100,6 +100,21 @@
       });
       return h;
     }
+    /* SDN: controlador (global do projeto) e regras manuais na tabela de fluxos do switch. */
+    function secaoSDN(d, t) {
+      if (!t || t.id !== 'switch-sdn') return '';
+      var proj = modelo.projeto, sdn = proj.sdn || { controlador: 'caminho', latencia: 0.005 }, regras = (d.config.sdn && d.config.sdn.regras) || [], C = BC.catalogo;
+      var hosts = proj.dispositivos.filter(function (x) { var tt = C.dispositivo(x.tipo); return tt && tt.comportamento === 'host'; });
+      var nm = function (id) { var x = modelo.dispositivo(id); return x ? x.nome : '?'; };
+      var op = function (lista, sel) { return lista.map(function (x) { return '<option value="' + esc(x[0]) + '"' + (String(x[0]) === String(sel) ? ' selected' : '') + '>' + esc(x[1]) + '</option>'; }).join(''); };
+      var h = '<h3>SDN: controlador e tabela de fluxos</h3><p class="suave">Este switch não decide sozinho. Ele compara cada quadro com a <strong>tabela de fluxos</strong> (regras com prioridade). Se nenhuma regra casa, manda o quadro ao <strong>controlador</strong> (packet-in), que escolhe o caminho e instala regras (flow-mod). Uma regra manual de prioridade maior (as do controlador têm 10) vence.</p>' +
+        '<label for="pn-sdn-c">Controlador do projeto</label><select id="pn-sdn-c">' + op([['caminho', 'Caminho mais curto (conhece toda a rede)'], ['aprendizado', 'Aprendizado (como um switch comum)'], ['nenhum', 'Nenhum (só as regras manuais)']], sdn.controlador) + '</select>' +
+        '<label for="pn-sdn-l">Atraso até o controlador (ms)</label><input type="number" id="pn-sdn-l" min="0.1" step="0.1" value="' + (+sdn.latencia * 1000) + '">';
+      h += '<h4>Regras manuais</h4>' + (regras.length ? '<ul class="portas">' + regras.map(function (r, i) { return '<li>Prioridade ' + (r.prioridade || 100) + ': ' + (r.destino ? 'destino ' + esc(nm(r.destino)) : '') + (r.origem ? ' origem ' + esc(nm(r.origem)) : '') + (r.proto ? ' ' + esc(String(r.proto).toUpperCase()) : '') + (!r.destino && !r.origem && !r.proto ? 'qualquer quadro' : '') + ' → ' + (r.acao === 'encaminhar' ? 'porta ' + (+String(r.porta).slice(1) + 1) : esc(r.acao)) + ' <button type="button" data-sdn-rm="' + i + '" aria-label="Remover regra ' + (i + 1) + '">Remover</button></li>'; }).join('') + '</ul>' : '<p class="suave">Nenhuma regra manual.</p>');
+      var hs = [['', 'qualquer']].concat(hosts.map(function (x) { return [x.id, x.nome]; })), pts = d.portas.map(function (x) { return [x.id, 'porta ' + (+x.id.slice(1) + 1)]; });
+      h += '<fieldset><legend>Nova regra</legend><label for="pn-sr-pri">Prioridade (maior vence)</label><input type="number" id="pn-sr-pri" min="1" max="1000" value="100"><label for="pn-sr-dst">Destino final</label><select id="pn-sr-dst">' + op(hs, '') + '</select><label for="pn-sr-org">Origem</label><select id="pn-sr-org">' + op(hs, '') + '</select><label for="pn-sr-pro">Protocolo</label><select id="pn-sr-pro">' + op([['', 'qualquer'], ['tcp', 'TCP'], ['udp', 'UDP'], ['icmp', 'ICMP (ping)']], '') + '</select><label for="pn-sr-aco">Ação</label><select id="pn-sr-aco">' + op([['encaminhar', 'encaminhar pela porta…'], ['inundar', 'inundar'], ['descartar', 'descartar'], ['controlador', 'perguntar ao controlador']], 'encaminhar') + '</select><label for="pn-sr-por">Porta de saída</label><select id="pn-sr-por">' + op(pts, '') + '</select><p><button type="button" id="pn-sr-add">Adicionar regra</button></p></fieldset>';
+      return h;
+    }
     function secaoIP(d, t) {
       var comp = t ? t.comportamento : 'host', I = BC.ip;
       if (comp === 'hub' || comp === 'switch') return '<h3>Endereço IP</h3><p class="suave">' + esc(t.nome) + ' trabalha só na camada de enlace (ou abaixo): não tem endereço IP.</p>';
@@ -124,9 +139,11 @@
       if (!tb) return '<p class="suave">As tabelas são montadas durante a simulação. Abra a vista <strong>Tempo</strong> e toque a animação: aqui aparecerão o que ' + esc(d.nome) + ' aprendeu.</p>';
       var h = '<p class="suave">Estado no tempo ' + esc(BC.util.fmtTempo(tb.t)) + '.</p>';
       if (t && t.comportamento === 'switch') { var ks = Object.keys(tb.mac || {}); h += '<h3>Tabela de endereços MAC</h3>' + (ks.length ? '<table class="med"><thead><tr><th scope="col">MAC</th><th scope="col">Porta</th></tr></thead><tbody>' + ks.map(function (k) { return '<tr><td>' + esc(k) + '</td><td>' + (+String(tb.mac[k]).slice(1) + 1) + '</td></tr>'; }).join('') + '</tbody></table>' : '<p>Ainda vazia: o switch aprende quando vê quadros passando.</p>'); }
+      if (t && t.id === 'switch-sdn') { h = h.replace(/<h3>Tabela de endereços MAC<\/h3>[\s\S]*?(?=<h3>|$)/, ''); }
       if (t && (t.comportamento === 'host' || t.comportamento === 'roteador')) {
         var as = Object.keys(tb.arp || {}); h += '<h3>Tabela ARP (IP → MAC)</h3>' + (as.length ? '<table class="med"><thead><tr><th scope="col">IP</th><th scope="col">MAC</th></tr></thead><tbody>' + as.map(function (k) { return '<tr><td>' + esc(k) + '</td><td>' + esc(tb.arp[k]) + '</td></tr>'; }).join('') + '</tbody></table>' : '<p>Ainda vazia: o ARP pergunta "quem tem este IP?" quando precisa.</p>');
       }
+      if (tb.fluxos) h += '<h3>Tabela de fluxos (SDN)</h3>' + (tb.fluxos.length ? '<table class="med"><thead><tr><th scope="col">Prior.</th><th scope="col">Quem pôs</th><th scope="col">Casa com</th><th scope="col">Ação</th><th scope="col">Pacotes</th><th scope="col">Bytes</th></tr></thead><tbody>' + tb.fluxos.map(function (r) { return '<tr><td>' + r.prioridade + '</td><td>' + (r.fonte === 'manual' ? 'professor/aluno' : 'controlador') + '</td><td>' + esc(r.casa) + '</td><td>' + esc(r.acao) + '</td><td>' + r.pacotes + '</td><td>' + r.bytes + '</td></tr>'; }).join('') + '</tbody></table>' : '<p>Vazia: o switch ainda não recebeu regras. O primeiro quadro vai ao controlador (packet-in).</p>');
       if (tb.dhcp && tb.dhcp.servidor) h += '<h3>Concessões DHCP</h3>' + (tb.dhcp.concessoes.length ? '<table class="med"><thead><tr><th scope="col">MAC do cliente</th><th scope="col">IP concedido</th></tr></thead><tbody>' + tb.dhcp.concessoes.map(function (x) { return '<tr><td>' + esc(x.mac) + '</td><td>' + esc(x.ip) + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="suave">Nenhum cliente pediu endereço ainda.</p>');
       if (tb.dhcp && tb.dhcp.cliente) h += '<h3>DHCP deste computador</h3><p>' + esc({ procurando: 'procurando um servidor (discover)', pedindo: 'pedindo o endereço oferecido (request)', ok: 'endereço recebido', falhou: 'nenhum servidor respondeu' }[tb.dhcp.estado] || 'ainda não começou') + '.</p>';
       if (tb.nat && tb.nat.length) h += '<h3>Tabela NAT</h3><table class="med"><thead><tr><th scope="col">Protocolo</th><th scope="col">Dentro (IP:porta)</th><th scope="col">Fora (IP:porta)</th><th scope="col">Destino</th><th scope="col">Pacotes</th></tr></thead><tbody>' + tb.nat.map(function (x) { return '<tr><td>' + esc(x.proto) + (x.tipo === 'redir' ? ' (porta publicada)' : '') + '</td><td>' + esc(x.interno) + '</td><td>' + esc(x.externo) + '</td><td>' + esc(x.destino) + '</td><td>' + x.pacotes + '</td></tr>'; }).join('') + '</tbody></table>';
@@ -181,7 +198,7 @@
         h += '<div role="tabpanel" aria-labelledby="aba-config"><dl><dt>Tipo</dt><dd>' + esc(t ? t.nome : d.tipo) + '</dd><dt>Camadas em que atua</dt><dd>' + (t ? t.camadas.join(', ') : '') +
           '</dd><dt>Endereço MAC</dt><dd>' + esc(d.config.mac) + '</dd></dl><p>' + esc(t ? t.dica : '') + '</p><h3>Fila de saída por porta</h3><p class="suave">Quantos pacotes cabem esperando para sair. Fila pequena perde pacotes mais cedo.</p><ul class="portas">';
         d.portas.forEach(function (pt) { h += '<li><label for="pn-fila-' + pt.id + '">Porta ' + (+pt.id.slice(1) + 1) + ': pacotes na fila</label><input type="number" id="pn-fila-' + pt.id + '" data-porta="' + pt.id + '" min="1" max="1000" value="' + pt.fila + '"></li>'; });
-        h += '</ul>' + secaoVLAN(d, t) + secaoVPN(d, t) + secaoIP(d, t) + secaoServicos(d, t) + '</div>';
+        h += '</ul>' + secaoVLAN(d, t) + secaoSDN(d, t) + secaoVPN(d, t) + secaoIP(d, t) + secaoServicos(d, t) + '</div>';
       }
       corpo.innerHTML = h; ligarDispositivo(d);
     }
@@ -227,6 +244,13 @@
         itens.forEach(function (x) { var m = /^(\d{1,4})\s*:\s*([0-9.]+)\/(\d{1,2})$/.exec(x); if (!m || +m[1] < 1 || +m[1] > 4094 || !BC.ip.valido(m[2]) || +m[3] > 32) ruim = true; else subs.push({ vlan: +m[1], ip: m[2], prefixo: +m[3] }); });
         if (ruim) { ctx.aviso('Use o formato 10:192.168.10.1/24, separando as subinterfaces por vírgula'); return; }
         modelo.configurarPorta(d.id, inp.getAttribute('data-sub'), { subs: subs }); dispositivo(modelo.dispositivo(d.id)); ctx.aviso('Subinterfaces guardadas'); }); });
+      var sc = $('pn-sdn-c'); if (sc) { sc.addEventListener('change', function () { modelo.definirSdn({ controlador: sc.value }); ctx.aviso('Controlador: ' + sc.options[sc.selectedIndex].text); }); $('pn-sdn-l').addEventListener('change', function () { modelo.definirSdn({ latencia: Math.max(0.0001, (+$('pn-sdn-l').value || 5) / 1000) }); ctx.aviso('Atraso até o controlador guardado'); }); }
+      var sa = $('pn-sr-add'); if (sa) sa.addEventListener('click', function () {
+        var dd = modelo.dispositivo(d.id), regs = ((dd.config.sdn || {}).regras || []).slice(), acao = $('pn-sr-aco').value, por = $('pn-sr-por').value;
+        if (acao === 'encaminhar' && !por) { ctx.aviso('Escolha a porta de saída da regra'); return; }
+        regs.push({ prioridade: Math.max(1, Math.min(1000, Math.round(+$('pn-sr-pri').value) || 100)), destino: $('pn-sr-dst').value, origem: $('pn-sr-org').value, proto: $('pn-sr-pro').value, acao: acao, porta: acao === 'encaminhar' ? por : '' });
+        modelo.configurarDispositivo(d.id, { sdn: { regras: regs } }); dispositivo(modelo.dispositivo(d.id)); ctx.aviso('Regra adicionada'); });
+      corpo.querySelectorAll('[data-sdn-rm]').forEach(function (b) { b.addEventListener('click', function () { var regs = ((modelo.dispositivo(d.id).config.sdn || {}).regras || []).slice(); regs.splice(+b.getAttribute('data-sdn-rm'), 1); modelo.configurarDispositivo(d.id, { sdn: { regras: regs } }); dispositivo(modelo.dispositivo(d.id)); ctx.aviso('Regra removida'); }); });
       var pro = $('pn-proto'); if (pro) pro.addEventListener('change', function () { modelo.configurarDispositivo(d.id, { protocolo: pro.value }); ctx.aviso('Protocolo de roteamento: ' + (pro.value === 'ospf' ? 'OSPF (menor custo)' : 'menos saltos')); });
       function guardarBgp() {
         var as = Math.round(+$('pn-bgp-as').value) || 0, rs = $('pn-bgp-redes').value.split(/[,;]+/).map(function (x) { return x.trim(); }).filter(Boolean), redes = [], ruim = false;

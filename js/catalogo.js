@@ -24,6 +24,8 @@
       dica: 'Repete tudo o que recebe para todas as outras portas. Só atua na camada física.' },
     { id: 'switch', nome: 'Switch', categoria: 'Rede', comportamento: 'switch', camadas: [1,2], portas: 8, nic: G,
       dica: 'Aprende em que porta está cada endereço MAC e encaminha só para ela.' },
+    { id: 'switch-sdn', nome: 'Switch SDN (OpenFlow)', categoria: 'Rede', comportamento: 'switch', camadas: [1,2,3,4], portas: 8, nic: G,
+      dica: 'Switch sem inteligência própria: encaminha só pelo que está na tabela de fluxos. O que não casa com nenhuma regra é enviado ao controlador (packet-in), que decide e instala regras.' },
     { id: 'roteador', nome: 'Roteador', categoria: 'Rede', comportamento: 'roteador', camadas: [1,2,3], portas: 4, nic: G,
       dica: 'Liga redes diferentes e escolhe o caminho dos pacotes (camada 3).' },
     { id: 'roteador-domestico', nome: 'Roteador doméstico', categoria: 'Rede', comportamento: 'roteador', camadas: [1,2,3,4,5], portas: 4, nic: 100 * M,
@@ -105,12 +107,14 @@
       2: ['Recebe o quadro e monta outro novo na saída, com os MACs do próximo salto.', 'MAC de cada interface.'],
       3: ['Lê o IP de destino, decide a próxima interface pela tabela de rotas e diminui o TTL.', 'Tabela de rotas (fase 2) e TTL.'] }
   };
+  FICHAS['switch-sdn'] = { 1: FICHAS.switch[1], 2: ['Compara cada quadro com a tabela de fluxos (match → ação). Sem regra, pergunta ao controlador (packet-in).', 'Tabela de fluxos: regras com prioridade, contadores de pacotes e bytes.'],
+    3: ['Pode casar também com a origem e o destino final (IP/dispositivo), sem ser um roteador.', 'Campos de casamento da regra.'], 4: ['Pode casar com o protocolo (TCP, UDP, ICMP).', 'Campo protocolo da regra.'] };
   FICHAS['roteador-domestico'] = Object.assign({}, FICHAS.roteador, {
     4: ['Faz NAT: troca IP e porta de dentro pelo IP público e guarda a correspondência.', 'Tabela NAT (aba Tabelas, vista Tempo).'],
     5: ['Oferece serviços simples: DHCP para dar endereços e DNS para a rede de casa.', 'Faixa DHCP e concessões (aba Tabelas). DNS vem depois.'] });
   function ficha(tipoId) {
     var t = porId(dispositivos, tipoId); if (!t) return [];
-    var f = FICHAS[t.comportamento === 'roteador' && t.id === 'roteador-domestico' ? 'roteador-domestico' : t.comportamento] || {};
+    var f = FICHAS[t.id === 'roteador-domestico' || t.id === 'switch-sdn' ? t.id : t.comportamento] || {};
     return CAMADAS.map(function (c) {
       var atua = t.camadas.indexOf(c.n) >= 0, x = f[c.n];
       return { n: c.n, osi: c.osi, tcp: c.tcp, nome: c.nome, atua: atua, funcao: atua && x ? x[0] : 'Não atua nesta camada: passa adiante sem olhar.', dados: atua && x ? x[1] : '' };
