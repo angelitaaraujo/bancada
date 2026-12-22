@@ -117,6 +117,24 @@
         m.adicionarEnvio({ tipo: 'traceroute', de: a.id, para: b.id, saltos: 8, intervalo: 0.5, inicio: 0.5 });
         return fim(m);
       } },
+    { id: 'bgp-cinco-as', nome: 'BGP: cinco sistemas autônomos e um enlace que cai', nivel: 'Graduação',
+      descricao: 'Cada roteador é um AS (100 a 500). O PC do AS100 acessa o servidor do AS400. O BGP escolhe o caminho de menor AS-PATH (AS100 → AS200 → AS400). Aos 3 s o enlace R2–R4 cai; ~0,5 s depois o BGP reconverge e o segundo traceroute passa por AS300 e AS500. Abra o botão BGP para ver os UPDATEs e o AS-PATH passo a passo.',
+      montar: function () {
+        var m = nova('BGP: cinco sistemas autônomos'), A = {}, pos = { R1: [200, 250], R2: [450, 100], R3: [450, 400], R5: [700, 400], R4: [950, 250] };
+        var pc = m.adicionar('pc', 60, 250), srv = m.adicionar('servidor', 1090, 250); pc.nome = 'PC (AS100)'; srv.nome = 'Servidor (AS400)';
+        ['R1', 'R2', 'R3', 'R4', 'R5'].forEach(function (n) { A[n] = m.adicionar('roteador', pos[n][0], pos[n][1]); A[n].nome = n + ' (AS' + n.slice(1) + '00)'; });
+        function pt(x, y, c) { var cb = m.projeto.cabos.filter(function (k) { return k.id === c.id; })[0]; return cb.a[0] === x.id ? cb.a[1] : cb.b[1]; }
+        var c1 = m.ligar(pc.id, A.R1.id, 'cat6', 10), c2 = m.ligar(srv.id, A.R4.id, 'cat6', 10), enl = {};
+        [['R1', 'R2', '172.16.12'], ['R2', 'R4', '172.16.24'], ['R1', 'R3', '172.16.13'], ['R3', 'R5', '172.16.35'], ['R5', 'R4', '172.16.54']].forEach(function (e) {
+          var c = m.ligar(A[e[0]].id, A[e[1]].id, 'fibra-mono', 2000); enl[e[0] + e[1]] = c; m.configurarPorta(A[e[0]].id, pt(A[e[0]], A[e[1]], c), { ip: e[2] + '.1', prefixo: 30 }); m.configurarPorta(A[e[1]].id, pt(A[e[1]], A[e[0]], c), { ip: e[2] + '.2', prefixo: 30 }); });
+        m.configurarPorta(pc.id, 'p0', { ip: '10.1.0.10', prefixo: 24 }); m.configurarDispositivo(pc.id, { gateway: '10.1.0.1' }); m.configurarPorta(A.R1.id, pt(A.R1, pc, c1), { ip: '10.1.0.1', prefixo: 24 });
+        m.configurarPorta(srv.id, 'p0', { ip: '10.4.0.10', prefixo: 24 }); m.configurarDispositivo(srv.id, { gateway: '10.4.0.1' }); m.configurarPorta(A.R4.id, pt(A.R4, srv, c2), { ip: '10.4.0.1', prefixo: 24 });
+        [['R1', 100, '10.1.0.0'], ['R2', 200], ['R3', 300], ['R4', 400, '10.4.0.0'], ['R5', 500]].forEach(function (x) { m.configurarDispositivo(A[x[0]].id, { bgp: { as: x[1], redes: x[2] ? [{ rede: x[2], prefixo: 24 }] : [] } }); });
+        m.adicionarEnvio({ tipo: 'traceroute', de: pc.id, para: srv.id, saltos: 8, intervalo: 0.3, inicio: 1 });
+        m.adicionarEnvio({ tipo: 'traceroute', de: pc.id, para: srv.id, saltos: 8, intervalo: 0.3, inicio: 6 });
+        m.definirFalhas([{ t: 3, alvo: 'cabo', id: enl.R2R4.id, estado: 'cai' }]);
+        return fim(m);
+      } },
     { id: 'hub5', nome: 'Cinco computadores num hub', nivel: 'Técnico',
       descricao: 'Cinco computadores ligados a um hub, todos mandando arquivos ao mesmo tempo. Veja as colisões (⚡) na vista Tempo. Depois, troque o hub por um switch (botão direito no hub) e rode de novo.',
       montar: function () {

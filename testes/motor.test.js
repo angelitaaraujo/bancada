@@ -13,6 +13,7 @@ require('../js/precos.js');
 require('../js/materiais.js');
 require('../js/enderecamento.js');
 require('../js/roteamento.js');
+require('../js/bgp.js');
 require('../js/modelo.js');
 require('../js/motor.js');
 require('../js/verificacoes.js');
@@ -494,4 +495,31 @@ function trianguloOspf(proto) {
 t('L25 OSPF no motor: escolhe o caminho de menor custo (dois saltos rápidos) e não o de menos saltos', function () {
   var f1 = rodar(trianguloOspf('saltos')).medicoes().fluxos.tr.trace, f2 = rodar(trianguloOspf('ospf')).medicoes().fluxos.tr.trace;
   assert.strictEqual(Object.keys(f1).length, 3, JSON.stringify(f1)); assert.strictEqual(Object.keys(f2).length, 4, JSON.stringify(f2)); assert(f2[4].fim); });
+t('L26 BGP: AS-PATH mais curto vence e o caminho muda quando o enlace cai', function () {
+  var B = BC.bgp, ex = B.exemplo(), r = B.convergir(ex), r1 = r.rib.R1['10.4.0.0/24'];
+  assert.deepStrictEqual(r1.aspath, [200, 400]); assert.strictEqual(r1.de, 'R2'); assert.strictEqual(r1.tipo, 'ebgp');
+  var c = B.convergir(Object.assign({}, ex, { caidas: ['R2|R4'] })), r1b = c.rib.R1['10.4.0.0/24'];
+  assert.deepStrictEqual(r1b.aspath, [300, 500, 400]); assert.strictEqual(r1b.de, 'R3');
+  var d = B.convergir(Object.assign({}, ex, { caidas: ['R2|R4', 'R5|R4'] })); assert(!d.rib.R1['10.4.0.0/24'], 'sem caminho: a rota some');
+  var ib = B.convergir({ roteadores: [{ id: 'A', as: 1, redes: [{ rede: '10.1.0.0', prefixo: 24 }] }, { id: 'B1', as: 2, redes: [] }, { id: 'B2', as: 2, redes: [] }], sessoes: [{ id: 'A|B1', a: 'A', b: 'B1' }] });
+  assert.deepStrictEqual(ib.rib.B2['10.1.0.0/24'].aspath, [1]); assert.strictEqual(ib.rib.B2['10.1.0.0/24'].tipo, 'ibgp'); assert.strictEqual(ib.rib.B2['10.1.0.0/24'].borda, 'B1'); });
+function bgpRede(falhaT) {
+  var m = rede(), A = {}, ids = ['R1', 'R2', 'R3', 'R4', 'R5'], pc = m.adicionar('pc', 0, 0), srv = m.adicionar('servidor', 0, 0);
+  ids.forEach(function (n) { A[n] = m.adicionar('roteador', 0, 0); });
+  function lig(a, b) { var c = m.ligar(a.id, b.id, 'cat6', 10); return c; }
+  function pt(x, y, c) { var cb = m.projeto.cabos.filter(function (k) { return k.id === c.id; })[0]; return cb.a[0] === x.id ? cb.a[1] : cb.b[1]; }
+  var cabLan1 = lig(pc, A.R1), cabLan2 = lig(srv, A.R4), enl = {};
+  [['R1', 'R2', '172.16.12'], ['R2', 'R4', '172.16.24'], ['R1', 'R3', '172.16.13'], ['R3', 'R5', '172.16.35'], ['R5', 'R4', '172.16.54']].forEach(function (e) {
+    var c = lig(A[e[0]], A[e[1]]); enl[e[0] + e[1]] = c; m.configurarPorta(A[e[0]].id, pt(A[e[0]], A[e[1]], c), { ip: e[2] + '.1', prefixo: 30 }); m.configurarPorta(A[e[1]].id, pt(A[e[1]], A[e[0]], c), { ip: e[2] + '.2', prefixo: 30 }); });
+  m.configurarPorta(pc.id, 'p0', { ip: '10.1.0.10', prefixo: 24 }); m.configurarDispositivo(pc.id, { gateway: '10.1.0.1' }); m.configurarPorta(A.R1.id, pt(A.R1, pc, cabLan1), { ip: '10.1.0.1', prefixo: 24 });
+  m.configurarPorta(srv.id, 'p0', { ip: '10.4.0.10', prefixo: 24 }); m.configurarDispositivo(srv.id, { gateway: '10.4.0.1' }); m.configurarPorta(A.R4.id, pt(A.R4, srv, cabLan2), { ip: '10.4.0.1', prefixo: 24 });
+  [['R1', 100, '10.1.0.0'], ['R2', 200], ['R3', 300], ['R4', 400, '10.4.0.0'], ['R5', 500]].forEach(function (x) { m.configurarDispositivo(A[x[0]].id, { bgp: { as: x[1], redes: x[2] ? [{ rede: x[2], prefixo: 24 }] : [] } }); });
+  m.projeto.envios.push({ id: 'tr', tipo: 'traceroute', de: pc.id, para: srv.id, saltos: 8, intervalo: 0.2, inicio: 1 });
+  if (falhaT) { m.projeto.falhas = [{ t: falhaT, alvo: 'cabo', id: enl.R2R4.id, estado: 'cai' }]; m.projeto.envios.push({ id: 'tr2', tipo: 'traceroute', de: pc.id, para: srv.id, saltos: 8, intervalo: 0.2, inicio: falhaT + 2 }); }
+  return m; }
+t('L26 BGP no motor: o tráfego segue o AS-PATH mais curto e muda quando o enlace cai', function () {
+  var sim = rodar(bgpRede(0)), tr = sim.medicoes().fluxos.tr.trace; assert(tr && Object.keys(tr).length === 4, JSON.stringify(tr)); assert.strictEqual(tr[2].ip, '172.16.12.2'); assert.strictEqual(tr[4].ip, '10.4.0.10');
+  var s2 = rodar(bgpRede(3), 30), t1 = s2.medicoes().fluxos.tr.trace, t2 = s2.medicoes().fluxos.tr2.trace;
+  assert.strictEqual(t1[2].ip, '172.16.12.2'); assert.strictEqual(Object.keys(t2).length, 5, JSON.stringify(t2)); assert.strictEqual(t2[2].ip, '172.16.13.2');
+  assert(sim.tabelaRotas(bgpRede(0).projeto.dispositivos[2].id) !== undefined); });
 Promise.all(pend).then(function () { console.log(ok + ' testes passaram'); });

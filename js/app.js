@@ -253,6 +253,7 @@
   aplicarPaleta();
   BC.planoEnd.criar({ modelo: modelo, botao: $('b-end') });
   BC.roteamentoUI.criar({ modelo: modelo, botao: $('b-rot') });
+  BC.bgpUI.criar({ modelo: modelo, botao: $('b-bgp') });
   BC.falhasPcap.criar({ modelo: modelo, tempo: tempo, aviso: aviso, botao: document.getElementById('t-falhas') });
   BC.ajuda.criar({ modelo: modelo, corpo: document.querySelector('#painel-rodape .painel-corpo'), botao: $('b-ajuda') });
   BC.comparar.criar({ modelo: modelo, aviso: aviso, corpo: document.querySelector('#painel-rodape .painel-corpo') });

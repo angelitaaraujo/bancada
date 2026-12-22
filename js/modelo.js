@@ -150,6 +150,7 @@
       if (campos.servidorPppoe !== undefined) d.config.servidorPppoe = campos.servidorPppoe;
       if (campos.redirecionamentos !== undefined) d.config.redirecionamentos = campos.redirecionamentos;
       if (campos.vpn !== undefined) d.config.vpn = campos.vpn;
+      if (campos.bgp !== undefined) d.config.bgp = campos.bgp;
       if (campos.protocolo !== undefined) d.config.protocolo = campos.protocolo === 'ospf' ? 'ospf' : 'saltos';
       avisar('cabos');
     }

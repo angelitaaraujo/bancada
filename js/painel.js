@@ -68,6 +68,8 @@
       if (comp !== 'roteador') return '';
       var proto = d.config.protocolo === 'ospf' ? 'ospf' : 'saltos', pr = '<h3>Roteamento automático</h3><p class="suave">Como este roteador escolhe caminhos quando o modo de rotas é automático. <strong>Menos saltos</strong> conta só quantos roteadores atravessa. <strong>OSPF</strong> soma custos que dependem da velocidade de cada enlace (10 Gb/s ÷ velocidade) e prefere o caminho mais rápido, mesmo com mais saltos. Use o mesmo em todos os roteadores. Para ver o algoritmo por dentro, use o botão Roteamento.</p><label for="pn-proto">Protocolo</label><select id="pn-proto"><option value="saltos"' + (proto === 'saltos' ? ' selected' : '') + '>Menos saltos (tipo RIP)</option><option value="ospf"' + (proto === 'ospf' ? ' selected' : '') + '>OSPF (menor custo)</option></select>';
       var v = d.config.vpn || {}, redes = (v.redes || []).map(function (x) { return x.rede + '/' + x.prefixo; }).join(', ');
+      var bg = d.config.bgp || {}, bgr = (bg.redes || []).map(function (x) { return x.rede + '/' + x.prefixo; }).join(', ');
+      pr += '<h3>BGP (sistema autônomo)</h3><p class="suave">Um AS é um conjunto de redes sob a mesma administração, com um número (ex.: 65001). Roteadores de AS diferentes que se enxergam na mesma rede abrem sessão eBGP; os do mesmo AS formam sessões iBGP. Deixe o AS vazio para não usar BGP. Em cada AS, todos os roteadores com BGP precisam ter o mesmo número.</p><label for="pn-bgp-as">Número do AS</label><input type="number" id="pn-bgp-as" min="1" max="4294967295" placeholder="65001" value="' + (bg.as || '') + '"><label for="pn-bgp-redes">Redes que este roteador anuncia (separadas por vírgula)</label><input type="text" id="pn-bgp-redes" placeholder="10.1.0.0/24" value="' + esc(bgr) + '">';
       return pr + '<h3>VPN (túnel pela Internet)</h3><p class="suave">A VPN fecha o pacote original dentro de outro, cifrado, e o envia pela Internet até o roteador do outro lado, que o abre. Dá uma rede privada entre filiais sem alugar um link. Cada pacote ganha cerca de 73 bytes de cabeçalho extra.</p>' +
         '<label class="linha" for="pn-vpn"><input type="checkbox" id="pn-vpn"' + (v.ativo ? ' checked' : '') + '> Ligar o túnel VPN neste roteador</label>' +
         '<label for="pn-vpn-par">IP público do roteador do outro lado</label><input type="text" id="pn-vpn-par" placeholder="198.51.100.2" value="' + esc(v.par || '') + '">' +
@@ -207,6 +209,12 @@
         if (ruim) { ctx.aviso('Use o formato 10:192.168.10.1/24, separando as subinterfaces por vírgula'); return; }
         modelo.configurarPorta(d.id, inp.getAttribute('data-sub'), { subs: subs }); dispositivo(modelo.dispositivo(d.id)); ctx.aviso('Subinterfaces guardadas'); }); });
       var pro = $('pn-proto'); if (pro) pro.addEventListener('change', function () { modelo.configurarDispositivo(d.id, { protocolo: pro.value }); ctx.aviso('Protocolo de roteamento: ' + (pro.value === 'ospf' ? 'OSPF (menor custo)' : 'menos saltos')); });
+      function guardarBgp() {
+        var as = Math.round(+$('pn-bgp-as').value) || 0, rs = $('pn-bgp-redes').value.split(/[,;]+/).map(function (x) { return x.trim(); }).filter(Boolean), redes = [], ruim = false;
+        rs.forEach(function (x) { var m = /^([0-9.]+)\/(\d{1,2})$/.exec(x); if (!m || !BC.ip.valido(m[1]) || +m[2] > 32) ruim = true; else redes.push({ rede: m[1], prefixo: +m[2] }); });
+        if (ruim) { ctx.aviso('Use o formato 10.1.0.0/24, separado por vírgula'); return; }
+        modelo.configurarDispositivo(d.id, { bgp: as ? { as: as, redes: redes } : null }); ctx.aviso(as ? 'BGP: AS' + as + ' guardado' : 'BGP desligado'); }
+      ['pn-bgp-as', 'pn-bgp-redes'].forEach(function (i) { var e = $(i); if (e) e.addEventListener('change', guardarBgp); });
       var ab = $('pn-abre-nuvem'); if (ab) ab.addEventListener('click', function () {
         var n = $('pn-nuvem'); n.hidden = !n.hidden; ab.textContent = n.hidden ? 'Abrir a nuvem' : 'Fechar a nuvem';
         if (!n.hidden) n.innerHTML = nuvemSVG() + '<p>Uma MAN (rede metropolitana) liga vários <strong>POPs</strong> (pontos de presença) do provedor por um <strong>anel de fibra</strong>. Se um trecho do anel é cortado, o tráfego vai pelo outro lado. Cada POP tem roteadores de borda (PE) que recebem os clientes, por link dedicado, Metro Ethernet, MPLS ou pela fibra da OLT.</p>'; });
