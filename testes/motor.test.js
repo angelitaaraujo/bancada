@@ -558,4 +558,25 @@ t('L28 SDN: uma regra manual de prioridade maior muda o caminho do fluxo (pelo S
   var x = sdnAnel('caminho'); x.m.configurarDispositivo(x.s1.id, { sdn: { regras: [{ prioridade: 100, destino: x.b.id, acao: 'encaminhar', porta: x.p12 }, { prioridade: 100, destino: x.a.id, acao: 'inundar' }] } });
   var r = sdnRodar(x); assert.strictEqual(r.f.entregues, 3, JSON.stringify(r.f.perdas)); assert(r.ev.some(function (e) { return e.ev === 'tx' && e.onde.indexOf(x.s2.id + '/') === 0; }), 'agora o tráfego passa por S2');
   var y = sdnAnel('aprendizado'), r2 = sdnRodar(y); assert.strictEqual(r2.f.entregues, 3, JSON.stringify(r2.f.perdas)); });
+function tcpRede(extra, tam, cabo) {
+  var m = rede(), a = m.adicionar('pc', 0, 0), b = m.adicionar('servidor', 0, 0), sw = m.adicionar('switch', 0, 0);
+  m.ligar(a.id, sw.id, 'cat6', 10); m.ligar(sw.id, b.id, cabo || 'cat6', 10);
+  m.projeto.envios.push(Object.assign({ id: 'a', tipo: 'arquivo', de: a.id, para: b.id, tamanho: tam || 500000, inicio: 0.1 }, extra || {}));
+  return m; }
+function tcpRodar(m) { var ev = [], sim = BC.motor.criar(m.projeto, { aoLog: function (e) { ev.push(e); } }); sim.rodarAteFim(300); return { ev: ev, f: sim.medicoes().fluxos.a }; }
+t('L29 TCP: handshake de 3 vias e encerramento de 4 vias, nesta ordem', function () {
+  var r = tcpRodar(tcpRede({ handshake: true, fechamento: true }));
+  var fases = r.f.conexao.map(function (x) { return x.fase; });
+  assert.deepStrictEqual(fases.slice(0, 3), ['SYN', 'SYN-ACK', 'ACK']); assert.deepStrictEqual(fases.slice(-4), ['FIN', 'ACK do FIN', 'FIN do receptor', 'ACK final']);
+  assert(r.f.rttConexao > 0 && r.f.estabelecidaEm > 0 && r.f.fechadaEm >= r.f.concluidoEm, JSON.stringify([r.f.rttConexao, r.f.fechadaEm, r.f.concluidoEm]));
+  var base = tcpRodar(tcpRede({})); assert(r.f.concluidoEm > base.f.concluidoEm, 'o handshake custa pelo menos um RTT'); assert.strictEqual(r.f.bytesEntregues, 500000); });
+t('L29 TCP: janela do receptor (controle de fluxo) limita o emissor e o arquivo chega inteiro', function () {
+  var livre = tcpRodar(tcpRede({}, 300000)), lento = tcpRodar(tcpRede({ rwnd: 4, leitura: 200 }, 300000));
+  assert.strictEqual(lento.f.bytesEntregues, 300000); assert(lento.f.concluidoEm > livre.f.concluidoEm * 2, 'leitor lento deixa mais devagar: ' + lento.f.concluidoEm + ' x ' + livre.f.concluidoEm);
+  assert(lento.ev.some(function (e) { return e.ev === 'janela-zero'; }), 'a janela chega a zero'); assert(lento.ev.some(function (e) { return e.ev === 'janela-abriu'; }), 'e reabre');
+  assert(lento.f.serieRwnd.length > 3); assert(Math.max.apply(null, lento.f.serieRwnd.map(function (x) { return x[1]; })) <= 4); });
+t('L29 TCP: Reno e CUBIC concluem, com ssthresh e cwnd registrados depois de uma perda', function () {
+  ['reno', 'cubic'].forEach(function (alg) {
+    var m = tcpRede({ algoritmo: alg, cwndInicial: 2 }, 3000000), c = m.projeto.cabos[1]; m.configurarPorta(c.a[0], c.a[1], { nic: 10e6, fila: 8 }); m.configurarPorta(c.b[0], c.b[1], { nic: 10e6 });
+    var r = tcpRodar(m); assert.strictEqual(r.f.bytesEntregues, 3000000, alg); assert(r.f.serieCwnd.length > 5 && r.f.timeouts + r.ev.filter(function (e) { return e.ev === 'retransmissao-rapida'; }).length > 0, alg + ' sem perda'); assert(r.f.serieSsthresh.length > 0, alg); }); });
 Promise.all(pend).then(function () { console.log(ok + ' testes passaram'); });

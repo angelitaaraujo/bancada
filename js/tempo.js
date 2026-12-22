@@ -4,7 +4,7 @@
   var BC = window.BC;
   var ORCAMENTO_MS = 9, LIMITE_TREM = 40;
   var VELOCIDADES = [['auto', 'Automático'], [1e-6, '1 µs'], [1e-5, '10 µs'], [1e-4, '100 µs'], [1e-3, '1 ms'], [1e-2, '10 ms'], [1e-1, '100 ms'], [1, '1 s'], [10, '10 s'], [60, '1 min']];
-  var INTERESSANTES = { descarte: 1, colisao: 1, retransmissao: 1, 'retransmissao-rapida': 1, timeout: 1, 'arquivo-concluido': 1 };
+  var INTERESSANTES = { 'tcp-fase': 1, 'janela-zero': 1, 'janela-abriu': 1, 'tcp-falhou': 1, descarte: 1, colisao: 1, retransmissao: 1, 'retransmissao-rapida': 1, timeout: 1, 'arquivo-concluido': 1 };
   var NO_REGISTRO = { 'cabo-caiu': 1, 'cabo-voltou': 1, 'disp-caiu': 1, 'disp-voltou': 1, 'dhcp-discover': 1, 'dhcp-offer': 1, 'dhcp-request': 1, 'dhcp-ack': 1, 'dhcp-ok': 1, 'dhcp-falhou': 1, 'nat-nova': 1, 'nat-volta': 1, 'arp-pedido': 1, 'arp-resposta': 1, envio: 1, descarte: 1, colisao: 1, retransmissao: 1, 'retransmissao-rapida': 1, timeout: 1, 'arquivo-inicio': 1, 'arquivo-concluido': 1, pong: 1, aprendeu: 1, 'vpn-fecha': 1, 'vpn-abre': 1, 'ttl-expirou': 1, 'trace-salto': 1, 'trace-fim': 1, 'packet-in': 1, 'flow-mod': 1 };
 
   function criar(ctx) {
@@ -162,6 +162,14 @@
         case 'retransmissao-rapida': return h + '3 ACKs repetidos: retransmissão rápida do segmento ' + e.seq + ' (envio ' + (idxFluxo[e.fluxo] + 1) + ')';
         case 'timeout': return h + 'tempo esgotado no envio ' + (idxFluxo[e.fluxo] + 1) + ': volta a enviar do segmento ' + e.base;
         case 'arquivo-inicio': return h + 'envio ' + (idxFluxo[e.fluxo] + 1) + ': arquivo de ' + U.fmtTamanho(e.bytes, BC.emBits) + ' começou (' + e.segmentos + ' segmentos)';
+        case 'tcp-fase': return h + 'envio ' + (idxFluxo[e.fluxo] + 1) + ': TCP ' + e.fase + ' (' + nomes[e.de] + ' → ' + nomes[e.para] + ')';
+        case 'tcp-estabelecida': return h + 'envio ' + (idxFluxo[e.fluxo] + 1) + ': conexão TCP aberta; o handshake levou um RTT de ' + U.fmtTempo(e.rtt) + ' e os dados podem começar';
+        case 'tcp-fechada': return h + 'envio ' + (idxFluxo[e.fluxo] + 1) + ': conexão TCP encerrada';
+        case 'tcp-falhou': return h + 'envio ' + (idxFluxo[e.fluxo] + 1) + ': o SYN não foi respondido; a conexão não abriu';
+        case 'janela-zero': return h + 'envio ' + (idxFluxo[e.fluxo] + 1) + ': o receptor anunciou janela zero (buffer cheio); o emissor para de mandar dados';
+        case 'janela-abriu': return h + 'envio ' + (idxFluxo[e.fluxo] + 1) + ': o receptor leu dados e a janela reabriu (' + e.janela + ' segmentos); o emissor volta a enviar';
+        case 'sonda-janela': return h + 'envio ' + (idxFluxo[e.fluxo] + 1) + ': o emissor manda uma sonda para saber se a janela já reabriu';
+        case 'janela-cheia': return h + 'envio ' + (idxFluxo[e.fluxo] + 1) + ': segmento ' + e.seq + ' não cabe no buffer do receptor e foi ignorado';
         case 'arquivo-concluido': return h + 'envio ' + (idxFluxo[e.fluxo] + 1) + ': arquivo recebido por completo';
         case 'pong': return h + 'resposta do ping do envio ' + (idxFluxo[e.fluxo] + 1) + ' chegou, RTT ' + U.fmtTempo(e.rtt);
         case 'cabo-caiu': return h + 'o cabo de ' + nomes[e.onde.split('/')[0]] + ' caiu (desconectado)';
@@ -201,7 +209,7 @@
       if (passoExp && EXPLICA[e.ev]) filaExp.push(e);
     }
     var achado = null, filaExp = [], passoExp = false, histExp = [];
-    var EXPLICA = { 'packet-in': 1, 'flow-mod': 1, 'packet-out': 1, 'sdn-acerto': 1, 'ttl-expirou': 1, 'trace-salto': 1, 'trace-fim': 1, 'vpn-fecha': 1, 'vpn-abre': 1, 'espera-meio': 1, tx: 1, colisao: 1, recuo: 1, aprendeu: 1, inundou: 1, encaminhou: 1, filtrado: 1, descarte: 1, entregue: 1, 'arp-pedido': 1, 'arp-resposta': 1, envio: 1 };
+    var EXPLICA = { 'tcp-fase': 1, 'janela-zero': 1, 'janela-abriu': 1, 'sonda-janela': 1, 'tcp-estabelecida': 1, 'tcp-fechada': 1, 'packet-in': 1, 'flow-mod': 1, 'packet-out': 1, 'sdn-acerto': 1, 'ttl-expirou': 1, 'trace-salto': 1, 'trace-fim': 1, 'vpn-fecha': 1, 'vpn-abre': 1, 'espera-meio': 1, tx: 1, colisao: 1, recuo: 1, aprendeu: 1, inundou: 1, encaminhou: 1, filtrado: 1, descarte: 1, entregue: 1, 'arp-pedido': 1, 'arp-resposta': 1, envio: 1 };
     function tabelaTexto(id) {
       var t = sim.tabelaSwitch(id) || {}, ks = Object.keys(t);
       return ks.length ? ks.map(function (k) { return k + ' → porta ' + (+String(t[k]).slice(1) + 1); }).join('; ') : 'vazia';

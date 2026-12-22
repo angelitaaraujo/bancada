@@ -31,7 +31,7 @@
     else if (tcp) {
       var ack = c.tipo === 'ack'; w16(b2, l4, ps); w16(b2, l4 + 2, pd);
       if (ack) { w32(b2, l4 + 4, 1); w32(b2, l4 + 8, 1 + ((c.seq || 1) - 1) * MSS); } else { w32(b2, l4 + 4, 1 + ((c.seq || 1) - 1) * MSS); w32(b2, l4 + 8, 1); }
-      b2[l4 + 12] = 0x50; b2[l4 + 13] = ack ? 0x10 : 0x18; w16(b2, l4 + 14, 65535);
+      b2[l4 + 12] = 0x50; b2[l4 + 13] = c.flag ? { syn: 0x02, synack: 0x12, ackhs: 0x10, fin: 0x11, finack: 0x10, fin2: 0x11, ackfim: 0x10 }[c.flag] : ack ? 0x10 : 0x18; w16(b2, l4 + 14, 65535);
       var pseudo = soma(b2, o + 12, o + 20, 0) + 6 + (totalIP - 20); while (pseudo > 0xffff) pseudo = (pseudo & 0xffff) + (pseudo >>> 16);
       w16(b2, l4 + 16, 0xffff ^ soma(b2, l4, b2.length, pseudo));
     } else {

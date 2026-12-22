@@ -94,6 +94,14 @@
     { id: 'vlan-roteador', nome: 'VLAN: roteador numa porta de tronco (router-on-a-stick)', nivel: 'Técnico e Graduação',
       descricao: 'O mesmo switch, agora com um tronco até o roteador, que tem uma subinterface por VLAN. O ping entre VLANs funciona passando pelo roteador. Abra um pacote no tronco e veja a etiqueta 802.1Q.',
       montar: function () { return vlanExemplo(true); } },
+    { id: 'tcp-conexao-janela', nome: 'TCP: conexão, janela do receptor e congestionamento', nivel: 'Graduação',
+      descricao: 'Um arquivo de 1,5 MB passando por um trecho de 10 Mb/s, com fila curta no switch. Veja o handshake (SYN, SYN-ACK, ACK), a partida lenta, as perdas, a janela do receptor (buffer de 6 segmentos, programa que lê 150 segmentos por segundo) e o encerramento (FIN, ACK, FIN, ACK). Abra Medições: cwnd, ssthresh, janela anunciada e fila. Exercício: edite o envio, troque Reno por CUBIC, zere o buffer e a leitura do receptor e compare a curva de cwnd.',
+      montar: function () {
+        var m = nova('TCP: conexão e janelas'), a = m.adicionar('pc', 120, 200), sw = m.adicionar('switch', 460, 200), b = m.adicionar('servidor', 800, 200); a.nome = 'Cliente'; b.nome = 'Servidor';
+        m.ligar(a.id, sw.id, 'cat6', 10); var c2 = m.ligar(sw.id, b.id, 'cat6', 10), k2 = m.projeto.cabos.filter(function (k) { return k.id === c2.id; })[0];
+        m.configurarPorta(k2.a[0], k2.a[1], { nic: 10e6, fila: 10 }); m.configurarPorta(k2.b[0], k2.b[1], { nic: 10e6 });
+        m.projeto.envios.push({ id: 'e1', tipo: 'arquivo', de: a.id, para: b.id, tamanho: 1500000, inicio: 0.1, transporte: 'tcp', handshake: true, fechamento: true, algoritmo: 'reno', rwnd: 6, leitura: 150 });
+        return fim(m); } },
     { id: 'sdn-tres-switches', nome: 'SDN: controlador, packet-in e regra que muda o caminho', nivel: 'Graduação',
       descricao: 'Três switches SDN em triângulo. O primeiro ping vai ao controlador (packet-in), que instala regras (flow-mod) pelo caminho mais curto: S1 → S3. Exercício: no S1, crie uma regra manual de prioridade 100 (destino = PC B, encaminhar pela porta que liga ao S2) e rode de novo: o caminho passa a ser S1 → S2 → S3, mesmo havendo um caminho mais curto. Veja a tabela de fluxos na aba Tabelas.',
       montar: function () {
