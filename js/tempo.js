@@ -228,7 +228,7 @@
         case 'espera-meio': return h + 'ESCUTAR ANTES DE FALAR (CSMA): ' + nomePorta(e.onde) + ' quer enviar, mas ouve que o meio está ocupado. Ele espera o fim da transmissão, em ' + U.fmtTempo(e.ate) + '.';
         case 'tx': return h + (e.dominio ? 'O meio está livre: ' + nomePorta(e.onde) + ' começa a enviar. ' : e.wifi ? nomePorta(e.onde) + ' começa a transmitir o quadro pelo ar. ' : nomePorta(e.onde) + ' começa a pôr o quadro no cabo. ') + 'Colocar todos os bits leva ' + U.fmtTempo(e.dur) + '.';
         case 'colisao': return h + 'COLISÃO: ' + nomePorta(e.entre[0]) + ' e ' + nomePorta(e.entre[1]) + ' falaram ao mesmo tempo e os sinais se misturaram. Quem detecta a colisão manda um sinal de reforço (jam, ' + U.fmtTempo(e.jam) + ') para todos perceberem e para de enviar.';
-        case 'recuo': return h + 'RECUO: tentativa ' + e.tentativa + '. ' + nomePorta(e.onde) + ' sorteia quantos intervalos esperar, entre 0 e ' + (Math.pow(2, Math.min(e.tentativa, 10)) - 1) + ' (o limite dobra a cada colisão). Sorteou esperar ' + U.fmtTempo(e.espera) + ' antes de tentar de novo.';
+        case 'recuo': if (e.wifi) return h + 'RECUO (Wi-Fi): tentativa ' + e.tentativa + '. ' + nomePorta(e.onde) + ' sorteia entre 0 e ' + e.cw + ' intervalos de 9 µs (a janela dobra a cada falha: 15, 31, 63…). Sorteou esperar ' + U.fmtTempo(e.espera) + ', contando só enquanto o ar está livre.'; return h + 'RECUO: tentativa ' + e.tentativa + '. ' + nomePorta(e.onde) + ' sorteia quantos intervalos esperar, entre 0 e ' + (Math.pow(2, Math.min(e.tentativa, 10)) - 1) + ' (o limite dobra a cada colisão). Sorteou esperar ' + U.fmtTempo(e.espera) + ' antes de tentar de novo.';
         case 'chegada': return h + 'O quadro chegou em ' + nomePorta(e.onde) + '.';
         case 'aprendeu': return h + 'APRENDER: ' + nomes[e.onde] + ' (switch) olhou o MAC de ORIGEM ' + e.mac + ' e anotou: "está na porta ' + (+String(e.porta).slice(1) + 1) + '"' + (e.vlan ? ', dentro da VLAN ' + e.vlan : '') + '. Tabela agora: ' + tabelaTexto(e.onde) + '.';
         case 'inundou': return h + 'INUNDAR: ' + nomes[e.onde] + ' não conhece o MAC de DESTINO ' + e.mac + '. Para garantir, copia o quadro para ' + (e.vlan ? 'as portas da mesma VLAN (' + e.vlan + '), menos a de entrada; as outras VLANs nem recebem' : 'todas as portas, menos a de entrada') + '. Só o dono do MAC vai aceitar.';
@@ -264,6 +264,7 @@
     function escala() {
       if (escalaSel !== 'auto') return +escalaSel;
       var tip = 1e-3; proj.cabos.forEach(function (c) { var r = ctx.modelo.taxaCabo(c); if (r.taxa > 0) tip = Math.min(tip, 1500 * 8 / r.taxa + c.comprimento / 2e8); });
+      if (BC.wifi && BC.wifi.associar(proj).length) tip = Math.min(tip, 1500 * 8 / 54e6);
       return Math.max(1e-9, tip / 1.5);
     }
     function iniciarPrevisao() {

@@ -488,7 +488,7 @@
     /* Wi-Fi: CSMA/CA (escuta o ar, espera DIFS, sorteia o recuo, confirma com ACK) e RTS/CTS opcional. */
     function ouve(r, tx) { return tx.rd !== r && Math.hypot(tx.rd.x - r.x, tx.rd.y - r.y) <= tx.rd.alc + 1e-9; }
     function wifiOcupadoAte(rd) {
-      var t = rd.nav; ar.forEach(function (x) { if (x.fim > agora && (x.rd === rd || ouve(rd, x))) t = Math.max(t, x.fim); }); return t;
+      var t = rd.nav; ar.forEach(function (x) { if (x.fim > agora && (x.rd === rd || (ouve(rd, x) && x.ini <= agora - W_SLOT + 1e-12))) t = Math.max(t, x.fim); }); return t;
     }
     function wifiSobreposto(tx, r) {
       return ar.some(function (t2) { return t2 !== tx && t2.ini < tx.fim - 1e-15 && t2.fim > tx.ini + 1e-15 && (t2.rd === r || ouve(r, t2)); });
@@ -534,7 +534,7 @@
     }
     function wifiLimparNav(rd, ate) { if (ate > rd.nav) rd.nav = ate; }
     function wifiFimAr(tx) {
-      var rd = tx.rd, rr = tx.rr, q = tx.q, e = tx.enlace, ok = !wifiSobreposto(tx, rr);
+      var rd = tx.rd, rr = tx.rr, q = tx.q, e = tx.enlace, ok = !wifiSobreposto(tx, rr) && !(disp[rr.id] && disp[rr.id].desligado);
       if (tx.tipo === 'rts' || tx.tipo === 'cts') Object.keys(radios).forEach(function (id) { var r = radios[id]; if (r !== rr && ouve(r, tx) && !wifiSobreposto(tx, r)) { wifiLimparNav(r, tx.fim + tx.nav); log('wifi-nav', { onde: r.portas[0] ? r.portas[0].chave : id, ate: tx.fim + tx.nav, tipo: tx.tipo }); } });
       if (tx.tipo === 'dados') {
         var unicast = q.l2dst !== BROADCAST;
@@ -564,7 +564,7 @@
       log('wifi-timeout', { onde: p.chave, pacote: q.id, fluxo: q.fluxo, motivo: motivo, tentativa: rd.tent });
       if (rd.tent > W_TENT) { descartar(q, 'excesso de retransmissões no Wi-Fi', p); rd.tok++; tirar(p); p.ocupada = false; rd.ocupado = false; return wifiProximo(rd); }
       q.retrans = true; rd.cw = Math.min(2 * (rd.cw + 1) - 1, W_CWMAX); rd.bo = Math.floor(rng() * (rd.cw + 1));
-      log('recuo', { onde: p.chave, tentativa: rd.tent, espera: rd.bo * W_SLOT, wifi: true });
+      log('recuo', { onde: p.chave, tentativa: rd.tent, espera: rd.bo * W_SLOT, wifi: true, cw: rd.cw });
       wifiEspera(rd);
     }
 
