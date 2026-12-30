@@ -455,7 +455,7 @@
         for (i = p.fifo.length - 1; i >= ini; i--) if (p.fifo[i].sfqB === bMaior) { descartar(p.fifo.splice(i, 1)[0], 'SFQ: descartou do fluxo mais pesado', p); if (p.sfqUlt && p.sfqUlt[bMaior] !== undefined) p.sfqUlt[bMaior]--; break; }
       }
       var ult = p.sfqUlt = p.sfqUlt || {}, rod = Math.max(ult[b] === undefined ? 0 : ult[b] + 1, (p.sfqRod || 0) + 1);
-      q.sfqB = b; q.rodada = rod; ult[b] = rod;
+      q.sfqB = b; q.rodada = rod; ult[b] = rod; if (!p.fifo.length) p.sfqRod = rod;
       var pos = p.fifo.length; while (pos > ini && p.fifo[pos - 1].rodada > rod) pos--;
       p.fifo.splice(pos, 0, q); return true;
     }

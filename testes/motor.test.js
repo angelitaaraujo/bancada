@@ -610,4 +610,7 @@ t('SFQ: três fluxos iguais dividem a porta sem que um fique de fora', function 
   var m = cenaSfq('sfq'), x = m.adicionar('pc', 0, 0); m.ligar(x.id, m.projeto.dispositivos[2].id, 'cat6', 10);
   m.projeto.envios = ['a', 'b', 'c'].map(function (id, i) { return { id: id, tipo: 'fluxo', de: m.projeto.dispositivos[i === 0 ? 0 : i === 1 ? 1 : 4].id, para: m.projeto.dispositivos[3].id, inicio: 0, taxa: 12e6, duracao: 1, transporte: 'udp' }; });
   var f = rodar(m).medicoes().fluxos, n = [f.a.entregues, f.b.entregues, f.c.entregues], mx = Math.max.apply(null, n), mn = Math.min.apply(null, n); assert(mn > mx * 0.8, 'divisão justa: ' + n.join('/')); });
+t('SFQ: quem estava sozinho na porta não perde a vez quando outro fluxo chega depois', function () {
+  var m = cenaSfq('sfq'); m.projeto.envios = [{ id: 'a', tipo: 'fluxo', de: m.projeto.dispositivos[1].id, para: m.projeto.dispositivos[3].id, inicio: 0, taxa: 2e6, duracao: 2, transporte: 'udp' }, { id: 'b', tipo: 'fluxo', de: m.projeto.dispositivos[0].id, para: m.projeto.dispositivos[3].id, inicio: 0.5, taxa: 12e6, duracao: 1, transporte: 'udp' }];
+  var f = rodar(m).medicoes().fluxos.a; assert.strictEqual(f.entregues, f.enviados, 'A entrega tudo: ' + f.entregues + '/' + f.enviados); assert(f.atrasoMax < 0.02, 'atraso máximo baixo: ' + f.atrasoMax); });
 Promise.all(pend).then(function () { console.log(ok + ' testes passaram'); });
