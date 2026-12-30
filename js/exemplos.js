@@ -134,7 +134,7 @@
         m.projeto.envios.push({ id: 'e1', tipo: 'arquivo', de: a.id, para: b.id, tamanho: 1500000, inicio: 0.1, transporte: 'tcp', handshake: true, fechamento: true, algoritmo: 'reno', rwnd: 6, leitura: 150 });
         return fim(m); } },
     { id: 'topo-estrela', nome: 'Topologia em estrela (roteiro NS2: estrela.tcl)', nivel: 'Técnico e Graduação',
-      descricao: 'Mesmos parâmetros do roteiro estrela.tcl: seis nós ligados ao n2 (aqui um roteador, como no NS2, onde todo nó encaminha), enlaces de 2 Mb/s e 10 ms, fila DropTail de 50 pacotes. O n1 envia ao n3 um CBR de 1 Mb/s com pacotes de 1000 bytes, de 0,1 a 4,5 s. Se um cabo cai, só aquele nó sai; se o centro cai, todos saem.',
+      descricao: 'Mesmos parâmetros do roteiro estrela.tcl: cinco nós ligados ao n2 (aqui um roteador, como no NS2, onde todo nó encaminha), enlaces de 2 Mb/s e 10 ms, fila DropTail de 50 pacotes. O n1 envia ao n3 um CBR de 1 Mb/s com pacotes de 1000 bytes, de 0,1 a 4,5 s. Se um cabo cai, só aquele nó sai; se o centro cai, todos saem.',
       montar: function () {
         var P = { n0: [260, 130], n1: [260, 370], n3: [780, 130], n4: [780, 370], n5: [520, 440] }, x = estrelaRoteador('Estrela (NS2)', [520, 250], Object.keys(P).map(function (k) { return { nome: k, pos: P[k], taxa: 2e6, ms: 10 }; }));
         x.m.projeto.envios.push(cbr('e1', x.h.n1, x.h.n3, 0.1, 4.5, 1e6)); return fim(x.m); } },
@@ -162,12 +162,12 @@
         var P = { n0: [240, 120, 10], n1: [240, 380, 10], n3: [800, 120, 10], n4: [800, 380, 50], n5: [520, 440, 50] }, x = estrelaRoteador('Atraso (NS2)', [520, 250], Object.keys(P).map(function (k) { return { nome: k, pos: [P[k][0], P[k][1]], taxa: 2e6, ms: P[k][2] }; }));
         x.m.projeto.envios.push(cbr('e1', x.h.n1, x.h.n3, 0.1, 4.5, 1e6), cbr('e2', x.h.n4, x.h.n5, 0.1, 4.5, 1e6)); return fim(x.m); } },
     { id: 'largura-de-banda', nome: 'Largura de banda (roteiro NS2: larguradebanda.tcl)', nivel: 'Técnico e Graduação',
-      descricao: 'Do roteiro larguradebanda.tcl: o n0 liga ao n2 (roteador) por 4 Mb/s, o n1 e o n3 por 1 Mb/s, todos com 50 ms e fila de 50 pacotes. O n0 envia ao n3 pacotes de 1000 bytes a cada 5 ms (1,6 Mb/s) de 0,2 a 4,7 s. O enlace de 1 Mb/s até o n3 é o gargalo: a fila enche e há perdas. Exercício: mude a placa do n3 e a da porta do roteador que liga a ele para 2 Mb/s.',
+      descricao: 'Do roteiro larguradebanda.tcl: o n0 liga ao n2 (roteador) por 4 Mb/s, o n1 e o n3 por 1 Mb/s, todos com 50 ms e fila de 50 pacotes. O n0 envia ao n3 pacotes de 1000 bytes a cada 5 ms (1,6 Mb/s) de 0,2 a 4,7 s. O enlace de 1 Mb/s até o n3 é o gargalo: a fila enche e há perdas (mais algumas poucas no ARP do início, que o NS2 não tem). Exercício: mude a placa do n3 e a da porta do roteador que liga a ele para 2 Mb/s.',
       montar: function () {
         var x = estrelaRoteador('Largura de banda (NS2)', [520, 250], [{ nome: 'n0', pos: [240, 130], taxa: 4e6, ms: 50 }, { nome: 'n1', pos: [240, 370], taxa: 1e6, ms: 50 }, { nome: 'n3', pos: [800, 250], taxa: 1e6, ms: 50 }]);
         x.m.projeto.envios.push(cbr('e1', x.h.n0, x.h.n3, 0.2, 4.7, 1.6e6)); return fim(x.m); } },
     { id: 'largura-de-banda-2', nome: 'Largura de banda com dois emissores (roteiro NS2: larguradebanda2.tcl)', nivel: 'Técnico e Graduação',
-      descricao: 'Do roteiro larguradebanda2.tcl: o n0 (2 Mb/s, 150 ms) e o n1 (1 Mb/s, 50 ms) enviam ao n3 pacotes de 500 bytes a cada 5 ms (0,8 Mb/s cada). O n0 envia de 0,5 a 4,5 s e o n1 de 1,0 a 4,0 s. Juntos passam de 1 Mb/s e disputam o enlace do n3: veja quem perde e como o atraso muda quando o segundo entra. Exercício: no roteador n2, mude a fila da porta que liga ao n3 para SFQ (aba Configuração).',
+      descricao: 'Do roteiro larguradebanda2.tcl: o n0 (2 Mb/s, 150 ms) e o n1 (1 Mb/s, 50 ms) enviam ao n3 pacotes de 500 bytes a cada 5 ms (0,8 Mb/s cada). O n0 envia de 0,5 a 4,5 s e o n1 de 1,0 a 4,0 s. Juntos passam de 1 Mb/s e disputam o enlace do n3: veja quem perde e como o atraso muda quando o segundo entra (há também algumas perdas no ARP do início, que o NS2 não tem). Exercício: no roteador n2, mude a fila da porta que liga ao n3 para SFQ (aba Configuração).',
       montar: function () {
         var x = estrelaRoteador('Largura de banda 2 (NS2)', [520, 250], [{ nome: 'n0', pos: [240, 130], taxa: 2e6, ms: 150 }, { nome: 'n1', pos: [240, 370], taxa: 1e6, ms: 50 }, { nome: 'n3', pos: [800, 250], taxa: 1e6, ms: 50 }]);
         x.m.projeto.envios.push(cbr('e1', x.h.n0, x.h.n3, 0.5, 4.5, 0.8e6, 500), cbr('e2', x.h.n1, x.h.n3, 1.0, 4.0, 0.8e6, 500)); return fim(x.m); } },
