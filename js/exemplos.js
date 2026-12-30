@@ -4,17 +4,30 @@
   var BC = window.BC;
 
   function nova(titulo) { var m = BC.modelo.criar(); m.projeto.meta.titulo = titulo; return m; }
-  /* Quatro roteadores em anel, cada um com um PC (roteiros de topologia). diagonais = malha; quebra = um cabo cai em t=1 s. */
-  function anelRoteadores(titulo, diagonais, quebra) {
-    var m = nova(titulo), pos = [[300, 100], [700, 100], [700, 380], [300, 380]], r = [], h = [];
-    pos.forEach(function (q, i) { var x = m.adicionar('roteador', q[0], q[1]); x.nome = 'R' + (i + 1); r.push(x); var pc = m.adicionar('pc', q[0] + (i % 3 === 0 ? -140 : 140), q[1] + (i < 2 ? -50 : 50)); pc.nome = 'PC' + (i + 1); h.push(pc); });
-    var lig = [[0, 1], [1, 2], [2, 3], [3, 0]].concat(diagonais ? [[0, 2], [1, 3]] : []), cabos = {}, nic = {};
-    h.forEach(function (pc, i) { m.ligar(pc.id, r[i].id, 'cat6', 20); var k = i + 1; m.configurarPorta(pc.id, 'p0', { ip: '10.0.' + k + '.10', prefixo: 24 }); m.configurarDispositivo(pc.id, { gateway: '10.0.' + k + '.1' }); m.configurarPorta(r[i].id, 'p0', { ip: '10.0.' + k + '.1', prefixo: 24 }); nic[i] = 1; });
-    lig.forEach(function (l, j) { var c = m.ligar(r[l[0]].id, r[l[1]].id, 'cat6', 100); cabos[l.join('-')] = c; var rede = '10.1.' + (j + 1) + '.'; m.configurarPorta(r[l[0]].id, 'p' + (nic[l[0]]++), { ip: rede + '1', prefixo: 24 }); m.configurarPorta(r[l[1]].id, 'p' + (nic[l[1]]++), { ip: rede + '2', prefixo: 24 }); });
-    var p = m.projeto; p.envios.push({ id: 'e1', tipo: 'fluxo', de: h[0].id, para: h[2].id, inicio: 0, taxa: 1e6, duracao: 3, transporte: 'udp' });
-    if (quebra) p.falhas = [{ t: 1, alvo: 'cabo', id: cabos['0-1'] ? cabos['0-1'].id : null, estado: 'cai' }];
-    return fim(m);
+  /* Roteiros de NS2 da professora (gbcc_redes1/ns2): parâmetros iguais (taxa, atraso, fila de 50, CBR). ligaNs2 define placa nas duas pontas e atraso do enlace. */
+  function ligaNs2(m, a, b, taxa, atrasoMs, fila) {
+    var c = m.ligar(a.id, b.id, 'cat6', 10), k = m.projeto.cabos.filter(function (x) { return x.id === c.id; })[0];
+    m.configurarPorta(k.a[0], k.a[1], { nic: taxa, fila: fila || 50 }); m.configurarPorta(k.b[0], k.b[1], { nic: taxa, fila: fila || 50 });
+    if (atrasoMs) m.alterarCabo(c.id, { atraso: atrasoMs }); return c;
   }
+  function cbr(id, de, para, inicio, fimT, taxa, tam) { return { id: id, tipo: 'fluxo', de: de.id, para: para.id, inicio: inicio, duracao: +(fimT - inicio).toFixed(3), taxa: taxa, tamanhoPacote: tam || 1000, transporte: 'udp' }; }
+  /* Roteadores ligados por enlaces (pares de índices), com IP em cada enlace e em cada PC. hosts = [{ r: índice do roteador, nome }]. */
+  function redeRoteadores(titulo, nomes, pos, lig, hosts, taxa, atrasoMs) {
+    var m = nova(titulo), r = nomes.map(function (n, i) { var x = m.adicionar('roteador', pos[i][0], pos[i][1]); x.nome = n; return x; }), uso = {}, cabos = {}, hs = [];
+    var grau = r.map(function (_, i) { return lig.filter(function (l) { return l[0] === i || l[1] === i; }).length + hosts.filter(function (h) { return h.r === i; }).length; });
+    r.forEach(function (x, i) { if (grau[i] > 4) m.definirPortas(x.id, grau[i]); uso[i] = 0; });
+    hosts.forEach(function (h, k) {
+      var cx = pos[h.r][0] - 520, cy = pos[h.r][1] - 250, n = Math.hypot(cx, cy) || 1, pc = m.adicionar('pc', pos[h.r][0] + cx / n * 130, pos[h.r][1] + cy / n * 130); pc.nome = h.nome; hs.push(pc);
+      ligaNs2(m, pc, r[h.r], taxa, atrasoMs); var rede = '10.0.' + (k + 1) + '.';
+      m.configurarPorta(pc.id, 'p0', { ip: rede + '10', prefixo: 24 }); m.configurarDispositivo(pc.id, { gateway: rede + '1' }); m.configurarPorta(r[h.r].id, 'p' + (uso[h.r]++), { ip: rede + '1', prefixo: 24 });
+    });
+    lig.forEach(function (l, j) {
+      var c = ligaNs2(m, r[l[0]], r[l[1]], typeof taxa === 'function' ? taxa(l) : taxa, typeof atrasoMs === 'function' ? atrasoMs(l) : atrasoMs); cabos[l.join('-')] = c; var rede = '10.1.' + (j + 1) + '.';
+      m.configurarPorta(r[l[0]].id, 'p' + (uso[l[0]]++), { ip: rede + '1', prefixo: 24 }); m.configurarPorta(r[l[1]].id, 'p' + (uso[l[1]]++), { ip: rede + '2', prefixo: 24 });
+    });
+    return { m: m, r: r, hs: hs, cabos: cabos };
+  }
+  function circulo(n, rx, ry) { var o = []; for (var i = 0; i < n; i++) { var ang = -Math.PI / 2 + i * 2 * Math.PI / n; o.push([Math.round(520 + rx * Math.cos(ang)), Math.round(250 + ry * Math.sin(ang))]); } return o; }
   function vlanExemplo(comRoteador) {
     var m = nova(comRoteador ? 'VLAN com roteador-on-a-stick' : 'VLAN: redes virtuais isoladas'), sw = m.adicionar('switch', 520, 250), r = comRoteador ? m.adicionar('roteador', 520, 60) : null;
     var xy = [[260, 140], [260, 380], [780, 140], [780, 380]], ips = [['192.168.10.11', 10], ['192.168.10.12', 10], ['192.168.20.11', 20], ['192.168.20.12', 20]], pcs = [];
@@ -113,40 +126,58 @@
         m.configurarPorta(k2.a[0], k2.a[1], { nic: 10e6, fila: 10 }); m.configurarPorta(k2.b[0], k2.b[1], { nic: 10e6 });
         m.projeto.envios.push({ id: 'e1', tipo: 'arquivo', de: a.id, para: b.id, tamanho: 1500000, inicio: 0.1, transporte: 'tcp', handshake: true, fechamento: true, algoritmo: 'reno', rwnd: 6, leitura: 150 });
         return fim(m); } },
-    { id: 'topo-estrela', nome: 'Topologia em estrela (switch central)', nivel: 'Técnico e Graduação',
-      descricao: 'Cinco computadores ligados a um switch central. Se um cabo cai, só aquele computador sai. Se o switch cai, todos saem. Exercício: derrube o cabo de um PC (Falhas e captura) e veja quem continua falando.',
+    { id: 'topo-estrela', nome: 'Topologia em estrela (roteiro NS2: estrela.tcl)', nivel: 'Técnico e Graduação',
+      descricao: 'Mesmos parâmetros do roteiro estrela.tcl: seis nós ligados ao n2 (aqui um switch), enlaces de 2 Mb/s e 10 ms, fila DropTail de 50 pacotes. O n1 envia ao n3 um CBR de 1 Mb/s com pacotes de 1000 bytes, de 0,1 a 4,5 s. Se um cabo cai, só aquele nó sai; se o centro cai, todos saem.',
       montar: function () {
-        var m = nova('Topologia em estrela'), sw = m.adicionar('switch', 520, 250), pcs = [[300, 120], [740, 120], [260, 330], [780, 330], [520, 440]].map(function (q, i) { var x = m.adicionar('pc', q[0], q[1]); x.nome = 'PC' + (i + 1); m.ligar(x.id, sw.id, 'cat6', 20); return x; });
-        m.projeto.envios.push({ id: 'e1', tipo: 'fluxo', de: pcs[0].id, para: pcs[3].id, inicio: 0, taxa: 5e6, duracao: 2, transporte: 'udp' }, { id: 'e2', tipo: 'fluxo', de: pcs[1].id, para: pcs[4].id, inicio: 0, taxa: 5e6, duracao: 2, transporte: 'udp' });
-        return fim(m); } },
-    { id: 'topo-barramento', nome: 'Topologia em barramento (meio compartilhado)', nivel: 'Técnico e Graduação',
-      descricao: 'Três hubs em fila formam um barramento: todos os computadores dividem o mesmo meio e usam CSMA/CD. Veja as colisões quando dois falam ao mesmo tempo.',
+        var m = nova('Estrela (NS2)'), pos = [[260, 130], [260, 370], [520, 250], [780, 130], [780, 370], [520, 440]], n = pos.map(function (q, i) { var x = m.adicionar(i === 2 ? 'switch' : 'pc', q[0], q[1]); x.nome = 'n' + i; return x; });
+        [0, 1, 3, 4, 5].forEach(function (i) { ligaNs2(m, n[i], n[2], 2e6, 10); });
+        m.projeto.envios.push(cbr('e1', n[1], n[3], 0.1, 4.5, 1e6)); return fim(m); } },
+    { id: 'topo-barramento', nome: 'Topologia em barramento (roteiro NS2: barramento.tcl)', nivel: 'Técnico e Graduação',
+      descricao: 'Do roteiro barramento.tcl: sete nós numa LAN compartilhada de 1 Mb/s com atraso de 40 ms e CSMA/CD (aqui um hub; cada cabo leva 20 ms), mais o n0 ligado ao n2 por 2 Mb/s e 10 ms. O n1 envia ao n5 um CBR de 0,05 Mb/s (pacotes de 1000 bytes) de 0,1 a 25 s. Exercício: ponha um segundo emissor e veja as colisões.',
       montar: function () {
-        var m = nova('Barramento'), hs = [200, 520, 840].map(function (x, i) { var h = m.adicionar('hub', x, 250); h.nome = 'Hub' + (i + 1); return h; }), n = 0;
-        m.ligar(hs[0].id, hs[1].id, 'cat5e', 30); m.ligar(hs[1].id, hs[2].id, 'cat5e', 30);
-        var pcs = hs.map(function (h, i) { var x = m.adicionar('pc', h.x, 100); x.nome = 'PC' + (++n); m.ligar(x.id, h.id, 'cat5e', 10); var y = m.adicionar('pc', h.x, 400); y.nome = 'PC' + (++n); m.ligar(y.id, h.id, 'cat5e', 10); return [x, y]; });
-        m.projeto.envios.push({ id: 'e1', tipo: 'fluxo', de: pcs[0][0].id, para: pcs[2][1].id, inicio: 0, taxa: 4e6, duracao: 1, transporte: 'udp' }, { id: 'e2', tipo: 'fluxo', de: pcs[2][0].id, para: pcs[0][1].id, inicio: 0, taxa: 4e6, duracao: 1, transporte: 'udp' });
-        return fim(m); } },
-    { id: 'topo-anel', nome: 'Topologia em anel (quatro roteadores)', nivel: 'Graduação',
-      descricao: 'Quatro roteadores em anel, cada um com um PC. O PC1 envia ao PC3. O cabo R1-R2 cai em 1 s (veja em "Falhas e captura"): as rotas são recalculadas cerca de 0,5 s depois e o tráfego passa pelo outro lado do anel. Exercício: mude o instante da queda ou derrube outro cabo.',
-      montar: function () { return anelRoteadores('Anel de quatro roteadores', false, true); } },
-    { id: 'topo-malha', nome: 'Topologia em malha (quatro roteadores)', nivel: 'Graduação',
-      descricao: 'O mesmo anel com duas diagonais: a malha completa. Há vários caminhos; se um cabo cai, quase nada muda. Compare com o anel: mais cabos, mais custo, mais resistência.',
-      montar: function () { return anelRoteadores('Malha de quatro roteadores', true, true); } },
-    { id: 'atraso-enlace', nome: 'Atraso do enlace: ajuste o atraso e veja o TCP', nivel: 'Técnico e Graduação',
-      descricao: 'Dois computadores ligados por um cabo com atraso extra de 200 ms. O ping mostra o RTT de cerca de 400 ms e o arquivo TCP demora muito mais que num cabo normal. Exercício: selecione o cabo e mude o "Atraso extra do enlace" para 0, 20 e 500 ms.',
+        var m = nova('Barramento (NS2)'), hub = m.adicionar('hub', 520, 250); hub.nome = 'LAN'; var pos = { 1: [200, 110], 2: [520, 80], 3: [840, 110], 4: [880, 250], 5: [840, 400], 6: [520, 440], 7: [200, 400] }, n = {};
+        [1, 2, 3, 4, 5, 6, 7].forEach(function (i) { var x = m.adicionar(i === 2 ? 'roteador' : 'pc', pos[i][0], pos[i][1]); x.nome = 'n' + i; n[i] = x; ligaNs2(m, x, hub, 1e6, 20); });
+        var n0 = m.adicionar('pc', 520, -40); n0.nome = 'n0'; ligaNs2(m, n0, n[2], 2e6, 10);
+        m.projeto.envios.push(cbr('e1', n[1], n[5], 0.1, 25, 0.05e6)); return fim(m); } },
+    { id: 'topo-anel', nome: 'Topologia em anel (roteiro NS2: anel.tcl)', nivel: 'Graduação',
+      descricao: 'Do roteiro anel.tcl: seis nós em anel, enlaces de 2 Mb/s e 10 ms. A origem (no n1) envia ao destino (no n4) um CBR de 1 Mb/s, pacotes de 1000 bytes, de 0,1 a 4,5 s. O cabo n0–n1, que o tráfego usa, cai em 2 s: as rotas são recalculadas cerca de 0,5 s depois e o tráfego dá a volta pelo outro lado do anel.',
       montar: function () {
-        var m = nova('Atraso do enlace'), a = m.adicionar('pc', 250, 250), b = m.adicionar('servidor', 770, 250), c = m.ligar(a.id, b.id, 'cat6', 50); m.alterarCabo(c.id, { atraso: 200 });
-        m.projeto.envios.push({ id: 'e1', tipo: 'ping', de: a.id, para: b.id, inicio: 0, repeticoes: 3, intervalo: 1 }, { id: 'e2', tipo: 'arquivo', de: a.id, para: b.id, tamanho: 500000, inicio: 0.5, transporte: 'tcp', handshake: true });
-        return fim(m); } },
-    { id: 'largura-de-banda', nome: 'Largura de banda: o gargalo de 1 Mb/s', nivel: 'Técnico e Graduação',
-      descricao: 'Dois computadores mandam 800 kb/s cada por um enlace de 1 Mb/s. Não cabe: a fila enche e há perdas. Exercício: mude a placa da porta do switch para 2 Mb/s ou o ritmo dos envios e veja o que muda.',
+        var x = redeRoteadores('Anel (NS2)', ['n0', 'n1', 'n2', 'n3', 'n4', 'n5'], circulo(6, 250, 150), [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 0]], [{ r: 1, nome: 'Origem' }, { r: 4, nome: 'Destino' }], 2e6, 10);
+        x.m.projeto.envios.push(cbr('e1', x.hs[0], x.hs[1], 0.1, 4.5, 1e6)); x.m.projeto.falhas = [{ t: 2, alvo: 'cabo', id: x.cabos['0-1'].id, estado: 'cai' }]; return fim(x.m); } },
+    { id: 'topo-malha', nome: 'Topologia em malha (roteiro NS2: malha.tcl)', nivel: 'Graduação',
+      descricao: 'Do roteiro malha.tcl: sete nós, todos ligados a todos (21 enlaces de 1 Mb/s e 10 ms). O n1 envia ao n5 um CBR de 0,05 MB/s (400 kb/s) com pacotes de 10000 bytes, de 0,1 a 5 s. O cabo direto n1–n5 cai em 2 s e o tráfego passa por outro nó. Cada roteador tem 7 portas.',
       montar: function () {
-        var m = nova('Largura de banda'), a = m.adicionar('pc', 150, 140), b = m.adicionar('pc', 150, 360), sw = m.adicionar('switch', 460, 250), sv = m.adicionar('servidor', 820, 250);
-        m.ligar(a.id, sw.id, 'cat6', 20); m.ligar(b.id, sw.id, 'cat6', 20); var c3 = m.ligar(sw.id, sv.id, 'cat6', 20), k = m.projeto.cabos.filter(function (x) { return x.id === c3.id; })[0];
-        m.configurarPorta(k.a[0], k.a[1], { nic: 1e6, fila: 20 }); m.configurarPorta(k.b[0], k.b[1], { nic: 1e6 });
-        m.projeto.envios.push({ id: 'e1', tipo: 'fluxo', de: a.id, para: sv.id, inicio: 0, taxa: 8e5, duracao: 3, transporte: 'udp' }, { id: 'e2', tipo: 'fluxo', de: b.id, para: sv.id, inicio: 0, taxa: 8e5, duracao: 3, transporte: 'udp' });
-        return fim(m); } },
+        var lig = [], i, j; for (i = 0; i < 7; i++) for (j = i + 1; j < 7; j++) lig.push([i, j]);
+        var x = redeRoteadores('Malha (NS2)', ['n0', 'n1', 'n2', 'n3', 'n4', 'n5', 'n6'], circulo(7, 270, 170), lig, [{ r: 1, nome: 'Origem' }, { r: 5, nome: 'Destino' }], 1e6, 10);
+        x.m.projeto.envios.push(cbr('e1', x.hs[0], x.hs[1], 0.1, 5, 0.4e6, 10000)); x.m.projeto.falhas = [{ t: 2, alvo: 'cabo', id: x.cabos['1-5'].id, estado: 'cai' }]; return fim(x.m); } },
+    { id: 'atraso-enlace', nome: 'Atraso do enlace (roteiro NS2: atraso.tcl)', nivel: 'Técnico e Graduação',
+      descricao: 'Do roteiro atraso.tcl: o n2 (switch) liga seis nós a 2 Mb/s. Os enlaces de n0, n1 e n3 têm 10 ms; os de n4 e n5 têm 50 ms. Dois CBR de 1 Mb/s (n1 para n3 e n4 para n5), de 0,1 a 4,5 s. Compare o atraso dos dois envios nas Medições. Exercício: selecione um cabo e mude o "Atraso extra do enlace".',
+      montar: function () {
+        var m = nova('Atraso (NS2)'), pos = [[240, 120], [240, 380], [520, 250], [800, 120], [800, 380], [520, 440]], n = pos.map(function (q, i) { var x = m.adicionar(i === 2 ? 'switch' : 'pc', q[0], q[1]); x.nome = 'n' + i; return x; });
+        [[0, 10], [1, 10], [3, 10], [4, 50], [5, 50]].forEach(function (l) { ligaNs2(m, n[l[0]], n[2], 2e6, l[1]); });
+        m.projeto.envios.push(cbr('e1', n[1], n[3], 0.1, 4.5, 1e6), cbr('e2', n[4], n[5], 0.1, 4.5, 1e6)); return fim(m); } },
+    { id: 'largura-de-banda', nome: 'Largura de banda (roteiro NS2: larguradebanda.tcl)', nivel: 'Técnico e Graduação',
+      descricao: 'Do roteiro larguradebanda.tcl: o n0 liga ao n2 por 4 Mb/s, o n1 e o n3 por 1 Mb/s, todos com 50 ms e fila de 50 pacotes. O n0 envia ao n3 pacotes de 1000 bytes a cada 5 ms (1,6 Mb/s) de 0,2 a 4,7 s. O enlace de 1 Mb/s até o n3 é o gargalo: a fila enche e há perdas. Exercício: mude a placa da porta do switch para 2 Mb/s.',
+      montar: function () {
+        var m = nova('Largura de banda (NS2)'), pos = [[240, 130], [240, 370], [520, 250], [800, 250]], n = pos.map(function (q, i) { var x = m.adicionar(i === 2 ? 'switch' : 'pc', q[0], q[1]); x.nome = 'n' + i; return x; });
+        ligaNs2(m, n[0], n[2], 4e6, 50); ligaNs2(m, n[1], n[2], 1e6, 50); ligaNs2(m, n[3], n[2], 1e6, 50);
+        m.projeto.envios.push(cbr('e1', n[0], n[3], 0.2, 4.7, 1.6e6)); return fim(m); } },
+    { id: 'largura-de-banda-2', nome: 'Largura de banda com dois emissores (roteiro NS2: larguradebanda2.tcl)', nivel: 'Técnico e Graduação',
+      descricao: 'Do roteiro larguradebanda2.tcl: o n0 (2 Mb/s, 150 ms) e o n1 (1 Mb/s, 50 ms) enviam ao n3 pacotes de 500 bytes a cada 5 ms (0,8 Mb/s cada). O n0 envia de 0,5 a 4,5 s e o n1 de 1,0 a 4,0 s. Juntos passam de 1 Mb/s e disputam o enlace do n3: veja quem perde e como o atraso muda quando o segundo entra. Exercício: troque a fila da porta do switch para SFQ.',
+      montar: function () {
+        var m = nova('Largura de banda 2 (NS2)'), pos = [[240, 130], [240, 370], [520, 250], [800, 250]], n = pos.map(function (q, i) { var x = m.adicionar(i === 2 ? 'switch' : 'pc', q[0], q[1]); x.nome = 'n' + i; return x; });
+        ligaNs2(m, n[0], n[2], 2e6, 150); ligaNs2(m, n[1], n[2], 1e6, 50); ligaNs2(m, n[3], n[2], 1e6, 50);
+        m.projeto.envios.push(cbr('e1', n[0], n[3], 0.5, 4.5, 0.8e6, 500), cbr('e2', n[1], n[3], 1.0, 4.0, 0.8e6, 500)); return fim(m); } },
+    { id: 'roteamento-4-roteadores', nome: 'Quatro roteadores e caminho mais curto (roteiro NS2: shortest_path.tcl)', nivel: 'Graduação',
+      descricao: 'Do roteiro shortest_path.tcl: quatro roteadores em anel (r1-r2 e r3-r4 de 2 Mb/s e 20 ms; r2-r3 e r4-r1 de 10 Mb/s e 40 ms), cada um com dois computadores a 10 Mb/s e 1 ms. Há dois CBR de 1 Mb/s (x para z e c para a). Exercício do roteiro: escolher o caminho de cada fluxo. Aqui, em cada roteador, troque o roteamento entre "menos saltos" e "OSPF (menor custo)" e use o traceroute para ver a diferença.',
+      montar: function () {
+        var m = nova('Quatro roteadores (NS2)'), P = { r1: [380, 130], r2: [660, 130], r3: [660, 370], r4: [380, 370] }, R = {}, H = {}, uso = { r1: 0, r2: 0, r3: 0, r4: 0 };
+        Object.keys(P).forEach(function (k) { var x = m.adicionar('roteador', P[k][0], P[k][1]); x.nome = k; R[k] = x; });
+        var dono = { x: 'r1', c: 'r1', y: 'r2', d: 'r2', z: 'r3', a: 'r3', w: 'r4', b: 'r4' }, desl = { x: [-90, -90], c: [-150, 0], y: [90, -90], d: [150, 0], z: [90, 90], a: [150, 0], w: [-90, 90], b: [-150, 0] }, k = 0;
+        Object.keys(dono).forEach(function (h) { var r = dono[h], pc = m.adicionar('pc', P[r][0] + desl[h][0], P[r][1] + desl[h][1]); pc.nome = h; H[h] = pc; ligaNs2(m, pc, R[r], 10e6, 1); k++; var rede = '10.0.' + k + '.';
+          m.configurarPorta(pc.id, 'p0', { ip: rede + '10', prefixo: 24 }); m.configurarDispositivo(pc.id, { gateway: rede + '1' }); m.configurarPorta(R[r].id, 'p' + (uso[r]++), { ip: rede + '1', prefixo: 24 }); });
+        [['r1', 'r2', 2e6, 20], ['r2', 'r3', 10e6, 40], ['r3', 'r4', 2e6, 20], ['r4', 'r1', 10e6, 40]].forEach(function (l, j) { ligaNs2(m, R[l[0]], R[l[1]], l[2], l[3]); var rede = '10.1.' + (j + 1) + '.'; m.configurarPorta(R[l[0]].id, 'p' + (uso[l[0]]++), { ip: rede + '1', prefixo: 24 }); m.configurarPorta(R[l[1]].id, 'p' + (uso[l[1]]++), { ip: rede + '2', prefixo: 24 }); });
+        m.projeto.envios.push(cbr('e1', H.x, H.z, 0.1, 4.5, 1e6), cbr('e2', H.c, H.a, 0.1, 4.5, 1e6)); return fim(m); } },
     { id: 'fila-sfq', nome: 'Fila SFQ: um fluxo pesado não esmaga o leve', nivel: 'Graduação',
       descricao: 'Um fluxo de 12 Mb/s e outro de 0,5 Mb/s passam por uma porta de 10 Mb/s. Com FIFO o fluxo leve espera atrás do pesado (atraso alto). Exercício: no switch, aba Configuração, mude a disciplina da fila da porta de saída para SFQ e compare o atraso do fluxo leve nas Medições.',
       montar: function () {
