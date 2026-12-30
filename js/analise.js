@@ -28,7 +28,7 @@
     }
     function trechos(e) {
       var cam = caminho(e.de, e.para); if (!cam) return null;
-      return cam.map(function (c) { var t = modelo.taxaCabo(c); return { cabo: c, taxa: t.taxa, limita: t.limita, prop: c.comprimento / BC.catalogo.VELOCIDADE_SINAL }; });
+      return cam.map(function (c) { var t = modelo.taxaCabo(c); return { cabo: c, taxa: t.taxa, limita: t.limita, prop: c.comprimento / BC.catalogo.VELOCIDADE_SINAL + (+c.atraso || 0) }; });
     }
     function lento(tr) { return tr.reduce(function (m, x) { return x.taxa < m.taxa ? x : m; }, tr[0]); }
     function nomeCabo(c) { return nome(c.a[0]) + ' ⇄ ' + nome(c.b[0]); }

@@ -185,10 +185,12 @@
       Object.keys(disp).forEach(function (id) { disp[id].portas.forEach(function (p) { if (p.ip && IPN.valido(p.ip)) ipModo = true; }); });
       if (!ipModo) return;
       var roteadores = Object.keys(disp).filter(function (id) { return disp[id].comp === 'roteador'; }).map(function (id) { return disp[id]; });
-      function ifs(r) { return r.desligado ? [] : r.portas.filter(function (p) { return p.ip && IPN.valido(p.ip) && p.enlace && !p.enlace.caido; }); }
+      roteadores.forEach(function (r) { r.portas.forEach(function (p) { p.ipIni = !!(p.ip && IPN.valido(p.ip)); }); });
+      function ifs(r) { return r.desligado ? [] : r.portas.filter(function (p) { return p.ip && p.ipIni && IPN.valido(p.ip) && p.enlace && !p.enlace.caido; }); }
       function montarIGP() {
       roteadores.forEach(function (r) {
-        r.rotas = [];
+        var aprendidas = (r.rotas || []).filter(function (x) { return x.dhcp; });
+        r.rotas = aprendidas.slice();
         ifs(r).forEach(function (p) { r.rotas.push({ rede: IPN.paraTexto(IPN.rede(p.ip, p.prefixo)), prefixo: p.prefixo, via: null, porta: p, tipo: 'conectada' }); });
         (r.rotasCfg || []).forEach(function (c) {
           var via = c.via, porta = ifs(r).filter(function (p) { return IPN.mesmaRede(p.ip, p.prefixo, via); })[0];
@@ -326,7 +328,7 @@
           pacoteDhcp(d, p, 'request', { tipo: q.tipo, ipSrc: '0.0.0.0', ipDst: '255.255.255.255', pedido: q.oferta, servidor: q.ipSrc, dhcpPrefixo: q.dhcpPrefixo, dhcpGateway: q.dhcpGateway, l2dst: BROADCAST, portaSrc: q.tipo === 'dhcp' ? 68 : null, portaDst: q.tipo === 'dhcp' ? 67 : null });
         } else if (q.dhcpOp === 'ack' && d.dhcpEstado === 'pedindo') {
           p.ip = q.oferta; p.prefixo = q.dhcpPrefixo; d.dhcpEstado = 'ok'; arp[d.id] = {};
-          if (d.comp === 'roteador') d.rotas.push({ rede: '0.0.0.0', prefixo: 0, via: q.dhcpGateway, porta: p, tipo: 'padrão' }); else d.gateway = q.dhcpGateway;
+          if (d.comp === 'roteador') d.rotas.push({ rede: '0.0.0.0', prefixo: 0, via: q.dhcpGateway, porta: p, tipo: 'padrão', dhcp: true }); else d.gateway = q.dhcpGateway;
           log('dhcp-ok', { de: d.id, onde: p.chave, ip: p.ip, gateway: d.gateway });
           var fila = aguardaDhcp[d.id] || []; aguardaDhcp[d.id] = []; fila.forEach(function (w) { enviarIP(w.de, w.para, w.base); });
         }
@@ -450,7 +452,7 @@
       if (p.fifo.length >= p.fila) {
         var maior = -1, bMaior = null; Object.keys(cont).forEach(function (k) { if (cont[k] > maior) { maior = cont[k]; bMaior = +k; } });
         if (bMaior === null || (cont[b] || 0) >= maior) { descartar(q, 'fila cheia', p); return false; }
-        for (i = p.fifo.length - 1; i >= ini; i--) if (p.fifo[i].sfqB === bMaior) { descartar(p.fifo.splice(i, 1)[0], 'SFQ: descartou do fluxo mais pesado', p); break; }
+        for (i = p.fifo.length - 1; i >= ini; i--) if (p.fifo[i].sfqB === bMaior) { descartar(p.fifo.splice(i, 1)[0], 'SFQ: descartou do fluxo mais pesado', p); if (p.sfqUlt && p.sfqUlt[bMaior] !== undefined) p.sfqUlt[bMaior]--; break; }
       }
       var ult = p.sfqUlt = p.sfqUlt || {}, rod = Math.max(ult[b] === undefined ? 0 : ult[b] + 1, (p.sfqRod || 0) + 1);
       q.sfqB = b; q.rodada = rod; ult[b] = rod;

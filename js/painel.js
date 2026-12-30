@@ -170,7 +170,7 @@
           '<h3>Portas</h3><ul class="portas">';
         d.portas.forEach(function (pt) {
           var c = ligados[pt.id];
-          h += '<li><label for="pn-nic-' + pt.id + '">Porta ' + (+pt.id.slice(1) + 1) + ' (placa)</label><select id="pn-nic-' + pt.id + '" data-porta="' + pt.id + '">' + opcoes(nicsCom(pt.nic), pt.nic) + '</select><label for="pn-nicm-' + pt.id + '">ou outra taxa (Mb/s)</label><input type="number" id="pn-nicm-' + pt.id + '" data-nicm="' + pt.id + '" min="0.001" step="any" placeholder="ex.: 0,5">' +
+          h += '<li><label for="pn-nic-' + pt.id + '">Porta ' + (+pt.id.slice(1) + 1) + ' (placa)</label><select id="pn-nic-' + pt.id + '" data-porta="' + pt.id + '">' + opcoes(nicsCom(pt.nic), pt.nic) + '</select><label for="pn-nicm-' + pt.id + '">Porta ' + (+pt.id.slice(1) + 1) + ': ou outra taxa (Mb/s, até 10000)</label><input type="number" id="pn-nicm-' + pt.id + '" data-nicm="' + pt.id + '" min="0.001" step="any" placeholder="ex.: 0,5">' +
             (c ? '<div class="cabo-info">Cabo: ' + esc(descCabo(c, d.id)) + ' <button type="button" data-cabo="' + c.id + '" class="editar-cabo">Editar cabo</button></div>' : '<div class="cabo-info suave">Livre</div>') + '</li>';
         });
         h += '</ul>' + (['roteador', 'switch', 'hub'].indexOf(t ? t.comportamento : '') >= 0 && d.tipo !== 'ap' ? '<div class="linha"><label for="pn-nport">Número de portas</label><input type="number" id="pn-nport" min="2" max="48" value="' + d.portas.length + '"><button type="button" id="pn-nport-ok">Aplicar</button></div>' : '');
@@ -245,6 +245,9 @@
         itens.forEach(function (x) { var m = /^(\d{1,4})\s*:\s*([0-9.]+)\/(\d{1,2})$/.exec(x); if (!m || +m[1] < 1 || +m[1] > 4094 || !BC.ip.valido(m[2]) || +m[3] > 32) ruim = true; else subs.push({ vlan: +m[1], ip: m[2], prefixo: +m[3] }); });
         if (ruim) { ctx.aviso('Use o formato 10:192.168.10.1/24, separando as subinterfaces por vírgula'); return; }
         modelo.configurarPorta(d.id, inp.getAttribute('data-sub'), { subs: subs }); dispositivo(modelo.dispositivo(d.id)); ctx.aviso('Subinterfaces guardadas'); }); });
+      corpo.querySelectorAll('select[data-disc]').forEach(function (sel) {
+        sel.addEventListener('change', function () { modelo.configurarPorta(d.id, sel.getAttribute('data-disc'), { disc: sel.value }); ctx.aviso(sel.value === 'sfq' ? 'Fila SFQ: cada fluxo tem a sua vez' : 'Fila FIFO'); var e = $('pn-disc-' + sel.getAttribute('data-disc')); if (e) e.focus(); });
+      });
       var sc = $('pn-sdn-c'); if (sc) { sc.addEventListener('change', function () { modelo.definirSdn({ controlador: sc.value }); ctx.aviso('Controlador: ' + sc.options[sc.selectedIndex].text); }); $('pn-sdn-l').addEventListener('change', function () { modelo.definirSdn({ latencia: Math.max(0.0001, (+$('pn-sdn-l').value || 5) / 1000) }); ctx.aviso('Atraso até o controlador guardado'); }); }
       var sa = $('pn-sr-add'); if (sa) sa.addEventListener('click', function () {
         var dd = modelo.dispositivo(d.id), regs = ((dd.config.sdn || {}).regras || []).slice(), acao = $('pn-sr-aco').value, por = $('pn-sr-por').value;
@@ -314,10 +317,7 @@
           sel.addEventListener('change', acao(function () { modelo.configurarPorta(d.id, sel.getAttribute('data-porta'), { nic: +sel.value }); ctx.desenho.render(); ctx.aviso('Placa alterada para ' + U.fmtTaxa(+sel.value)); }));
         });
         corpo.querySelectorAll('input[data-nicm]').forEach(function (inp) {
-          inp.addEventListener('change', acao(function () { var v = +String(inp.value).replace(',', '.'); if (!(v > 0)) return; modelo.configurarPorta(d.id, inp.getAttribute('data-nicm'), { nic: v * 1e6 }); ctx.desenho.render(); dispositivo(modelo.dispositivo(d.id)); ctx.aviso('Placa alterada para ' + U.fmtTaxa(v * 1e6)); }));
-        });
-        corpo.querySelectorAll('select[data-disc]').forEach(function (sel) {
-          sel.addEventListener('change', acao(function () { modelo.configurarPorta(d.id, sel.getAttribute('data-disc'), { disc: sel.value }); ctx.aviso(sel.value === 'sfq' ? 'Fila SFQ: cada fluxo tem a sua vez' : 'Fila FIFO'); }));
+          inp.addEventListener('change', acao(function () { var v = Math.min(10000, +String(inp.value).replace(',', '.')); if (!(v > 0)) return; modelo.configurarPorta(d.id, inp.getAttribute('data-nicm'), { nic: v * 1e6 }); ctx.desenho.render(); dispositivo(modelo.dispositivo(d.id)); ctx.aviso('Placa alterada para ' + U.fmtTaxa(v * 1e6)); }));
         });
         var np = $('pn-nport-ok'); if (np) np.addEventListener('click', acao(function () { var r = modelo.definirPortas(d.id, $('pn-nport').value); ctx.desenho.render(); dispositivo(modelo.dispositivo(d.id)); if (r) ctx.aviso(r.portas === r.pedido ? 'Agora com ' + r.portas + ' portas' : 'Ficou com ' + r.portas + ' portas: as de cima têm cabo'); }));
         corpo.querySelectorAll('.editar-cabo').forEach(function (b) { b.addEventListener('click', function () { ctx.desenho.selecionarCabo(b.getAttribute('data-cabo')); }); });

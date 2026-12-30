@@ -128,7 +128,7 @@
         m.projeto.envios.push({ id: 'e1', tipo: 'fluxo', de: pcs[0][0].id, para: pcs[2][1].id, inicio: 0, taxa: 4e6, duracao: 1, transporte: 'udp' }, { id: 'e2', tipo: 'fluxo', de: pcs[2][0].id, para: pcs[0][1].id, inicio: 0, taxa: 4e6, duracao: 1, transporte: 'udp' });
         return fim(m); } },
     { id: 'topo-anel', nome: 'Topologia em anel (quatro roteadores)', nivel: 'Graduação',
-      descricao: 'Quatro roteadores em anel, cada um com um PC. O PC1 envia ao PC3. Depois use "Falhas e captura" para derrubar o cabo R1-R2: as rotas são recalculadas (cerca de 0,5 s depois) e o tráfego passa pelo outro lado do anel.',
+      descricao: 'Quatro roteadores em anel, cada um com um PC. O PC1 envia ao PC3. O cabo R1-R2 cai em 1 s (veja em "Falhas e captura"): as rotas são recalculadas cerca de 0,5 s depois e o tráfego passa pelo outro lado do anel. Exercício: mude o instante da queda ou derrube outro cabo.',
       montar: function () { return anelRoteadores('Anel de quatro roteadores', false, true); } },
     { id: 'topo-malha', nome: 'Topologia em malha (quatro roteadores)', nivel: 'Graduação',
       descricao: 'O mesmo anel com duas diagonais: a malha completa. Há vários caminhos; se um cabo cai, quase nada muda. Compare com o anel: mais cabos, mais custo, mais resistência.',

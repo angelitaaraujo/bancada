@@ -606,4 +606,8 @@ t('Rotas: quando um cabo cai o IGP recalcula e o tráfego volta por outro caminh
 t('Eventos em CSV: cabeçalho, uma linha por evento e campos extras em detalhes', function () {
   var m = tcpRede({}, 20000), sim = BC.motor.criar(m.projeto, { limiteRegistro: 100000 }); sim.rodarAteFim(30); var linhas = BC.motor.csvEventos(sim.registro).split('\r\n');
   assert.strictEqual(linhas[0], 'tempo (s);evento;onde;envio;pacote;detalhes'); assert.strictEqual(linhas.length, sim.registro.length + 1); assert(linhas.some(function (l) { return /;arquivo-concluido;/.test(l); })); });
+t('SFQ: três fluxos iguais dividem a porta sem que um fique de fora', function () {
+  var m = cenaSfq('sfq'), x = m.adicionar('pc', 0, 0); m.ligar(x.id, m.projeto.dispositivos[2].id, 'cat6', 10);
+  m.projeto.envios = ['a', 'b', 'c'].map(function (id, i) { return { id: id, tipo: 'fluxo', de: m.projeto.dispositivos[i === 0 ? 0 : i === 1 ? 1 : 4].id, para: m.projeto.dispositivos[3].id, inicio: 0, taxa: 12e6, duracao: 1, transporte: 'udp' }; });
+  var f = rodar(m).medicoes().fluxos, n = [f.a.entregues, f.b.entregues, f.c.entregues], mx = Math.max.apply(null, n), mn = Math.min.apply(null, n); assert(mn > mx * 0.8, 'divisão justa: ' + n.join('/')); });
 Promise.all(pend).then(function () { console.log(ok + ' testes passaram'); });

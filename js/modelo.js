@@ -133,7 +133,7 @@
       var p = d.portas.filter(function (x) { return x.id === portaId; })[0]; if (!p) return;
       if (d.trava === 'travado') { bloquear(d.nome + ' está travado pela atividade'); return; }
       antes();
-      if (campos.nic) p.nic = Math.max(1e3, +campos.nic);
+      if (campos.nic) p.nic = Math.max(1e3, Math.min(1e10, +campos.nic));
       if (campos.disc !== undefined) p.disc = campos.disc === 'sfq' ? 'sfq' : 'fifo';
       if (campos.fila) p.fila = Math.max(1, Math.min(1000, Math.round(+campos.fila) || p.fila));
       if (campos.ip !== undefined) { if (campos.ip === '' || campos.ip === null) { delete p.ip; delete p.prefixo; } else p.ip = String(campos.ip).trim(); }
@@ -218,7 +218,7 @@
         var id = proxId('d'); mapa[d.id] = id; d.id = id; d.x = Math.round(d.x + dx); d.y = Math.round(d.y + dy); d.config = d.config || {}; d.config.mac = mac(proj.meta.seq); d.nome = String((prefixo ? prefixo + ' ' : '') + d.nome).slice(0, 30); d.trava = 'editavel';
         proj.dispositivos.push(d); nd++;
       });
-      o.cabos.forEach(function (c) { var n = { id: proxId('c'), tipo: c.tipo, a: [mapa[c.a[0]], c.a[1]], b: [mapa[c.b[0]], c.b[1]], comprimento: c.comprimento }; proj.cabos.push(n); nc++; });
+      o.cabos.forEach(function (c) { var n = { id: proxId('c'), tipo: c.tipo, a: [mapa[c.a[0]], c.a[1]], b: [mapa[c.b[0]], c.b[1]], comprimento: c.comprimento }; if (c.atraso) n.atraso = c.atraso; proj.cabos.push(n); nc++; });
       (o.envios || []).forEach(function (e) { var n = JSON.parse(JSON.stringify(e)); n.id = proxId('e'); n.de = mapa[e.de]; n.para = mapa[e.para]; proj.envios.push(n); });
       avisar('dispositivos'); avisar('cabos'); return { dispositivos: nd, cabos: nc };
     }
