@@ -8,9 +8,10 @@
     var comp = {}, pai = {};
     proj.dispositivos.forEach(function (d) { var t = BC.catalogo.dispositivo(d.tipo); comp[d.id] = t ? t.comportamento : 'host'; if (comp[d.id] === 'hub' || comp[d.id] === 'switch') pai[d.id] = d.id; });
     function ach(x) { while (pai[x] !== x) { pai[x] = pai[pai[x]]; x = pai[x]; } return x; }
-    proj.cabos.forEach(function (c) { if (pai[c.a[0]] !== undefined && pai[c.b[0]] !== undefined) pai[ach(c.a[0])] = ach(c.b[0]); });
+    var cabos = proj.cabos.concat(BC.wifi ? BC.wifi.associar(proj).map(function (as) { var st = proj.dispositivos.filter(function (d) { return d.id === as.sta; })[0], pw = st && st.portas.filter(function (x) { return x.wifi; })[0]; return pw ? { id: 'wifi-' + as.sta, a: [as.sta, pw.id], b: [as.ap, 'p0'] } : null; }).filter(Boolean) : []);
+    cabos.forEach(function (c) { if (pai[c.a[0]] !== undefined && pai[c.b[0]] !== undefined) pai[ach(c.a[0])] = ach(c.b[0]); });
     var segs = {}, ordem = [];
-    proj.cabos.forEach(function (c) {
+    cabos.forEach(function (c) {
       var la = pai[c.a[0]] !== undefined, lb = pai[c.b[0]] !== undefined;
       var chave = la ? 'L2:' + ach(c.a[0]) : lb ? 'L2:' + ach(c.b[0]) : 'c:' + c.id;
       if (!segs[chave]) { segs[chave] = []; ordem.push(chave); }

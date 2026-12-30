@@ -102,7 +102,7 @@
       var est = sim.estado(), grupos = {};
       est.emVoo.forEach(function (v) { (grupos[v.enlace + '|' + v.de] = grupos[v.enlace + '|' + v.de] || []).push(v); });
       Object.keys(grupos).forEach(function (k) {
-        var lista = grupos[k], v0 = lista[0], c = cabosPorId[v0.enlace]; if (!c) return;
+        var lista = grupos[k], v0 = lista[0], c = cabosPorId[v0.enlace]; if (!c && String(v0.enlace).indexOf('wifi-') !== 0) return;
         var de = pos[v0.de.split('/')[0]], para = pos[v0.para.split('/')[0]];
         var dx = para.x - de.x, dy = para.y - de.y, n = Math.hypot(dx, dy) || 1, sinal = v0.de < v0.para ? 1 : -1, off = { x: -dy / n * 6 * sinal, y: dx / n * 6 * sinal };
         var A = { x: de.x + off.x, y: de.y + off.y }, B = { x: para.x + off.x, y: para.y + off.y };
@@ -226,7 +226,7 @@
         case 'wifi-perdido': return h + 'quadro perdido em ' + nomePorta(e.onde) + ': ' + e.motivo;
         case 'wifi-timeout': return h + nomePorta(e.onde) + ': ' + e.motivo + ' (tentativa ' + e.tentativa + ')';
         case 'espera-meio': return h + 'ESCUTAR ANTES DE FALAR (CSMA): ' + nomePorta(e.onde) + ' quer enviar, mas ouve que o meio está ocupado. Ele espera o fim da transmissão, em ' + U.fmtTempo(e.ate) + '.';
-        case 'tx': return h + (e.dominio ? 'O meio está livre: ' + nomePorta(e.onde) + ' começa a enviar. ' : nomePorta(e.onde) + ' começa a pôr o quadro no cabo. ') + 'Colocar todos os bits leva ' + U.fmtTempo(e.dur) + '.';
+        case 'tx': return h + (e.dominio ? 'O meio está livre: ' + nomePorta(e.onde) + ' começa a enviar. ' : e.wifi ? nomePorta(e.onde) + ' começa a transmitir o quadro pelo ar. ' : nomePorta(e.onde) + ' começa a pôr o quadro no cabo. ') + 'Colocar todos os bits leva ' + U.fmtTempo(e.dur) + '.';
         case 'colisao': return h + 'COLISÃO: ' + nomePorta(e.entre[0]) + ' e ' + nomePorta(e.entre[1]) + ' falaram ao mesmo tempo e os sinais se misturaram. Quem detecta a colisão manda um sinal de reforço (jam, ' + U.fmtTempo(e.jam) + ') para todos perceberem e para de enviar.';
         case 'recuo': return h + 'RECUO: tentativa ' + e.tentativa + '. ' + nomePorta(e.onde) + ' sorteia quantos intervalos esperar, entre 0 e ' + (Math.pow(2, Math.min(e.tentativa, 10)) - 1) + ' (o limite dobra a cada colisão). Sorteou esperar ' + U.fmtTempo(e.espera) + ' antes de tentar de novo.';
         case 'chegada': return h + 'O quadro chegou em ' + nomePorta(e.onde) + '.';

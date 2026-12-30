@@ -179,6 +179,7 @@
         return !((c.a[0] === id && +c.a[1].slice(1) >= t.portas) || (c.b[0] === id && +c.b[1].slice(1) >= t.portas));
       });
       d.tipo = novoTipo; d.portas = portas;
+      if (d.config.wifi && d.config.wifi.ativo) { if (t.comportamento === 'host') d.portas.push({ id: 'w1', nic: 54e6, fila: 64, wifi: true }); else d.config.wifi.ativo = false; }
       if (automatico) { d.nome = ''; d.nome = nomeNovo(novoTipo); }
       avisar('tudo');
       return { removidos: antesN - proj.cabos.length };

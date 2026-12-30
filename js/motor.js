@@ -488,7 +488,7 @@
     /* Wi-Fi: CSMA/CA (escuta o ar, espera DIFS, sorteia o recuo, confirma com ACK) e RTS/CTS opcional. */
     function ouve(r, tx) { return tx.rd !== r && Math.hypot(tx.rd.x - r.x, tx.rd.y - r.y) <= tx.rd.alc + 1e-9; }
     function wifiOcupadoAte(rd) {
-      var t = rd.nav; ar.forEach(function (x) { if (x.fim > agora && ouve(rd, x)) t = Math.max(t, x.fim); }); return t;
+      var t = rd.nav; ar.forEach(function (x) { if (x.fim > agora && (x.rd === rd || ouve(rd, x))) t = Math.max(t, x.fim); }); return t;
     }
     function wifiSobreposto(tx, r) {
       return ar.some(function (t2) { return t2 !== tx && t2.ini < tx.fim - 1e-15 && t2.fim > tx.ini + 1e-15 && (t2.rd === r || ouve(r, t2)); });
@@ -498,7 +498,7 @@
       for (var i = 0; i < n && !achou; i++) { var c = rd.portas[(rd.rr + i) % n]; if (c.fifo.length) { achou = c; rd.rr = (rd.rr + i + 1) % n; } }
       if (!achou) { rd.ocupado = false; return; }
       rd.ocupado = true; rd.p = achou; achou.ocupada = true; rd.tent = 0; rd.cw = W_CWMIN;
-      rd.bo = wifiOcupadoAte(rd) > agora + 1e-12 ? Math.floor(rng() * (rd.cw + 1)) : 0;
+      rd.bo = wifiOcupadoAte(rd) > agora + 1e-12 ? Math.floor(rng() * (rd.cw + 1)) : (rd.posBo > agora ? Math.ceil((rd.posBo - agora) / W_SLOT) : 0);
       wifiEspera(rd);
     }
     function wifiEspera(rd) {
@@ -518,7 +518,7 @@
       ar = ar.filter(function (x) { return x.fim > agora - 1e-3; }); ar.push(tx);
       var pEmite = tx.pEmite, pRecebe = tx.pRecebe, q = tx.q, dur = tx.fim - tx.ini, vid = ++idPacote + 'v';
       log('wifi-tx', { onde: pEmite.chave, tipo: tipo, dur: dur, pacote: q.id, fluxo: q.fluxo });
-      if (tipo === 'dados') { log('tx', { pacote: q.id, fluxo: q.fluxo, onde: pEmite.chave, dur: dur }); registrarCaptura(agora, pEmite, 'tx', q); voo[vid] = { id: q.id, fluxo: q.fluxo, tipo: q.tipo, tamanho: q.tamanho, enlace: enlace.id, de: pEmite.chave, para: pRecebe.chave, t0: agora, txDur: dur, prop: enlace.prop, seq: q.seq, proto: q.proto, retrans: !!q.retrans, origem: q.origem, destino: q.destino, ttl: q.ttl, carga: q.carga, l2src: q.l2src, l2dst: q.l2dst, arpOp: q.arpOp, flag: q.flag }; }
+      if (tipo === 'dados') { log('tx', { pacote: q.id, fluxo: q.fluxo, onde: pEmite.chave, dur: dur, wifi: true }); registrarCaptura(agora, pEmite, 'tx', q); voo[vid] = { id: q.id, fluxo: q.fluxo, tipo: q.tipo, tamanho: q.tamanho, enlace: enlace.id, de: pEmite.chave, para: pRecebe.chave, t0: agora, txDur: dur, prop: enlace.prop, seq: q.seq, proto: q.proto, retrans: !!q.retrans, origem: q.origem, destino: q.destino, ttl: q.ttl, carga: q.carga, l2src: q.l2src, l2dst: q.l2dst, arpOp: q.arpOp, flag: q.flag }; }
       else voo[vid] = { id: ++idPacote, fluxo: q.fluxo, tipo: 'ack', tamanho: bytes, enlace: enlace.id, de: pEmite.chave, para: pRecebe.chave, t0: agora, txDur: dur, prop: enlace.prop, seq: 0, proto: 'wifi', flag: tipo, origem: pEmite.dev, destino: pRecebe.dev };
       agendar(tx.fim + enlace.prop, function () { delete voo[vid]; });
       agendar(tx.fim, function () { wifiFimAr(tx); });
@@ -557,7 +557,7 @@
     }
     function p0(r) { return r.portas[0]; }
     function wifiSucesso(rd, tx) {
-      var p = rd.p; rd.tok++; tirar(p); p.ocupada = false; p.st.enviados++; rd.ocupado = false; wifiProximo(rd);
+      var p = rd.p; rd.tok++; rd.posBo = agora + Math.floor(rng() * (W_CWMIN + 1)) * W_SLOT; tirar(p); p.ocupada = false; p.st.enviados++; rd.ocupado = false; wifiProximo(rd);
     }
     function wifiFalha(rd, motivo) {
       var p = rd.p, q = p.fifo[0]; rd.tent++; p.st.colisoes++;

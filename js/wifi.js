@@ -12,7 +12,7 @@
   function taxaPorDistancia(d, lim) { var f = lim > 0 ? d / lim : 1; return f <= 0.4 ? TAXAS[0] : f <= 0.7 ? TAXAS[1] : TAXAS[2]; }
   /* Cada estação com Wi-Fi liga ao ponto de acesso mais próximo que ela alcança (e que a alcança). */
   function associar(projeto) {
-    var aps = projeto.dispositivos.filter(ehAp), out = [];
+    var aps = projeto.dispositivos.filter(function (d) { return ehAp(d) && d.trava !== 'oculto'; }), out = [];
     projeto.dispositivos.forEach(function (h) {
       if (ehAp(h) || !cfg(h).ativo || h.trava === 'oculto') return;
       var melhor = null;

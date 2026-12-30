@@ -115,6 +115,12 @@
       h += '<fieldset><legend>Nova regra</legend><label for="pn-sr-pri">Prioridade (maior vence)</label><input type="number" id="pn-sr-pri" min="1" max="1000" value="100"><label for="pn-sr-dst">Destino final</label><select id="pn-sr-dst">' + op(hs, '') + '</select><label for="pn-sr-org">Origem</label><select id="pn-sr-org">' + op(hs, '') + '</select><label for="pn-sr-pro">Protocolo</label><select id="pn-sr-pro">' + op([['', 'qualquer'], ['tcp', 'TCP'], ['udp', 'UDP'], ['icmp', 'ICMP (ping)']], '') + '</select><label for="pn-sr-aco">Ação</label><select id="pn-sr-aco">' + op([['encaminhar', 'encaminhar pela porta…'], ['inundar', 'inundar'], ['descartar', 'descartar'], ['controlador', 'perguntar ao controlador']], 'encaminhar') + '</select><label for="pn-sr-por">Porta de saída</label><select id="pn-sr-por">' + op(pts, '') + '</select><p><button type="button" id="pn-sr-add">Adicionar regra</button></p></fieldset>';
       return h;
     }
+    var wifiDev = null;
+    function wifiAssoc(d, ap) {
+      var Wf = BC.wifi, as = Wf.associar(modelo.projeto).filter(function (x) { return x.sta === d.id || x.ap === d.id; }), nm = function (id) { var x = modelo.dispositivo(id); return x ? x.nome : '?'; };
+      return as.length ? '<ul>' + as.map(function (x) { return '<li>' + esc(nm(x.sta)) + ' ⇄ ' + esc(nm(x.ap)) + ': ' + x.dist.toFixed(1) + ' m, ' + BC.util.fmtTaxa(x.taxa) + '</li>'; }).join('') + '</ul>' : '<p class="suave">Nenhum aparelho associado. ' + (ap ? 'Ponha um aparelho com Wi-Fi dentro do círculo.' : 'Aproxime este aparelho de um ponto de acesso ou aumente o alcance.') + '</p>';
+    }
+    modelo.aoMudar(function (tipo) { var el = wifiDev && $('pn-wf-as'), d = el && modelo.dispositivo(wifiDev); if (el && d && (tipo === 'posicao' || tipo === 'dispositivos' || tipo === 'tudo')) el.innerHTML = wifiAssoc(d, d.tipo === 'ap'); });
     function secaoWifi(d, t) {
       var Wf = BC.wifi; if (!Wf || !t || (t.id !== 'ap' && t.comportamento !== 'host')) return '';
       var ap = t.id === 'ap', cfg = (d.config && d.config.wifi) || {}, ativo = ap || cfg.ativo, h = '<h3>Wi-Fi (rede sem fio)</h3><p class="suave">Aparelhos sem fio dividem o mesmo ar. Antes de falar, cada um <strong>escuta</strong> o meio (CSMA/CA): se está livre, espera um tempo sorteado (recuo) e transmite; quem recebe responde com um <strong>ACK</strong>. Sem ACK, tenta de novo com recuo maior. Não dá para detectar colisão no ar, por isso o ACK. O alcance aparece como um círculo tracejado no desenho; arraste os aparelhos para ver a associação mudar.</p>';
@@ -122,8 +128,7 @@
       if (ativo) {
         var al = Wf.alcance(d);
         h += '<label for="pn-wf-alc">Alcance do sinal (metros)</label><div class="linha"><input type="range" id="pn-wf-alc" min="' + Wf.ALCANCE_MIN + '" max="' + Wf.ALCANCE_MAX + '" value="' + al + '" aria-describedby="pn-wf-alc-v"><output id="pn-wf-alc-v" for="pn-wf-alc">' + al + ' m</output></div><p class="suave">Escala do desenho: ' + Wf.PX_POR_M + ' pixels por metro. Perto do limite do alcance a taxa cai (54, 24 e 6 Mb/s).</p>';
-        var as = Wf.associar(modelo.projeto).filter(function (x) { return x.sta === d.id || x.ap === d.id; }), nm = function (id) { var x = modelo.dispositivo(id); return x ? x.nome : '?'; };
-        h += '<h4>Associações</h4>' + (as.length ? '<ul>' + as.map(function (x) { return '<li>' + esc(nm(x.sta)) + ' ⇄ ' + esc(nm(x.ap)) + ': ' + x.dist.toFixed(1) + ' m, ' + BC.util.fmtTaxa(x.taxa) + '</li>'; }).join('') + '</ul>' : '<p class="suave">Nenhum aparelho associado. ' + (ap ? 'Ponha um aparelho com Wi-Fi dentro do círculo.' : 'Aproxime este aparelho de um ponto de acesso ou aumente o alcance.') + '</p>');
+        wifiDev = d.id; h += '<h4>Associações</h4><div id="pn-wf-as" aria-live="polite">' + wifiAssoc(d, ap) + '</div>';
       }
       if (ap) h += '<label class="linha" for="pn-wf-rts"><input type="checkbox" id="pn-wf-rts"' + ((modelo.projeto.wifi && modelo.projeto.wifi.rtscts) ? ' checked' : '') + '> RTS/CTS (vale para a rede toda): o emissor pede a vez e o ponto de acesso avisa todo mundo para esperar. Resolve o terminal escondido.</label>';
       return h;

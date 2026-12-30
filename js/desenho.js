@@ -56,7 +56,7 @@
           var a = modelo.dispositivo(as.sta), b = modelo.dispositivo(as.ap); if (!a || !b) return;
           var g = s('g', { 'class': 'wifi-lig', 'aria-hidden': 'true', 'pointer-events': 'none' }, gCabos);
           s('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y, stroke: 'var(--texto)', 'stroke-width': 3, 'stroke-dasharray': '2 7', 'stroke-linecap': 'round' }, g);
-          var mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, txt = 'Wi-Fi ' + BC.util.fmtTaxa(as.taxa) + ' · ' + as.dist.toFixed(0) + ' m', w = txt.length * 7 + 10;
+          var mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2 - 26, txt = 'Wi-Fi ' + BC.util.fmtTaxa(as.taxa) + ' · ' + as.dist.toFixed(0) + ' m', w = txt.length * 7 + 10;
           s('rect', { x: mx - w / 2, y: my - 10, width: w, height: 20, rx: 4, fill: 'var(--painel)', stroke: 'var(--borda)' }, g);
           var t2 = s('text', { x: mx, y: my + 4, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--texto)' }, g); t2.textContent = txt;
         });
