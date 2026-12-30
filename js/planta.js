@@ -123,13 +123,13 @@
           '<label for="pl-cx1">Início: x (m)</label><input type="number" id="pl-cx1" step="0.1"><label for="pl-cy1">y (m)</label><input type="number" id="pl-cy1" step="0.1"><label for="pl-cx2">Fim: x (m)</label><input type="number" id="pl-cx2" step="0.1"><label for="pl-cy2">y (m)</label><input type="number" id="pl-cy2" step="0.1">' +
           '<div class="linha"><button type="button" id="pl-calha-add">Adicionar calha pelos números</button><button type="button" id="pl-calha-clq">Traçar calha com 2 cliques</button></div>' +
           '<label for="pl-calha">Calha</label><select id="pl-calha"></select> <button type="button" id="pl-calha-rm">Remover calha</button><div id="pl-calhas"></div></details>' +
-          '<details><summary>Identificação, norma e conferência</summary><label for="pl-norma">Norma de referência</label><select id="pl-norma"><option value="nbr">ABNT NBR 14565</option><option value="tia">ANSI/TIA-568</option></select><p class="suave" id="pl-normatxt"></p>' +
+          '<details><summary>Identificação, norma e conferência</summary><label for="pl-norma">Norma de referência</label><select id="pl-norma"><option value="ambas">As duas: NBR 14565 e TIA-568</option><option value="nbr">ABNT NBR 14565</option><option value="tia">ANSI/TIA-568</option></select><p class="suave" id="pl-normatxt"></p>' +
           '<div class="linha"><button type="button" id="pl-ger">Gerar identificação dos cabos</button></div><label for="pl-rot">Rótulo do cabo escolhido acima (igual nas duas pontas)</label><input type="text" id="pl-rot" maxlength="12"> <button type="button" id="pl-rot-ok">Guardar rótulo</button>' +
           '<div class="linha"><button type="button" id="pl-conf">Conferir o projeto</button></div><ul id="pl-confl" class="sem-marcador"></ul></details>' +
           '<details><summary>Lista de materiais e preço aproximado</summary><div class="linha"><button type="button" id="pl-lista-b">Gerar lista</button><button type="button" id="pl-lista-csv">Baixar planilha (CSV)</button></div><div id="pl-lista"></div></details>' +
           '<p id="pl-res" role="status" aria-live="polite"></p><details><summary>Tabela da planta (texto)</summary><div id="pl-tabela"></div></details>';
-        ui.querySelector('#pl-norma').value = p.norma || 'nbr';
-        ui.querySelector('#pl-normatxt').textContent = 'Termos: ' + BC.materiais.NORMAS[p.norma || 'nbr'].termos + '. Os limites usados são os mesmos nas duas: 90 m permanente, 10 m de cordões, 100 m no total.';
+        ui.querySelector('#pl-norma').value = p.norma || 'ambas';
+        ui.querySelector('#pl-normatxt').textContent = 'Termos: ' + BC.materiais.NORMAS[p.norma || 'ambas'].termos + '. Os limites usados são os mesmos nas duas: 90 m permanente, 10 m de cordões, 100 m no total.';
         ui.querySelector('#pl-desc').textContent = (BC.plantas.modelos[p.modelo] || {}).descricao || (p.fundo ? 'Planta real importada.' : '');
         ligar();
       }
@@ -269,7 +269,7 @@
       document.addEventListener('keydown', function (ev) { if (!ativo || !trace) return; if (ev.key === 'Escape') { ev.preventDefault(); fimTraco(); ctx.aviso('Traçado cancelado'); } });
 
       function entrar() {
-        if (ativo) return; if (!P()) modelo.definirPlanta(BC.plantas.novaPlanta('sala')); if (!P().calhas) P().calhas = []; if (!P().norma) P().norma = 'nbr';
+        if (ativo) return; if (!P()) modelo.definirPlanta(BC.plantas.novaPlanta('sala')); if (!P().calhas) P().calhas = []; if (!P().norma) P().norma = 'ambas';
         ativo = true; ui.hidden = false; area.classList.add('em-planta'); ctx.corpo.classList.add('com-planta'); montarUI(); ajustar(); render();
         ctx.aviso('Vista Planta: ' + (BC.plantas.modelos[P().modelo] ? BC.plantas.modelos[P().modelo].nome : 'planta importada') + '.');
       }

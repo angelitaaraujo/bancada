@@ -353,6 +353,7 @@ t('materiais: ocupação da calha, conferência, rótulos e lista de materiais',
   var u = M.usoCalhas(pl, m.projeto); assert.strictEqual(u.length, 1); assert.strictEqual(u[0].cabos.length, 2); perto(u[0].areaUsada, M.area('cat6') + M.area('cat6a'), 1e-9); assert.strictEqual(u[0].status, 'ok');
   pl.calhas[0].secao = '100x50'; for (var i = 0; i < 0; i++); var cheia = JSON.parse(JSON.stringify(pl)); for (var k = 0; k < 5; k++) { var cx = 'x' + k; cheia.cabos[cx] = pl.cabos[cb1.id]; }
   var r1 = M.conferir(pl, m.projeto, 'nbr'); assert(r1.some(function (x) { return !x.ok && /identifica/.test(x.msg); })); assert(r1.some(function (x) { return !x.ok && /rack/.test(x.msg); }));
+  assert(M.NORMAS.ambas && /permanent link/.test(M.NORMAS.ambas.termos) && /enlace permanente/.test(M.NORMAS.ambas.termos), 'norma ambas cita NBR e TIA'); assert(M.conferir(pl, m.projeto, 'ambas').some(function (x) { return !x.ok && /rack/.test(x.msg); }), 'conferir com ambas');
   M.gerarRotulos(pl, m.projeto); assert.strictEqual(pl.cabos[cb1.id].rotulo, 'C01'); assert.strictEqual(pl.cabos[cb2.id].rotulo, 'C02'); pl.infra.push({ id: 'x1', tipo: 'rack', nome: 'Rack 1', x: 9, y: 2 });
   var r2 = M.conferir(pl, m.projeto, 'tia'); assert(r2.every(function (x) { return x.ok; }), JSON.stringify(r2));
   pl.cabos[cb2.id].rotulo = 'C01'; assert(M.conferir(pl, m.projeto).some(function (x) { return /repetidos/.test(x.msg); })); pl.cabos[cb2.id].rotulo = 'C02';

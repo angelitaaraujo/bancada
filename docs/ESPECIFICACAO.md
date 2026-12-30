@@ -343,7 +343,7 @@ Painel **Acessibilidade** (botão fixo no cabeçalho, atalho Alt+A). Preferênci
 
 ## 21. Eletrocalhas, identificação, norma e materiais (L18)
 
-- `planta.calhas = [{id, nome, x1, y1, x2, y2, secao: '100x50'|'200x50'|'300x75'}]`, `planta.norma = 'nbr'|'tia'`, `planta.cabos[id].rotulo`.
+- `planta.calhas = [{id, nome, x1, y1, x2, y2, secao: '100x50'|'200x50'|'300x75'}]`, `planta.norma = 'ambas'|'nbr'|'tia'` (padrão 'ambas': decisão da professora em 30/12/2026, usar as duas normas), `planta.cabos[id].rotulo`.
 - Diâmetros usados (mm): cat5e 5,0; cat6 6,0; cat6a 7,5; fibra 3,0. Ocupação máxima recomendada 40%.
 - Lista: metros de cabo por tipo (do traçado; sem traçado usa o comprimento da vista Lógica), 2 conectores por cabo (RJ45 ou LC), keystone por ponto, patch panel de 24 portas, caixas de tomada, racks, metros de calha, 2 cordões de manobra por cabo cobre com cordões > 0. Preços em `js/precos.js`.
 

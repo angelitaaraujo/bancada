@@ -7,6 +7,7 @@
   var OCUPACAO_MAX = 0.4;
   var NORMAS = {
     nbr: { id: 'nbr', nome: 'ABNT NBR 14565', termos: 'enlace permanente (até 90 m) + cordões (até 10 m); cordão de equipamento e cordão da área de trabalho; ponto de distribuição/consolidação' },
+    ambas: { id: 'ambas', nome: 'ABNT NBR 14565 e ANSI/TIA-568', termos: 'cada termo aparece nas duas normas: enlace permanente = permanent link; cordão de equipamento = equipment cord; cordão da área de trabalho = work area cord; ponto de distribuição = horizontal cross-connect' },
     tia: { id: 'tia', nome: 'ANSI/TIA-568', termos: 'permanent link (até 90 m) + patch cords (até 10 m); equipment cord e work area cord; horizontal cross-connect' }
   };
   function area(tipo) { var d = DIAMETRO[tipo] || 6; return Math.PI * d * d / 4; }
@@ -42,7 +43,7 @@
     projeto.cabos.forEach(function (c) { var pc = planta.cabos[c.id]; if (pc && !pc.rotulo) { n++; pc.rotulo = 'C' + (n < 10 ? '0' : '') + n; } });
   }
   function conferir(planta, projeto, normaId) {
-    var N = NORMAS[normaId] || NORMAS.nbr, r = [], P = BC.plantas, sem = [];
+    var N = NORMAS[normaId] || NORMAS.ambas, r = [], P = BC.plantas, sem = [];
     projeto.cabos.forEach(function (c) {
       var pc = planta.cabos[c.id], a = projeto.dispositivos.filter(function (d) { return d.id === c.a[0]; })[0], b = projeto.dispositivos.filter(function (d) { return d.id === c.b[0]; })[0], nome = a.nome + ' ⇄ ' + b.nome, cat = BC.catalogo.cabo(c.tipo);
       if (!pc) { sem.push(nome); return; }
