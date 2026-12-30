@@ -7,7 +7,7 @@
   var OCUPACAO_MAX = 0.4;
   var NORMAS = {
     nbr: { id: 'nbr', nome: 'ABNT NBR 14565', termos: 'enlace permanente (até 90 m) + cordões (até 10 m); cordão de equipamento e cordão da área de trabalho; ponto de distribuição/consolidação' },
-    ambas: { id: 'ambas', nome: 'ABNT NBR 14565 e ANSI/TIA-568', termos: 'cada termo aparece nas duas normas: enlace permanente = permanent link; cordão de equipamento = equipment cord; cordão da área de trabalho = work area cord; ponto de distribuição = horizontal cross-connect' },
+    ambas: { id: 'ambas', nome: 'ABNT NBR 14565 e ANSI/TIA-568', termos: 'termos equivalentes (NBR = TIA): enlace permanente = permanent link; cordão de equipamento = equipment cord; cordão da área de trabalho = work area cord; distribuidor de piso = horizontal cross-connect' },
     tia: { id: 'tia', nome: 'ANSI/TIA-568', termos: 'permanent link (até 90 m) + patch cords (até 10 m); equipment cord e work area cord; horizontal cross-connect' }
   };
   function area(tipo) { var d = DIAMETRO[tipo] || 6; return Math.PI * d * d / 4; }
@@ -50,7 +50,7 @@
       var cob = !cat || cat.meio === 'cobre';
       if (cob) {
         var av = P.conferir({ permanente: pc.permanente, cordoes: pc.cordoes, total: pc.total });
-        if (av.length) av.forEach(function (m) { r.push({ ok: false, msg: nome + ': ' + m }); }); else r.push({ ok: true, msg: nome + ': ' + pc.total.toFixed(1) + ' m no total, permanente ' + pc.permanente.toFixed(1) + ' m. Dentro dos limites da ' + N.nome + '.' });
+        if (av.length) av.forEach(function (m) { r.push({ ok: false, msg: nome + ': ' + m }); }); else r.push({ ok: true, msg: nome + ': ' + pc.total.toFixed(1) + ' m no total, permanente ' + pc.permanente.toFixed(1) + ' m. Dentro dos limites ' + (N.id === 'ambas' ? 'das normas ' : 'da ') + N.nome + '.' });
       } else if (cat && pc.total > cat.alcance) r.push({ ok: false, msg: nome + ': ' + pc.total.toFixed(0) + ' m passa do alcance da ' + cat.nome.toLowerCase() + ' (' + cat.alcance + ' m).' });
     });
     if (sem.length) r.push({ ok: false, msg: 'Cabos ainda sem caminho traçado na planta: ' + sem.join(', ') + '.' });

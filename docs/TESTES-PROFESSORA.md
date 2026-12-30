@@ -7,7 +7,7 @@ Esta lista não tem gabarito nem material de avaliação.
 1. Gerar o par de chaves em `chaves.html` (repositório bancada-professora) e colar a linha da chave pública em `js/entrega.js`.
 2. Ligar o GitHub Pages do repositório `bancada` (Settings → Pages → main / raiz).
 3. Rever os preços de `js/precos.js` (são estimativas minhas).
-4. Confirmar a norma padrão do cabeamento (NBR 14565 ou TIA-568).
+4. Norma do cabeamento: decidido usar as duas (NBR 14565 e TIA-568); conferir os termos lado a lado na Planta.
 5. Conferir as colunas do CSV do Moodle no corretor em lote.
 
 ## Exemplos para cada parte da disciplina (botão Exemplos)
