@@ -20,7 +20,7 @@
     return p;
   }
 
-  var ABREV = { pc: 'PC', notebook: 'Notebook', servidor: 'Servidor', impressora: 'Impressora', tv: 'TV', voip: 'Telefone',
+  var ABREV = { ap: 'AP', pc: 'PC', notebook: 'Notebook', servidor: 'Servidor', impressora: 'Impressora', tv: 'TV', voip: 'Telefone',
     celular: 'Celular', hub: 'Hub', switch: 'Switch', roteador: 'Roteador', 'roteador-domestico': 'Roteador casa' };
 
   function criar(inicial) {
@@ -76,6 +76,7 @@
     function portaLivre(id) {
       var d = disp(id); if (!d) return null;
       for (var i = 0; i < d.portas.length; i++) {
+        if (d.portas[i].wifi) continue;
         var pid = d.portas[i].id, usada = proj.cabos.some(function (c) { return (c.a[0] === id && c.a[1] === pid) || (c.b[0] === id && c.b[1] === pid); });
         if (!usada) return pid;
       }
@@ -152,6 +153,12 @@
       if (campos.vpn !== undefined) d.config.vpn = campos.vpn;
       if (campos.bgp !== undefined) d.config.bgp = campos.bgp;
       if (campos.sdn !== undefined) d.config.sdn = campos.sdn;
+      if (campos.wifi !== undefined) {
+        d.config.wifi = Object.assign({ ativo: false, alcance: BC.wifi ? BC.wifi.ALCANCE_PADRAO : 30 }, d.config.wifi || {}, campos.wifi);
+        var temW = d.portas.filter(function (x) { return x.wifi; })[0];
+        if (d.tipo !== 'ap' && d.config.wifi.ativo && !temW) d.portas.push({ id: 'w1', nic: 54e6, fila: 64, wifi: true });
+        if (d.tipo !== 'ap' && !d.config.wifi.ativo && temW) d.portas = d.portas.filter(function (x) { return !x.wifi; });
+      }
       if (campos.protocolo !== undefined) d.config.protocolo = campos.protocolo === 'ospf' ? 'ospf' : 'saltos';
       avisar('cabos');
     }
@@ -206,6 +213,7 @@
       (o.envios || []).forEach(function (e) { var n = JSON.parse(JSON.stringify(e)); n.id = proxId('e'); n.de = mapa[e.de]; n.para = mapa[e.para]; proj.envios.push(n); });
       avisar('dispositivos'); avisar('cabos'); return { dispositivos: nd, cabos: nc };
     }
+    function definirWifi(c) { antes(); proj.wifi = Object.assign({ rtscts: false }, proj.wifi || {}, c); avisar('cabos'); }
     function definirSdn(c) { antes(); proj.sdn = Object.assign({ controlador: 'caminho', latencia: 0.005 }, proj.sdn || {}, c); avisar('cabos'); }
     function definirFalhas(l) { antes(); proj.falhas = JSON.parse(JSON.stringify(l)); avisar('falhas'); }
     function definirEnderecamento(pl) { antes(); proj.enderecamento = JSON.parse(JSON.stringify(pl)); avisar('enderecamento'); }
@@ -215,7 +223,7 @@
     return {
       get projeto() { return proj; },
       dispositivo: disp, adicionar: adicionar, mover: mover, renomear: renomear, remover: remover,
-      ligar: ligar, removerCabo: removerCabo, adicionarEnvio: adicionarEnvio, alterarEnvio: alterarEnvio, envio: envio, removerEnvio: removerEnvio, cabo: cabo, alterarCabo: alterarCabo, configurarPorta: configurarPorta, configurarDispositivo: configurarDispositivo, definirEnderecamento: definirEnderecamento, definirFalhas: definirFalhas, definirSdn: definirSdn, definirEscala: definirEscala, inserirBloco: inserirBloco, definirPlanta: definirPlanta, enderecarAutomatico: enderecarAutomatico, trocar: trocar, portaLivre: portaLivre, taxaCabo: taxaCabo,
+      ligar: ligar, removerCabo: removerCabo, definirWifi: definirWifi, adicionarEnvio: adicionarEnvio, alterarEnvio: alterarEnvio, envio: envio, removerEnvio: removerEnvio, cabo: cabo, alterarCabo: alterarCabo, configurarPorta: configurarPorta, configurarDispositivo: configurarDispositivo, definirEnderecamento: definirEnderecamento, definirFalhas: definirFalhas, definirSdn: definirSdn, definirEscala: definirEscala, inserirBloco: inserirBloco, definirPlanta: definirPlanta, enderecarAutomatico: enderecarAutomatico, trocar: trocar, portaLivre: portaLivre, taxaCabo: taxaCabo,
       desfazer: desfazer, refazer: refazer, podeDesfazer: function () { return passado.length > 0; }, podeRefazer: function () { return futuro.length > 0; },
       iniciarMovimento: antes, serializar: function () { return JSON.stringify(proj, null, 1); },
       carregar: carregar, novo: novo, aoBloqueio: function (f) { bloqueioOuv.push(f); }, travadoDisp: travadoDisp, aoMudar: function (f) { ouvintes.push(f); }

@@ -32,13 +32,35 @@
       });
       var t = BC.catalogo.dispositivo(d.tipo);
       return d.nome + ', ' + (t ? t.nome : d.tipo) + ', ' + d.portas.length + (d.portas.length === 1 ? ' porta' : ' portas') +
-        (lig.length ? ', ligado a ' + lig.join('; ') : ', sem cabos') + (d.trava === 'travado' ? ', travado pela atividade' : '');
+        (lig.length ? ', ligado a ' + lig.join('; ') : ', sem cabos') + (d.trava === 'travado' ? ', travado pela atividade' : '') + wifiTexto(d);
+    }
+    function wifiTexto(d) {
+      var Wf = BC.wifi; if (!Wf || !Wf.ativo(d)) return '';
+      if (Wf.ehAp(d)) { var n = Wf.associar(modelo.projeto).filter(function (x) { return x.ap === d.id; }).length; return ', ponto de acesso Wi-Fi com alcance de ' + Wf.alcance(d) + ' metros, ' + n + ' aparelho(s) associado(s)'; }
+      var as = Wf.associar(modelo.projeto).filter(function (x) { return x.sta === d.id; })[0];
+      return as ? ', Wi-Fi associado a ' + modelo.dispositivo(as.ap).nome + ' a ' + as.dist.toFixed(0) + ' metros, ' + BC.util.fmtTaxa(as.taxa) : ', Wi-Fi sem sinal: fora do alcance de qualquer ponto de acesso';
     }
 
     function render() {
       while (gCabos.firstChild) gCabos.removeChild(gCabos.firstChild);
       while (gDisp.firstChild) gDisp.removeChild(gDisp.firstChild);
-      var p = modelo.projeto;
+      var p = modelo.projeto, Wf = BC.wifi;
+      if (Wf) {
+        p.dispositivos.forEach(function (d) {
+          if (d.trava === 'oculto' || !Wf.ativo(d) || !(Wf.ehAp(d) || d.id === sel)) return;
+          var r = Wf.alcance(d) * Wf.PX_POR_M, g = s('g', { 'class': 'alcance', 'aria-hidden': 'true', 'pointer-events': 'none' }, gCabos);
+          s('circle', { cx: d.x, cy: d.y, r: r, fill: 'var(--destaque)', 'fill-opacity': 0.06, stroke: 'var(--destaque)', 'stroke-width': 2, 'stroke-dasharray': '10 6' }, g);
+          var tt = s('text', { x: d.x, y: d.y - r - 6, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--texto)' }, g); tt.textContent = 'alcance ' + Wf.alcance(d) + ' m';
+        });
+        Wf.associar(p).forEach(function (as) {
+          var a = modelo.dispositivo(as.sta), b = modelo.dispositivo(as.ap); if (!a || !b) return;
+          var g = s('g', { 'class': 'wifi-lig', 'aria-hidden': 'true', 'pointer-events': 'none' }, gCabos);
+          s('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y, stroke: 'var(--texto)', 'stroke-width': 3, 'stroke-dasharray': '2 7', 'stroke-linecap': 'round' }, g);
+          var mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, txt = 'Wi-Fi ' + BC.util.fmtTaxa(as.taxa) + ' · ' + as.dist.toFixed(0) + ' m', w = txt.length * 7 + 10;
+          s('rect', { x: mx - w / 2, y: my - 10, width: w, height: 20, rx: 4, fill: 'var(--painel)', stroke: 'var(--borda)' }, g);
+          var t2 = s('text', { x: mx, y: my + 4, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--texto)' }, g); t2.textContent = txt;
+        });
+      }
       p.cabos.forEach(function (c) {
         var a = modelo.dispositivo(c.a[0]), b = modelo.dispositivo(c.b[0]);
         if (!a || !b || a.trava === 'oculto' || b.trava === 'oculto') return;
@@ -60,6 +82,7 @@
         s('rect', { x: 0, y: 0, width: TAM, height: TAM, rx: 8, fill: '#eef3f8' }, g);
         var ic = s('svg', { x: 4, y: 4, width: TAM - 8, height: TAM - 8, viewBox: '0 0 48 48' }, g);
         ic.innerHTML = BC.icones.corpo[d.tipo] || '';
+        if (Wf && !Wf.ehAp(d) && Wf.ativo(d) && !Wf.associar(p).some(function (x) { return x.sta === d.id; })) { var sn = s('text', { x: TAM / 2, y: TAM + 34, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--texto)' }, g); sn.textContent = '📶✕ sem sinal'; }
         var t = s('text', { x: TAM / 2, y: TAM + 18, 'text-anchor': 'middle', 'font-size': 13, 'font-weight': 600, fill: 'var(--texto)' }, g); t.textContent = d.nome + (d.trava === 'travado' ? ' 🔒' : '');
       });
       area.classList.toggle('com-itens', p.dispositivos.length > 0);

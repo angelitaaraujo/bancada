@@ -14,6 +14,7 @@ require('../js/materiais.js');
 require('../js/enderecamento.js');
 require('../js/roteamento.js');
 require('../js/bgp.js');
+require('../js/wifi.js');
 require('../js/modelo.js');
 require('../js/motor.js');
 require('../js/verificacoes.js');
@@ -579,4 +580,20 @@ t('L29 TCP: Reno e CUBIC concluem, com ssthresh e cwnd registrados depois de uma
   ['reno', 'cubic'].forEach(function (alg) {
     var m = tcpRede({ algoritmo: alg, cwndInicial: 2 }, 3000000), c = m.projeto.cabos[1]; m.configurarPorta(c.a[0], c.a[1], { nic: 10e6, fila: 8 }); m.configurarPorta(c.b[0], c.b[1], { nic: 10e6 });
     var r = tcpRodar(m); assert.strictEqual(r.f.bytesEntregues, 3000000, alg); assert(r.f.serieCwnd.length > 5 && r.f.timeouts + r.ev.filter(function (e) { return e.ev === 'retransmissao-rapida'; }).length > 0, alg + ' sem perda'); assert(r.f.serieSsthresh.length > 0, alg); }); });
+function cenaWifi(rts, dxm, alc) { var m = novoM(), ap = m.adicionar('ap', 400, 0), a = m.adicionar('notebook', 400 - dxm * BC.wifi.PX_POR_M, 0), b = m.adicionar('notebook', 400 + dxm * BC.wifi.PX_POR_M, 0), sv = m.adicionar('servidor', 400, 100);
+  m.ligar(ap.id, sv.id, 'cat6', 5); m.configurarDispositivo(ap.id, { wifi: { alcance: alc || 30 } }); [a, b].forEach(function (x) { m.configurarDispositivo(x.id, { wifi: { ativo: true, alcance: alc || 30 } }); }); m.definirWifi({ rtscts: rts });
+  m.projeto.envios.push({ id: 'a', tipo: 'fluxo', de: a.id, para: sv.id, inicio: 0.01, taxa: 2e6, duracao: 1, transporte: 'udp' }, { id: 'b', tipo: 'fluxo', de: b.id, para: sv.id, inicio: 0.01, taxa: 2e6, duracao: 1, transporte: 'udp' }); return m; }
+function rodaWifi(m) { var ev = {}, sim = BC.motor.criar(m.projeto, { aoLog: function (e) { ev[e.ev] = (ev[e.ev] || 0) + 1; } }); sim.rodarAteFim(30); var f = sim.medicoes().fluxos; return { ev: ev, a: f.a, b: f.b }; }
+t('Wi-Fi: associação por distância, taxa cai com a distância e fora do alcance não há sinal', function () {
+  var m = cenaWifi(false, 10), as = BC.wifi.associar(m.projeto); assert.strictEqual(as.length, 2); assert.strictEqual(as[0].taxa, 54e6);
+  var longe = BC.wifi.associar(cenaWifi(false, 25).projeto); assert.strictEqual(longe[0].taxa, 6e6);
+  assert.strictEqual(BC.wifi.associar(cenaWifi(false, 40).projeto).length, 0, 'a 40 m ninguém alcança o AP de 30 m');
+  assert.strictEqual(BC.wifi.associar(cenaWifi(false, 40, 100).projeto).length, 2, 'alcance maior volta a associar'); });
+t('Wi-Fi: CSMA/CA entrega com ACK e o determinismo se mantém', function () {
+  var r1 = rodaWifi(cenaWifi(false, 10)), r2 = rodaWifi(cenaWifi(false, 10));
+  assert.strictEqual(r1.a.entregues, 250); assert.strictEqual(r1.b.entregues, 250); assert(r1.ev['wifi-ack'] >= 500, 'ACKs'); assert.strictEqual(JSON.stringify(r1.ev), JSON.stringify(r2.ev)); });
+t('Wi-Fi: terminal escondido perde quadros e RTS/CTS (NAV) recupera', function () {
+  var sem = rodaWifi(cenaWifi(false, 25)), com = rodaWifi(cenaWifi(true, 25));
+  var ent = function (r) { return r.a.entregues + r.b.entregues; };
+  assert(sem.ev['wifi-perdido'] > 100, 'colisões no receptor sem RTS/CTS'); assert(ent(com) > ent(sem), 'RTS/CTS entrega mais: ' + ent(com) + ' x ' + ent(sem)); assert(com.ev['wifi-nav'] > 0, 'NAV registrado'); });
 Promise.all(pend).then(function () { console.log(ok + ' testes passaram'); });

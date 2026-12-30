@@ -353,3 +353,10 @@ Painel **Acessibilidade** (botão fixo no cabeçalho, atalho Alt+A). Preferênci
 - Roteador: `config.wan {modo: 'dhcp'|'pppoe', porta}`, `config.servidorPppoe {ativo, inicio, quantidade}`, `config.redirecionamentos [{portaExterna, ipInterno, portaInterna}]`. Pacotes `tipo: 'pppoe'` (mesmos `dhcpOp`: discover=PADI, offer=PADO, request=PADR, ack=PADS).
 - NAT em cadeia: `natPorFluxo[fluxo]` é uma lista; a resposta traduz o destino passo a passo. Entrada de porta publicada: `tipo: 'redir'`.
 - `modelo.inserirBloco(projeto, dx, dy, prefixo)` junta outro projeto (ids e MACs novos).
+
+## Rede sem fio e CSMA/CA (L31, 30/12/2026)
+- Dispositivo `ap` (ponto de acesso, comportamento switch). Host com `config.wifi = {ativo, alcance}` (metros, 5 a 100, padrão 30) ganha a porta `w1` (`wifi: true`). `projeto.wifi = {rtscts}`.
+- Escala fixa: 6 px = 1 m na vista Lógica (`BC.wifi.PX_POR_M`). A associação é derivada das posições em cada simulação (`BC.wifi.associar`): cada estação liga ao AP mais próximo dentro do alcance dos dois. Taxa por distância: até 40% do alcance 54 Mb/s, até 70% 24, depois 6.
+- Motor: cada associação vira um enlace virtual (`enlace.wifi`), com uma porta `rN` criada no AP; o AP é um switch. Meio compartilhado: escuta (DIFS 34 µs), recuo em intervalos de 9 µs com congelamento, quadro, ACK após SIFS (16 µs), janela de contenção 15 a 1023, até 7 retransmissões. Colisão é calculada no receptor (quem ouve dois sinais ao mesmo tempo perde o quadro), o que cria o terminal escondido. RTS/CTS opcional com NAV.
+- Eventos: `wifi-tx`, `wifi-ack`, `wifi-cts`, `wifi-nav`, `wifi-perdido`, `wifi-timeout` (e `espera-meio`/`recuo` com `wifi:true`).
+- Fora do escopo (segue no UniFi Design Center): projeto de cobertura real, canais e interferência entre células, paredes, roaming, segurança WPA, modo ad hoc.
