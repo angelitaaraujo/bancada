@@ -455,7 +455,7 @@
       if (!p.enlace) return descartar(q, 'porta sem cabo', p);
       if (p.enlace.taxa <= 0) return descartar(q, 'cabo fora de alcance', p);
       if (p.fifo.length >= p.fila) return descartar(q, 'fila cheia', p);
-      if (red.ativo && !redAceita(p)) return descartar(q, 'RED (descarte antecipado)', p);
+      if (red.ativo && disp[p.dev].comp !== 'host' && !redAceita(p)) return descartar(q, 'RED (descarte antecipado)', p);
       p.fifo.push(q); ponto(p.serie, agora, p.fifo.length);
       if (p.fifo.length > p.st.filaMax) p.st.filaMax = p.fifo.length;
       log('enfileirou', { pacote: q.id, fluxo: q.fluxo, onde: p.chave, fila: p.fifo.length });

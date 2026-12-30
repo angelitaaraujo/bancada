@@ -353,3 +353,7 @@ Painel **Acessibilidade** (botão fixo no cabeçalho, atalho Alt+A). Preferênci
 - Roteador: `config.wan {modo: 'dhcp'|'pppoe', porta}`, `config.servidorPppoe {ativo, inicio, quantidade}`, `config.redirecionamentos [{portaExterna, ipInterno, portaInterna}]`. Pacotes `tipo: 'pppoe'` (mesmos `dhcpOp`: discover=PADI, offer=PADO, request=PADR, ack=PADS).
 - NAT em cadeia: `natPorFluxo[fluxo]` é uma lista; a resposta traduz o destino passo a passo. Entrada de porta publicada: `tipo: 'redir'`.
 - `modelo.inserirBloco(projeto, dx, dy, prefixo)` junta outro projeto (ids e MACs novos).
+
+## TCP opcional: SACK e RED (30/12/2026)
+- Envio de arquivo: `sack: true` (ACK leva `sack: [[ini,fim]...]`, até 3 blocos; o emissor reenvia só os buracos).
+- Projeto: `projeto.red = {ativo, minTh, maxTh, maxP}` (padrão desligado; 5, 15 e 0,1); vale para filas de switches e roteadores, não para a placa do host.

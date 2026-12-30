@@ -42,4 +42,4 @@ Esta lista não tem gabarito nem material de avaliação.
 - Não foi possível testar aqui: leitor de tela real, VLibras, PC do laboratório com 4 GB, impressão da planta.
 
 ## Limites conhecidos
-IPv6 sem pcap, NAT nem DHCPv6; "IP automático" não conhece VLAN; VPN só entre dois roteadores com IP público fixo; traceroute só IPv4; roteamento sem áreas OSPF; BGP sem communities, route-map e agregação; SDN com um controlador lógico e sem timeout de regra; TCP sem SACK, sem RED.
+IPv6 sem pcap, NAT nem DHCPv6; "IP automático" não conhece VLAN; VPN só entre dois roteadores com IP público fixo; traceroute só IPv4; roteamento sem áreas OSPF; BGP sem communities, route-map e agregação; SDN com um controlador lógico e sem timeout de regra; TCP SACK simplificado (sem DSACK; às vezes corta a janela duas vezes) e RED só em switches e roteadores.
