@@ -264,7 +264,7 @@
     function escala() {
       if (escalaSel !== 'auto') return +escalaSel;
       var tip = 1e-3; proj.cabos.forEach(function (c) { var r = ctx.modelo.taxaCabo(c); if (r.taxa > 0) tip = Math.min(tip, 1500 * 8 / r.taxa + c.comprimento / 2e8); });
-      if (BC.wifi && BC.wifi.associar(proj).length) tip = Math.min(tip, 1500 * 8 / 54e6);
+      var aw = BC.wifi ? BC.wifi.associar(proj) : []; if (aw.length) tip = 1500 * 8 / Math.min.apply(null, aw.map(function (x) { return x.taxa; }));
       return Math.max(1e-9, tip / 1.5);
     }
     function iniciarPrevisao() {
