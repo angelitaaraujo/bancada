@@ -2,7 +2,8 @@
 (function () {
   'use strict';
   var BC = window.BC;
-  var NICS = [[1e7, '10 Mb/s'], [1e8, '100 Mb/s'], [1e9, '1 Gb/s'], [1e10, '10 Gb/s']];
+  var NICS = [[1e5, '100 kb/s'], [5e5, '500 kb/s'], [1e6, '1 Mb/s'], [2e6, '2 Mb/s'], [5e6, '5 Mb/s'], [1e7, '10 Mb/s'], [1e8, '100 Mb/s'], [1e9, '1 Gb/s'], [1e10, '10 Gb/s']];
+  function nicsCom(v) { return NICS.some(function (x) { return x[0] === v; }) ? NICS : NICS.concat([[v, U.fmtTaxa(v)]]).sort(function (a, b) { return a[0] - b[0]; }); }
   function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function opcoes(lista, atual) { return lista.map(function (o) { return '<option value="' + o[0] + '"' + (String(o[0]) === String(atual) ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join(''); }
 
@@ -169,10 +170,10 @@
           '<h3>Portas</h3><ul class="portas">';
         d.portas.forEach(function (pt) {
           var c = ligados[pt.id];
-          h += '<li><label for="pn-nic-' + pt.id + '">Porta ' + (+pt.id.slice(1) + 1) + ' (placa)</label><select id="pn-nic-' + pt.id + '" data-porta="' + pt.id + '">' + opcoes(NICS, pt.nic) + '</select>' +
+          h += '<li><label for="pn-nic-' + pt.id + '">Porta ' + (+pt.id.slice(1) + 1) + ' (placa)</label><select id="pn-nic-' + pt.id + '" data-porta="' + pt.id + '">' + opcoes(nicsCom(pt.nic), pt.nic) + '</select><label for="pn-nicm-' + pt.id + '">ou outra taxa (Mb/s)</label><input type="number" id="pn-nicm-' + pt.id + '" data-nicm="' + pt.id + '" min="0.001" step="any" placeholder="ex.: 0,5">' +
             (c ? '<div class="cabo-info">Cabo: ' + esc(descCabo(c, d.id)) + ' <button type="button" data-cabo="' + c.id + '" class="editar-cabo">Editar cabo</button></div>' : '<div class="cabo-info suave">Livre</div>') + '</li>';
         });
-        h += '</ul>';
+        h += '</ul>' + (['roteador', 'switch', 'hub'].indexOf(t ? t.comportamento : '') >= 0 && d.tipo !== 'ap' ? '<div class="linha"><label for="pn-nport">Número de portas</label><input type="number" id="pn-nport" min="2" max="48" value="' + d.portas.length + '"><button type="button" id="pn-nport-ok">Aplicar</button></div>' : '');
         var livre = modelo.portaLivre(d.id), outros = p.dispositivos.filter(function (x) { return x.id !== d.id && modelo.portaLivre(x.id); });
         if (livre && outros.length) {
           h += '<h3>Ligar a…</h3><label for="pn-lig-dest">Dispositivo</label><select id="pn-lig-dest">' + outros.map(function (x) { return '<option value="' + x.id + '">' + esc(x.nome) + '</option>'; }).join('') + '</select>' +
@@ -197,7 +198,7 @@
       } else {
         h += '<div role="tabpanel" aria-labelledby="aba-config"><dl><dt>Tipo</dt><dd>' + esc(t ? t.nome : d.tipo) + '</dd><dt>Camadas em que atua</dt><dd>' + (t ? t.camadas.join(', ') : '') +
           '</dd><dt>Endereço MAC</dt><dd>' + esc(d.config.mac) + '</dd></dl><p>' + esc(t ? t.dica : '') + '</p><h3>Fila de saída por porta</h3><p class="suave">Quantos pacotes cabem esperando para sair. Fila pequena perde pacotes mais cedo.</p><ul class="portas">';
-        d.portas.forEach(function (pt) { h += '<li><label for="pn-fila-' + pt.id + '">Porta ' + (+pt.id.slice(1) + 1) + ': pacotes na fila</label><input type="number" id="pn-fila-' + pt.id + '" data-porta="' + pt.id + '" min="1" max="1000" value="' + pt.fila + '"></li>'; });
+        d.portas.forEach(function (pt) { h += '<li><label for="pn-fila-' + pt.id + '">Porta ' + (+pt.id.slice(1) + 1) + ': pacotes na fila</label><input type="number" id="pn-fila-' + pt.id + '" data-porta="' + pt.id + '" min="1" max="1000" value="' + pt.fila + '"><label for="pn-disc-' + pt.id + '">Disciplina da fila da porta ' + (+pt.id.slice(1) + 1) + '</label><select id="pn-disc-' + pt.id + '" data-disc="' + pt.id + '">' + opcoes([['fifo', 'FIFO (primeiro a chegar, primeiro a sair)'], ['sfq', 'SFQ (justa entre fluxos)']], pt.disc || 'fifo') + '</select></li>'; });
         h += '</ul>' + secaoVLAN(d, t) + secaoSDN(d, t) + secaoVPN(d, t) + secaoIP(d, t) + secaoServicos(d, t) + '</div>';
       }
       corpo.innerHTML = h; ligarDispositivo(d);
@@ -312,6 +313,13 @@
         corpo.querySelectorAll('select[data-porta]').forEach(function (sel) {
           sel.addEventListener('change', acao(function () { modelo.configurarPorta(d.id, sel.getAttribute('data-porta'), { nic: +sel.value }); ctx.desenho.render(); ctx.aviso('Placa alterada para ' + U.fmtTaxa(+sel.value)); }));
         });
+        corpo.querySelectorAll('input[data-nicm]').forEach(function (inp) {
+          inp.addEventListener('change', acao(function () { var v = +String(inp.value).replace(',', '.'); if (!(v > 0)) return; modelo.configurarPorta(d.id, inp.getAttribute('data-nicm'), { nic: v * 1e6 }); ctx.desenho.render(); dispositivo(modelo.dispositivo(d.id)); ctx.aviso('Placa alterada para ' + U.fmtTaxa(v * 1e6)); }));
+        });
+        corpo.querySelectorAll('select[data-disc]').forEach(function (sel) {
+          sel.addEventListener('change', acao(function () { modelo.configurarPorta(d.id, sel.getAttribute('data-disc'), { disc: sel.value }); ctx.aviso(sel.value === 'sfq' ? 'Fila SFQ: cada fluxo tem a sua vez' : 'Fila FIFO'); }));
+        });
+        var np = $('pn-nport-ok'); if (np) np.addEventListener('click', acao(function () { var r = modelo.definirPortas(d.id, $('pn-nport').value); ctx.desenho.render(); dispositivo(modelo.dispositivo(d.id)); if (r) ctx.aviso(r.portas === r.pedido ? 'Agora com ' + r.portas + ' portas' : 'Ficou com ' + r.portas + ' portas: as de cima têm cabo'); }));
         corpo.querySelectorAll('.editar-cabo').forEach(function (b) { b.addEventListener('click', function () { ctx.desenho.selecionarCabo(b.getAttribute('data-cabo')); }); });
         var ok = $('pn-lig-ok');
         if (ok) ok.addEventListener('click', function () {
@@ -334,12 +342,14 @@
       var h = '<h2>Cabo</h2><p>' + esc(a.nome) + ' ⇄ ' + esc(b.nome) + '</p>' +
         '<label for="pc-tipo">Tipo</label><select id="pc-tipo">' + opcoes(BC.catalogo.cabos.map(function (x) { return [x.id, x.nome]; }), c.tipo) + '</select>' +
         '<label for="pc-comp">Comprimento (m)</label><input type="number" id="pc-comp" min="1" max="4000000" value="' + c.comprimento + '">' +
+        '<label for="pc-atr">Atraso extra do enlace (ms)</label><input type="number" id="pc-atr" min="0" max="5000" step="any" value="' + (+(c.atraso || 0) * 1000) + '"><p class="suave">Somado ao atraso de propagação do comprimento. Use para simular enlaces longos (por exemplo 200 ms).</p>' +
         '<dl><dt>Velocidade efetiva</dt><dd>' + U.fmtTaxa(r.taxa) + '</dd><dt>Quem limita</dt><dd>' + esc(r.limita) + '</dd></dl>';
       if (cat && c.comprimento > cat.alcance) h += '<p class="alerta">⚠ Passou do alcance de ' + cat.alcance + ' m deste cabo: a velocidade cai e há perda de pacotes.</p>';
       h += '<p class="suave">' + esc(cat ? cat.dica : '') + '</p><p><button type="button" id="pc-apagar">Apagar cabo</button></p>';
       corpo.innerHTML = h;
       $('pc-tipo').addEventListener('change', function (ev) { modelo.alterarCabo(c.id, { tipo: ev.target.value }); ctx.desenho.render(); cabo(modelo.cabo(c.id)); $('pc-tipo').focus(); ctx.aviso('Tipo de cabo alterado'); });
       $('pc-comp').addEventListener('change', function (ev) { modelo.alterarCabo(c.id, { comprimento: ev.target.value }); ctx.desenho.render(); cabo(modelo.cabo(c.id)); $('pc-comp').focus(); ctx.aviso('Comprimento alterado'); });
+      $('pc-atr').addEventListener('change', function (ev) { modelo.alterarCabo(c.id, { atraso: ev.target.value }); ctx.desenho.render(); cabo(modelo.cabo(c.id)); $('pc-atr').focus(); ctx.aviso('Atraso extra alterado'); });
       $('pc-apagar').addEventListener('click', function () { modelo.removerCabo(c.id); ctx.desenho.selecionarCabo(null); vazio(); ctx.aviso('Cabo apagado'); });
     }
 

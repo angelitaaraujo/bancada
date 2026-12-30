@@ -17,7 +17,7 @@
     function agendar(t, f) { heap.inserir(t, f); }
 
     /* ---------- Construção ---------- */
-    var BROADCAST = 'ff:ff:ff:ff:ff:ff', IPN = BC.ip, arp = {}, pend = {}, ipModo = false, bgpReinstalar = null;
+    var BROADCAST = 'ff:ff:ff:ff:ff:ff', IPN = BC.ip, arp = {}, pend = {}, ipModo = false, bgpReinstalar = null, refazerRotas = null;
     function macRoteador(base, i) { var s = String(base || '02:bc:00:00:00:00').split(':'); s[2] = '01'; s[3] = ('0' + (i + 1).toString(16)).slice(-2); return s.join(':'); }
     projeto.dispositivos.forEach(function (d) {
       var t = C().dispositivo(d.tipo);
@@ -25,7 +25,7 @@
       arp[d.id] = {};
       d.portas.forEach(function (p) {
         var port = { chave: d.id + '/' + p.id, dev: d.id, pid: p.id, nic: p.nic, fila: p.fila, fifo: [], ocupada: false, enlace: null, par: null, dom: null,
-          mac: t.comportamento === 'roteador' ? macRoteador(d.config.mac, disp[d.id].portas.length) : d.config.mac, v6: p.v6 || null, vlan: p.vlan || null, subsCfg: p.subs || null, ip: p.ip || null, prefixo: p.prefixo === undefined ? 24 : p.prefixo, tentativas: 0, serie: [[0, 0]], espera: [], st: { filaMax: 0, descartes: 0, colisoes: 0, enviados: 0 } };
+          mac: t.comportamento === 'roteador' ? macRoteador(d.config.mac, disp[d.id].portas.length) : d.config.mac, v6: p.v6 || null, vlan: p.vlan || null, subsCfg: p.subs || null, ip: p.ip || null, prefixo: p.prefixo === undefined ? 24 : p.prefixo, tentativas: 0, serie: [[0, 0]], espera: [], st: { filaMax: 0, descartes: 0, colisoes: 0, enviados: 0 }, disc: p.disc === 'sfq' ? 'sfq' : 'fifo' };
         portas[port.chave] = port; disp[d.id].portas.push(port);
       });
     });
@@ -38,7 +38,7 @@
     projeto.cabos.forEach(function (c) {
       var r = taxaDe(c), pa = portas[c.a[0] + '/' + c.a[1]], pb = portas[c.b[0] + '/' + c.b[1]];
       if (!pa || !pb) return;
-      var e = { id: c.id, a: pa, b: pb, taxa: r.taxa, perdaErro: r.perdaErro, prop: c.comprimento / C().VELOCIDADE_SINAL, comprimento: c.comprimento };
+      var e = { id: c.id, a: pa, b: pb, taxa: r.taxa, perdaErro: r.perdaErro, prop: c.comprimento / C().VELOCIDADE_SINAL + (+c.atraso || 0), comprimento: c.comprimento, atraso: +c.atraso || 0 };
       enlaces.push(e); pa.enlace = e; pb.enlace = e; pa.par = pb; pb.par = pa;
     });
 
@@ -185,7 +185,8 @@
       Object.keys(disp).forEach(function (id) { disp[id].portas.forEach(function (p) { if (p.ip && IPN.valido(p.ip)) ipModo = true; }); });
       if (!ipModo) return;
       var roteadores = Object.keys(disp).filter(function (id) { return disp[id].comp === 'roteador'; }).map(function (id) { return disp[id]; });
-      function ifs(r) { return r.portas.filter(function (p) { return p.ip && IPN.valido(p.ip) && p.enlace; }); }
+      function ifs(r) { return r.desligado ? [] : r.portas.filter(function (p) { return p.ip && IPN.valido(p.ip) && p.enlace && !p.enlace.caido; }); }
+      function montarIGP() {
       roteadores.forEach(function (r) {
         r.rotas = [];
         ifs(r).forEach(function (p) { r.rotas.push({ rede: IPN.paraTexto(IPN.rede(p.ip, p.prefixo)), prefixo: p.prefixo, via: null, porta: p, tipo: 'conectada' }); });
@@ -243,6 +244,8 @@
           });
         });
       });
+      }
+      montarIGP(); refazerRotas = function () { montarIGP(); if (bgpReinstalar) bgpReinstalar(); };
       /* BGP (L26): sessões eBGP entre roteadores de AS diferentes na mesma rede; as rotas escolhidas por AS-PATH entram na tabela. */
       var bgpRs = roteadores.filter(function (r) { return r.bgpAs; });
       if (bgpRs.length && BC.bgp) {
@@ -429,7 +432,7 @@
     /* ---------- Transmissão ---------- */
     function clonar(q, mudar) { var n = {}; for (var k in q) n[k] = q[k]; for (var m in mudar) n[m] = mudar[m]; return n; }
     function tirar(p) {
-      p.fifo.shift(); ponto(p.serie, agora, p.fifo.length);
+      p.fifo.shift(); if (p.disc === 'sfq' && p.fifo.length) p.sfqRod = p.fifo[0].rodada; ponto(p.serie, agora, p.fifo.length);
       if (p.espera.length) { var w = p.espera; p.espera = []; w.forEach(function (f) { f(); }); }
     }
     function registrarCaptura(t, p, dir, q) {
@@ -439,14 +442,29 @@
         l2src: q.l2src || (dir === 'tx' ? p.mac : (p.par ? p.par.mac : p.mac)), l2dst: q.l2dst || (dir === 'tx' ? (p.par ? p.par.mac : '') : p.mac),
         ipSrc: q.ipSrc || ipf(q.origem), ipDst: q.ipDst || (q.destino ? ipf(q.destino) : '255.255.255.255'), portaSrc: q.portaSrc, portaDst: q.portaDst, flag: q.flag, oferta: q.oferta, pedido: q.pedido, retrans: !!q.retrans });
     }
+    /* SFQ (Stochastic Fairness Queueing): os fluxos caem em 16 baldes (hash do fluxo) e a fila atende um pacote de cada balde por vez.
+       Com a fila cheia, descarta do balde mais pesado, não de quem chegou. */
+    function sfqInserir(p, q) {
+      var ini = p.ocupada && p.fifo.length ? 1 : 0, b = hashFluxo(q.fluxo) % 16, cont = {}, i;
+      for (i = ini; i < p.fifo.length; i++) cont[p.fifo[i].sfqB] = (cont[p.fifo[i].sfqB] || 0) + 1;
+      if (p.fifo.length >= p.fila) {
+        var maior = -1, bMaior = null; Object.keys(cont).forEach(function (k) { if (cont[k] > maior) { maior = cont[k]; bMaior = +k; } });
+        if (bMaior === null || (cont[b] || 0) >= maior) { descartar(q, 'fila cheia', p); return false; }
+        for (i = p.fifo.length - 1; i >= ini; i--) if (p.fifo[i].sfqB === bMaior) { descartar(p.fifo.splice(i, 1)[0], 'SFQ: descartou do fluxo mais pesado', p); break; }
+      }
+      var ult = p.sfqUlt = p.sfqUlt || {}, rod = Math.max(ult[b] === undefined ? 0 : ult[b] + 1, (p.sfqRod || 0) + 1);
+      q.sfqB = b; q.rodada = rod; ult[b] = rod;
+      var pos = p.fifo.length; while (pos > ini && p.fifo[pos - 1].rodada > rod) pos--;
+      p.fifo.splice(pos, 0, q); return true;
+    }
     function enfileirar(p, q) {
       if (p.fisica) { q = clonar(q, { vlan: p.vlanSub, tamanho: q.tamanho + 4 }); p = p.fisica; }
       if (p.enlace && p.enlace.caido) return descartar(q, 'cabo caído', p);
       if (disp[p.dev] && disp[p.dev].desligado) return descartar(q, 'equipamento desligado', p);
       if (!p.enlace) return descartar(q, 'porta sem cabo', p);
       if (p.enlace.taxa <= 0) return descartar(q, 'cabo fora de alcance', p);
-      if (p.fifo.length >= p.fila) return descartar(q, 'fila cheia', p);
-      p.fifo.push(q); ponto(p.serie, agora, p.fifo.length);
+      if (p.disc !== 'sfq' && p.fifo.length >= p.fila) return descartar(q, 'fila cheia', p);
+      if (p.disc === 'sfq') { if (!sfqInserir(p, q)) return; } else p.fifo.push(q); ponto(p.serie, agora, p.fifo.length);
       if (p.fifo.length > p.st.filaMax) p.st.filaMax = p.fifo.length;
       log('enfileirou', { pacote: q.id, fluxo: q.fluxo, onde: p.chave, fila: p.fifo.length });
       if (!p.ocupada) iniciar(p);
@@ -888,8 +906,8 @@
     (projeto.falhas || []).forEach(function (f) {
       agendar(+f.t || 0, function () {
         var cai = f.estado === 'cai';
-        if (f.alvo === 'cabo') { var e = enlaces.filter(function (x) { return x.id === f.id; })[0]; if (!e) return; e.caido = cai; log(cai ? 'cabo-caiu' : 'cabo-voltou', { onde: e.a.chave, cabo: f.id }); if (bgpReinstalar) agendar(agora + 0.5, function () { bgpReinstalar(); log('bgp-reconverge', {}); }); }
-        else { var d = disp[f.id]; if (!d) return; d.desligado = cai; if (!cai) { d.tabela = {}; arp[d.id] = {}; d.natTab = []; } log(cai ? 'disp-caiu' : 'disp-voltou', { de: d.id }); if (bgpReinstalar) agendar(agora + 0.5, function () { bgpReinstalar(); log('bgp-reconverge', {}); }); }
+        if (f.alvo === 'cabo') { var e = enlaces.filter(function (x) { return x.id === f.id; })[0]; if (!e) return; e.caido = cai; log(cai ? 'cabo-caiu' : 'cabo-voltou', { onde: e.a.chave, cabo: f.id }); if (refazerRotas) agendar(agora + 0.5, function () { refazerRotas(); log('rotas-reconverge', {}); if (bgpReinstalar) log('bgp-reconverge', {}); }); }
+        else { var d = disp[f.id]; if (!d) return; d.desligado = cai; if (!cai) { d.tabela = {}; arp[d.id] = {}; d.natTab = []; } log(cai ? 'disp-caiu' : 'disp-voltou', { de: d.id }); if (refazerRotas) agendar(agora + 0.5, function () { refazerRotas(); log('rotas-reconverge', {}); if (bgpReinstalar) log('bgp-reconverge', {}); }); }
       });
     });
     /* ---------- Envios do projeto (fase 1: pacote único, ping, fluxo UDP contínuo) ---------- */
@@ -997,6 +1015,17 @@
     Object.keys(med.portas).forEach(function (k) { var p = med.portas[k]; L.push(lin([k, p.filaMax, p.descartes, p.colisoes, p.enviados])); });
     return L.join('\r\n') + '\r\n';
   }
-  BC.motor = { criar: criar, vazaoNoTempo: vazaoNoTempo, csv: csv, MSS: MSS };
+  /* Lista de eventos (para planilha): tempo, evento, onde, envio, pacote e os demais campos como chave=valor. */
+  function csvEventos(registro, opc) {
+    opc = opc || {}; var sep = opc.sep || ';', dec = opc.decimal || ',', basicos = { t: 1, ev: 1, onde: 1, fluxo: 1, pacote: 1 };
+    function q(x) { x = x === null || x === undefined ? '' : String(x); return /[";\n]/.test(x) ? '"' + x.replace(/"/g, '""') + '"' : x; }
+    var L = [['tempo (s)', 'evento', 'onde', 'envio', 'pacote', 'detalhes'].join(sep)];
+    registro.forEach(function (e) {
+      var det = Object.keys(e).filter(function (k) { return !basicos[k]; }).map(function (k) { var v = e[k]; return k + '=' + (typeof v === 'object' && v !== null ? JSON.stringify(v) : v); }).join(' ');
+      L.push([String(+e.t.toPrecision(10)).replace('.', dec), e.ev, e.onde || '', e.fluxo || '', e.pacote || '', det].map(q).join(sep));
+    });
+    return L.join('\r\n');
+  }
+  BC.motor = { csvEventos: csvEventos, criar: criar, vazaoNoTempo: vazaoNoTempo, csv: csv, MSS: MSS };
   if (typeof module !== 'undefined' && module.exports) module.exports = BC;
 })(typeof window !== 'undefined' ? window : globalThis);

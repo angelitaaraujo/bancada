@@ -43,3 +43,6 @@ Esta lista não tem gabarito nem material de avaliação.
 
 ## Limites conhecidos
 IPv6 sem pcap, NAT nem DHCPv6; "IP automático" não conhece VLAN; VPN só entre dois roteadores com IP público fixo; traceroute só IPv4; roteamento sem áreas OSPF; BGP sem communities, route-map e agregação; SDN com um controlador lógico e sem timeout de regra; TCP sem SACK, sem RED.
+
+## Ajustes de laboratório e SFQ (novo)
+- Exemplos: estrela, barramento, anel (derrube o cabo R1-R2), malha, atraso do enlace, largura de banda e fila SFQ. Mude taxa da porta, atraso do cabo e ritmo/tamanho dos envios e compare nas Medições; baixe a lista de eventos em CSV.

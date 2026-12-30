@@ -353,3 +353,9 @@ Painel **Acessibilidade** (botão fixo no cabeçalho, atalho Alt+A). Preferênci
 - Roteador: `config.wan {modo: 'dhcp'|'pppoe', porta}`, `config.servidorPppoe {ativo, inicio, quantidade}`, `config.redirecionamentos [{portaExterna, ipInterno, portaInterna}]`. Pacotes `tipo: 'pppoe'` (mesmos `dhcpOp`: discover=PADI, offer=PADO, request=PADR, ack=PADS).
 - NAT em cadeia: `natPorFluxo[fluxo]` é uma lista; a resposta traduz o destino passo a passo. Entrada de porta publicada: `tipo: 'redir'`.
 - `modelo.inserirBloco(projeto, dx, dy, prefixo)` junta outro projeto (ids e MACs novos).
+
+## Ajustes de laboratório e fila SFQ (L32, 30/12/2026)
+- Placa da porta: de 100 kb/s a 10 Gb/s, mais um campo livre em Mb/s (`porta.nic` em b/s, mínimo 1 kb/s). Cabo: `cabo.atraso` (segundos, 0 a 5) somado ao atraso de propagação. Fluxo e rajadas: `tamanhoPacote` (64 a 65535 bytes). Roteador, switch e hub: `modelo.definirPortas(id, n)` (2 a 48; só tira portas livres do fim).
+- Rotas: ao cair ou voltar um cabo ou equipamento, as rotas automáticas (menos saltos e OSPF) são recalculadas 0,5 s depois (evento `rotas-reconverge`); BGP reconverge junto. O tráfego em voo usa as rotas antigas nesse intervalo.
+- Lista de eventos em CSV: `BC.motor.csvEventos(registro)` (botão nas Medições).
+- Fila SFQ: `porta.disc = 'fifo'|'sfq'`. 16 baldes por hash do envio, um pacote de cada balde por rodada; fila cheia descarta do balde mais pesado. Simplificações: conta pacotes (não bytes), sem perturbação do hash.

@@ -136,7 +136,7 @@
           if (pr && med.portas[pr].serie.length > 1 && med.portas[pr].filaMax > 1) h += grafico('Fila em ' + nomePorta(pr) + ' (pacotes)', amostrar(med.portas[pr].serie, 80), 's', 'pac', function (v) { return Math.round(v) + ' pac'; });
           h += '</div>';
         }
-        h += '<p><button type="button" id="med-csv">Baixar medições (CSV para planilha)</button></p>';
+        h += '<p><button type="button" id="med-csv">Baixar medições (CSV para planilha)</button> <button type="button" id="med-ev">Baixar lista de eventos (CSV)</button></p>';
       }
       var foco = document.activeElement && corpoMed.contains(document.activeElement) ? document.activeElement.id : null, pos = foco && document.activeElement.selectionStart;
       corpoMed.innerHTML = h; ligar();
@@ -146,6 +146,10 @@
       corpoMed.querySelectorAll('[data-prev]').forEach(function (inp) { inp.addEventListener('change', function () {
         var v = inp.value === '' ? null : +inp.value; var e = modelo.envio(inp.getAttribute('data-prev')); if (e) modelo.alterarEnvio(e.id, { previsao: v }); aviso('Previsão guardada'); }); });
       var g = corpoMed.querySelector('#med-gr'); if (g) g.addEventListener('change', function () { graficoDe = g.value; desenharPainel(); corpoMed.querySelector('#med-gr').focus(); });
+      var ev = corpoMed.querySelector('#med-ev'); if (ev) ev.addEventListener('click', function () {
+        var sim = BC.motor.criar(modelo.projeto, { limiteRegistro: 200000 }); sim.rodarAteFim((modelo.projeto.simulacao && modelo.projeto.simulacao.fim) || 600);
+        var blob = new Blob(['\ufeff' + BC.motor.csvEventos(sim.registro)], { type: 'text/csv' }), a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'eventos.csv'; document.body.appendChild(a); a.click(); a.remove(); aviso('Arquivo eventos.csv gerado' + (sim.registro.length >= 200000 ? ' (cortado em 200 mil eventos)' : ''));
+      });
       var c = corpoMed.querySelector('#med-csv'); if (c) c.addEventListener('click', function () {
         var blob = new Blob(['\ufeff' + BC.motor.csv(ultimo.med)], { type: 'text/csv' }), a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'medicoes.csv'; document.body.appendChild(a); a.click(); a.remove(); aviso('Arquivo medicoes.csv baixado'); });
     }

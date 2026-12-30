@@ -73,6 +73,20 @@
       proj.envios = proj.envios.filter(function (e) { return e.de !== id && e.para !== id; });
       avisar('dispositivos');
     }
+    /* Muda o número de portas de roteador, switch ou hub (só tira portas do fim que estejam sem cabo). */
+    function definirPortas(id, n) {
+      var d = disp(id); if (!d) return null; var t = BC.catalogo.dispositivo(d.tipo);
+      if (!t || ['roteador', 'switch', 'hub'].indexOf(t.comportamento) < 0 || d.tipo === 'ap') return null;
+      if (d.trava === 'travado') { bloquear(d.nome + ' está travado pela atividade'); return null; }
+      n = Math.max(2, Math.min(48, Math.round(+n) || d.portas.length)); antes();
+      var ref = d.portas[d.portas.length - 1];
+      while (d.portas.length < n) { var i = d.portas.length; d.portas.push({ id: 'p' + i, nic: ref ? ref.nic : t.nic, fila: ref ? ref.fila : 64 }); }
+      while (d.portas.length > n) {
+        var u = d.portas[d.portas.length - 1], usada = proj.cabos.some(function (c) { return (c.a[0] === id && c.a[1] === u.id) || (c.b[0] === id && c.b[1] === u.id); });
+        if (usada || u.wifi) break; d.portas.pop();
+      }
+      avisar('dispositivos'); return { portas: d.portas.length, pedido: n };
+    }
     function portaLivre(id) {
       var d = disp(id); if (!d) return null;
       for (var i = 0; i < d.portas.length; i++) {
@@ -110,6 +124,7 @@
       if (travadoCabo(c)) { bloquear('Este cabo está travado pela atividade'); return; }
       antes();
       if (campos.tipo && BC.catalogo.cabo(campos.tipo)) c.tipo = campos.tipo;
+      if (campos.atraso !== undefined) c.atraso = Math.max(0, Math.min(5, (+campos.atraso || 0) / 1000));
       if (campos.comprimento !== undefined) c.comprimento = Math.max(1, Math.min(4e6, Math.round(+campos.comprimento) || c.comprimento));
       avisar('cabos');
     }
@@ -118,7 +133,8 @@
       var p = d.portas.filter(function (x) { return x.id === portaId; })[0]; if (!p) return;
       if (d.trava === 'travado') { bloquear(d.nome + ' está travado pela atividade'); return; }
       antes();
-      if (campos.nic) p.nic = campos.nic;
+      if (campos.nic) p.nic = Math.max(1e3, +campos.nic);
+      if (campos.disc !== undefined) p.disc = campos.disc === 'sfq' ? 'sfq' : 'fifo';
       if (campos.fila) p.fila = Math.max(1, Math.min(1000, Math.round(+campos.fila) || p.fila));
       if (campos.ip !== undefined) { if (campos.ip === '' || campos.ip === null) { delete p.ip; delete p.prefixo; } else p.ip = String(campos.ip).trim(); }
       if (campos.prefixo !== undefined && campos.prefixo !== null) p.prefixo = +campos.prefixo;
@@ -215,7 +231,7 @@
     return {
       get projeto() { return proj; },
       dispositivo: disp, adicionar: adicionar, mover: mover, renomear: renomear, remover: remover,
-      ligar: ligar, removerCabo: removerCabo, adicionarEnvio: adicionarEnvio, alterarEnvio: alterarEnvio, envio: envio, removerEnvio: removerEnvio, cabo: cabo, alterarCabo: alterarCabo, configurarPorta: configurarPorta, configurarDispositivo: configurarDispositivo, definirEnderecamento: definirEnderecamento, definirFalhas: definirFalhas, definirSdn: definirSdn, definirEscala: definirEscala, inserirBloco: inserirBloco, definirPlanta: definirPlanta, enderecarAutomatico: enderecarAutomatico, trocar: trocar, portaLivre: portaLivre, taxaCabo: taxaCabo,
+      ligar: ligar, removerCabo: removerCabo, definirPortas: definirPortas, adicionarEnvio: adicionarEnvio, alterarEnvio: alterarEnvio, envio: envio, removerEnvio: removerEnvio, cabo: cabo, alterarCabo: alterarCabo, configurarPorta: configurarPorta, configurarDispositivo: configurarDispositivo, definirEnderecamento: definirEnderecamento, definirFalhas: definirFalhas, definirSdn: definirSdn, definirEscala: definirEscala, inserirBloco: inserirBloco, definirPlanta: definirPlanta, enderecarAutomatico: enderecarAutomatico, trocar: trocar, portaLivre: portaLivre, taxaCabo: taxaCabo,
       desfazer: desfazer, refazer: refazer, podeDesfazer: function () { return passado.length > 0; }, podeRefazer: function () { return futuro.length > 0; },
       iniciarMovimento: antes, serializar: function () { return JSON.stringify(proj, null, 1); },
       carregar: carregar, novo: novo, aoBloqueio: function (f) { bloqueioOuv.push(f); }, travadoDisp: travadoDisp, aoMudar: function (f) { ouvintes.push(f); }

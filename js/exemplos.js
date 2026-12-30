@@ -4,6 +4,17 @@
   var BC = window.BC;
 
   function nova(titulo) { var m = BC.modelo.criar(); m.projeto.meta.titulo = titulo; return m; }
+  /* Quatro roteadores em anel, cada um com um PC (roteiros de topologia). diagonais = malha; quebra = um cabo cai em t=1 s. */
+  function anelRoteadores(titulo, diagonais, quebra) {
+    var m = nova(titulo), pos = [[300, 100], [700, 100], [700, 380], [300, 380]], r = [], h = [];
+    pos.forEach(function (q, i) { var x = m.adicionar('roteador', q[0], q[1]); x.nome = 'R' + (i + 1); r.push(x); var pc = m.adicionar('pc', q[0] + (i % 3 === 0 ? -140 : 140), q[1] + (i < 2 ? -50 : 50)); pc.nome = 'PC' + (i + 1); h.push(pc); });
+    var lig = [[0, 1], [1, 2], [2, 3], [3, 0]].concat(diagonais ? [[0, 2], [1, 3]] : []), cabos = {}, nic = {};
+    h.forEach(function (pc, i) { m.ligar(pc.id, r[i].id, 'cat6', 20); var k = i + 1; m.configurarPorta(pc.id, 'p0', { ip: '10.0.' + k + '.10', prefixo: 24 }); m.configurarDispositivo(pc.id, { gateway: '10.0.' + k + '.1' }); m.configurarPorta(r[i].id, 'p0', { ip: '10.0.' + k + '.1', prefixo: 24 }); nic[i] = 1; });
+    lig.forEach(function (l, j) { var c = m.ligar(r[l[0]].id, r[l[1]].id, 'cat6', 100); cabos[l.join('-')] = c; var rede = '10.1.' + (j + 1) + '.'; m.configurarPorta(r[l[0]].id, 'p' + (nic[l[0]]++), { ip: rede + '1', prefixo: 24 }); m.configurarPorta(r[l[1]].id, 'p' + (nic[l[1]]++), { ip: rede + '2', prefixo: 24 }); });
+    var p = m.projeto; p.envios.push({ id: 'e1', tipo: 'fluxo', de: h[0].id, para: h[2].id, inicio: 0, taxa: 1e6, duracao: 3, transporte: 'udp' });
+    if (quebra) p.falhas = [{ t: 1, alvo: 'cabo', id: cabos['0-1'] ? cabos['0-1'].id : null, estado: 'cai' }];
+    return fim(m);
+  }
   function vlanExemplo(comRoteador) {
     var m = nova(comRoteador ? 'VLAN com roteador-on-a-stick' : 'VLAN: redes virtuais isoladas'), sw = m.adicionar('switch', 520, 250), r = comRoteador ? m.adicionar('roteador', 520, 60) : null;
     var xy = [[260, 140], [260, 380], [780, 140], [780, 380]], ips = [['192.168.10.11', 10], ['192.168.10.12', 10], ['192.168.20.11', 20], ['192.168.20.12', 20]], pcs = [];
@@ -101,6 +112,48 @@
         m.ligar(a.id, sw.id, 'cat6', 10); var c2 = m.ligar(sw.id, b.id, 'cat6', 10), k2 = m.projeto.cabos.filter(function (k) { return k.id === c2.id; })[0];
         m.configurarPorta(k2.a[0], k2.a[1], { nic: 10e6, fila: 10 }); m.configurarPorta(k2.b[0], k2.b[1], { nic: 10e6 });
         m.projeto.envios.push({ id: 'e1', tipo: 'arquivo', de: a.id, para: b.id, tamanho: 1500000, inicio: 0.1, transporte: 'tcp', handshake: true, fechamento: true, algoritmo: 'reno', rwnd: 6, leitura: 150 });
+        return fim(m); } },
+    { id: 'topo-estrela', nome: 'Topologia em estrela (switch central)', nivel: 'Técnico e Graduação',
+      descricao: 'Cinco computadores ligados a um switch central. Se um cabo cai, só aquele computador sai. Se o switch cai, todos saem. Exercício: derrube o cabo de um PC (Falhas e captura) e veja quem continua falando.',
+      montar: function () {
+        var m = nova('Topologia em estrela'), sw = m.adicionar('switch', 520, 250), pcs = [[300, 120], [740, 120], [260, 330], [780, 330], [520, 440]].map(function (q, i) { var x = m.adicionar('pc', q[0], q[1]); x.nome = 'PC' + (i + 1); m.ligar(x.id, sw.id, 'cat6', 20); return x; });
+        m.projeto.envios.push({ id: 'e1', tipo: 'fluxo', de: pcs[0].id, para: pcs[3].id, inicio: 0, taxa: 5e6, duracao: 2, transporte: 'udp' }, { id: 'e2', tipo: 'fluxo', de: pcs[1].id, para: pcs[4].id, inicio: 0, taxa: 5e6, duracao: 2, transporte: 'udp' });
+        return fim(m); } },
+    { id: 'topo-barramento', nome: 'Topologia em barramento (meio compartilhado)', nivel: 'Técnico e Graduação',
+      descricao: 'Três hubs em fila formam um barramento: todos os computadores dividem o mesmo meio e usam CSMA/CD. Veja as colisões quando dois falam ao mesmo tempo.',
+      montar: function () {
+        var m = nova('Barramento'), hs = [200, 520, 840].map(function (x, i) { var h = m.adicionar('hub', x, 250); h.nome = 'Hub' + (i + 1); return h; }), n = 0;
+        m.ligar(hs[0].id, hs[1].id, 'cat5e', 30); m.ligar(hs[1].id, hs[2].id, 'cat5e', 30);
+        var pcs = hs.map(function (h, i) { var x = m.adicionar('pc', h.x, 100); x.nome = 'PC' + (++n); m.ligar(x.id, h.id, 'cat5e', 10); var y = m.adicionar('pc', h.x, 400); y.nome = 'PC' + (++n); m.ligar(y.id, h.id, 'cat5e', 10); return [x, y]; });
+        m.projeto.envios.push({ id: 'e1', tipo: 'fluxo', de: pcs[0][0].id, para: pcs[2][1].id, inicio: 0, taxa: 4e6, duracao: 1, transporte: 'udp' }, { id: 'e2', tipo: 'fluxo', de: pcs[2][0].id, para: pcs[0][1].id, inicio: 0, taxa: 4e6, duracao: 1, transporte: 'udp' });
+        return fim(m); } },
+    { id: 'topo-anel', nome: 'Topologia em anel (quatro roteadores)', nivel: 'Graduação',
+      descricao: 'Quatro roteadores em anel, cada um com um PC. O PC1 envia ao PC3. Depois use "Falhas e captura" para derrubar o cabo R1-R2: as rotas são recalculadas (cerca de 0,5 s depois) e o tráfego passa pelo outro lado do anel.',
+      montar: function () { return anelRoteadores('Anel de quatro roteadores', false, true); } },
+    { id: 'topo-malha', nome: 'Topologia em malha (quatro roteadores)', nivel: 'Graduação',
+      descricao: 'O mesmo anel com duas diagonais: a malha completa. Há vários caminhos; se um cabo cai, quase nada muda. Compare com o anel: mais cabos, mais custo, mais resistência.',
+      montar: function () { return anelRoteadores('Malha de quatro roteadores', true, true); } },
+    { id: 'atraso-enlace', nome: 'Atraso do enlace: ajuste o atraso e veja o TCP', nivel: 'Técnico e Graduação',
+      descricao: 'Dois computadores ligados por um cabo com atraso extra de 200 ms. O ping mostra o RTT de cerca de 400 ms e o arquivo TCP demora muito mais que num cabo normal. Exercício: selecione o cabo e mude o "Atraso extra do enlace" para 0, 20 e 500 ms.',
+      montar: function () {
+        var m = nova('Atraso do enlace'), a = m.adicionar('pc', 250, 250), b = m.adicionar('servidor', 770, 250), c = m.ligar(a.id, b.id, 'cat6', 50); m.alterarCabo(c.id, { atraso: 200 });
+        m.projeto.envios.push({ id: 'e1', tipo: 'ping', de: a.id, para: b.id, inicio: 0, repeticoes: 3, intervalo: 1 }, { id: 'e2', tipo: 'arquivo', de: a.id, para: b.id, tamanho: 500000, inicio: 0.5, transporte: 'tcp', handshake: true });
+        return fim(m); } },
+    { id: 'largura-de-banda', nome: 'Largura de banda: o gargalo de 1 Mb/s', nivel: 'Técnico e Graduação',
+      descricao: 'Dois computadores mandam 800 kb/s cada por um enlace de 1 Mb/s. Não cabe: a fila enche e há perdas. Exercício: mude a placa da porta do switch para 2 Mb/s ou o ritmo dos envios e veja o que muda.',
+      montar: function () {
+        var m = nova('Largura de banda'), a = m.adicionar('pc', 150, 140), b = m.adicionar('pc', 150, 360), sw = m.adicionar('switch', 460, 250), sv = m.adicionar('servidor', 820, 250);
+        m.ligar(a.id, sw.id, 'cat6', 20); m.ligar(b.id, sw.id, 'cat6', 20); var c3 = m.ligar(sw.id, sv.id, 'cat6', 20), k = m.projeto.cabos.filter(function (x) { return x.id === c3.id; })[0];
+        m.configurarPorta(k.a[0], k.a[1], { nic: 1e6, fila: 20 }); m.configurarPorta(k.b[0], k.b[1], { nic: 1e6 });
+        m.projeto.envios.push({ id: 'e1', tipo: 'fluxo', de: a.id, para: sv.id, inicio: 0, taxa: 8e5, duracao: 3, transporte: 'udp' }, { id: 'e2', tipo: 'fluxo', de: b.id, para: sv.id, inicio: 0, taxa: 8e5, duracao: 3, transporte: 'udp' });
+        return fim(m); } },
+    { id: 'fila-sfq', nome: 'Fila SFQ: um fluxo pesado não esmaga o leve', nivel: 'Graduação',
+      descricao: 'Um fluxo de 12 Mb/s e outro de 0,5 Mb/s passam por uma porta de 10 Mb/s. Com FIFO o fluxo leve espera atrás do pesado (atraso alto). Exercício: no switch, aba Configuração, mude a disciplina da fila da porta de saída para SFQ e compare o atraso do fluxo leve nas Medições.',
+      montar: function () {
+        var m = nova('Fila SFQ'), a = m.adicionar('pc', 150, 140), b = m.adicionar('pc', 150, 360), sw = m.adicionar('switch', 460, 250), sv = m.adicionar('servidor', 820, 250); a.nome = 'Pesado'; b.nome = 'Leve';
+        m.ligar(a.id, sw.id, 'cat6', 20); m.ligar(b.id, sw.id, 'cat6', 20); var c3 = m.ligar(sw.id, sv.id, 'cat6', 20), k = m.projeto.cabos.filter(function (x) { return x.id === c3.id; })[0];
+        m.configurarPorta(k.a[0], k.a[1], { nic: 10e6, fila: 40, disc: 'fifo' }); m.configurarPorta(k.b[0], k.b[1], { nic: 10e6 });
+        m.projeto.envios.push({ id: 'e1', tipo: 'fluxo', de: a.id, para: sv.id, inicio: 0, taxa: 12e6, duracao: 1, transporte: 'udp' }, { id: 'e2', tipo: 'fluxo', de: b.id, para: sv.id, inicio: 0, taxa: 0.5e6, duracao: 1, transporte: 'udp' });
         return fim(m); } },
     { id: 'sdn-tres-switches', nome: 'SDN: controlador, packet-in e regra que muda o caminho', nivel: 'Graduação',
       descricao: 'Três switches SDN em triângulo. O primeiro ping vai ao controlador (packet-in), que instala regras (flow-mod) pelo caminho mais curto: S1 → S3. Exercício: no S1, crie uma regra manual de prioridade 100 (destino = PC B, encaminhar pela porta que liga ao S2) e rode de novo: o caminho passa a ser S1 → S2 → S3, mesmo havendo um caminho mais curto. Veja a tabela de fluxos na aba Tabelas.',
