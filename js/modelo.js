@@ -206,6 +206,7 @@
       (o.envios || []).forEach(function (e) { var n = JSON.parse(JSON.stringify(e)); n.id = proxId('e'); n.de = mapa[e.de]; n.para = mapa[e.para]; proj.envios.push(n); });
       avisar('dispositivos'); avisar('cabos'); return { dispositivos: nd, cabos: nc };
     }
+    function definirRed(c) { antes(); proj.red = Object.assign({ ativo: false, minTh: 5, maxTh: 15, maxP: 0.1 }, proj.red || {}, c); avisar('cabos'); }
     function definirSdn(c) { antes(); proj.sdn = Object.assign({ controlador: 'caminho', latencia: 0.005 }, proj.sdn || {}, c); avisar('cabos'); }
     function definirFalhas(l) { antes(); proj.falhas = JSON.parse(JSON.stringify(l)); avisar('falhas'); }
     function definirEnderecamento(pl) { antes(); proj.enderecamento = JSON.parse(JSON.stringify(pl)); avisar('enderecamento'); }
@@ -215,7 +216,7 @@
     return {
       get projeto() { return proj; },
       dispositivo: disp, adicionar: adicionar, mover: mover, renomear: renomear, remover: remover,
-      ligar: ligar, removerCabo: removerCabo, adicionarEnvio: adicionarEnvio, alterarEnvio: alterarEnvio, envio: envio, removerEnvio: removerEnvio, cabo: cabo, alterarCabo: alterarCabo, configurarPorta: configurarPorta, configurarDispositivo: configurarDispositivo, definirEnderecamento: definirEnderecamento, definirFalhas: definirFalhas, definirSdn: definirSdn, definirEscala: definirEscala, inserirBloco: inserirBloco, definirPlanta: definirPlanta, enderecarAutomatico: enderecarAutomatico, trocar: trocar, portaLivre: portaLivre, taxaCabo: taxaCabo,
+      ligar: ligar, removerCabo: removerCabo, definirRed: definirRed, adicionarEnvio: adicionarEnvio, alterarEnvio: alterarEnvio, envio: envio, removerEnvio: removerEnvio, cabo: cabo, alterarCabo: alterarCabo, configurarPorta: configurarPorta, configurarDispositivo: configurarDispositivo, definirEnderecamento: definirEnderecamento, definirFalhas: definirFalhas, definirSdn: definirSdn, definirEscala: definirEscala, inserirBloco: inserirBloco, definirPlanta: definirPlanta, enderecarAutomatico: enderecarAutomatico, trocar: trocar, portaLivre: portaLivre, taxaCabo: taxaCabo,
       desfazer: desfazer, refazer: refazer, podeDesfazer: function () { return passado.length > 0; }, podeRefazer: function () { return futuro.length > 0; },
       iniciarMovimento: antes, serializar: function () { return JSON.stringify(proj, null, 1); },
       carregar: carregar, novo: novo, aoBloqueio: function (f) { bloqueioOuv.push(f); }, travadoDisp: travadoDisp, aoMudar: function (f) { ouvintes.push(f); }

@@ -387,7 +387,7 @@
       var h = disp[de];
       if (h.dhcpCli && !portaIP(h) && h.dhcpEstado !== 'falhou') { (aguardaDhcp[de] = aguardaDhcp[de] || []).push({ de: de, para: para, base: base }); return; }
       var f = fluxo(base.fluxo);
-      var q = { id: ++idPacote, fluxo: base.fluxo, seq: base.seq || 0, tipo: base.tipo, tamanho: base.tamanho, origem: de, destino: para, l2src: null, l2dst: null, ttl: base.ttl || 64, trace: base.trace, tCriacao: agora, t0: base.t0 !== undefined ? base.t0 : agora, proto: base.proto || null, carga: base.carga || base.tamanho, retrans: !!base.retrans, flag: base.flag, jan: base.jan, sonda: base.sonda };
+      var q = { id: ++idPacote, fluxo: base.fluxo, seq: base.seq || 0, tipo: base.tipo, tamanho: base.tamanho, origem: de, destino: para, l2src: null, l2dst: null, ttl: base.ttl || 64, trace: base.trace, tCriacao: agora, t0: base.t0 !== undefined ? base.t0 : agora, proto: base.proto || null, carga: base.carga || base.tamanho, retrans: !!base.retrans, flag: base.flag, jan: base.jan, sack: base.sack, sonda: base.sonda };
       if (!base.semContar) { f.enviados++; if (f.primeiroEnvio === null) f.primeiroEnvio = agora; }
       var hp = portaIP(h), dst = ipDe(para);
       if (!hp) return descartar(q, h.portas.some(function (p) { return p.enlace; }) ? 'sem endereço IP' : 'porta sem cabo', null);
@@ -439,6 +439,15 @@
         l2src: q.l2src || (dir === 'tx' ? p.mac : (p.par ? p.par.mac : p.mac)), l2dst: q.l2dst || (dir === 'tx' ? (p.par ? p.par.mac : '') : p.mac),
         ipSrc: q.ipSrc || ipf(q.origem), ipDst: q.ipDst || (q.destino ? ipf(q.destino) : '255.255.255.255'), portaSrc: q.portaSrc, portaDst: q.portaDst, flag: q.flag, oferta: q.oferta, pedido: q.pedido, retrans: !!q.retrans });
     }
+    /* RED (Random Early Detection): descarta de forma aleatória, antes de a fila encher, conforme a fila média. */
+    var redCfg = projeto.red || {}, red = { ativo: !!redCfg.ativo, min: Math.max(1, +redCfg.minTh || 5), max: Math.max(2, +redCfg.maxTh || 15), maxP: +redCfg.maxP > 0 ? Math.min(1, +redCfg.maxP) : 0.1, peso: 0.2 };
+    if (red.max <= red.min) red.max = red.min + 1;
+    function redAceita(p) {
+      var n = p.fifo.length; p.redMedia = p.redMedia === undefined ? n : (1 - red.peso) * p.redMedia + red.peso * n;
+      if (p.redMedia < red.min) return true;
+      if (p.redMedia >= red.max) return false;
+      return rng() >= red.maxP * (p.redMedia - red.min) / (red.max - red.min);
+    }
     function enfileirar(p, q) {
       if (p.fisica) { q = clonar(q, { vlan: p.vlanSub, tamanho: q.tamanho + 4 }); p = p.fisica; }
       if (p.enlace && p.enlace.caido) return descartar(q, 'cabo caído', p);
@@ -446,6 +455,7 @@
       if (!p.enlace) return descartar(q, 'porta sem cabo', p);
       if (p.enlace.taxa <= 0) return descartar(q, 'cabo fora de alcance', p);
       if (p.fifo.length >= p.fila) return descartar(q, 'fila cheia', p);
+      if (red.ativo && !redAceita(p)) return descartar(q, 'RED (descarte antecipado)', p);
       p.fifo.push(q); ponto(p.serie, agora, p.fifo.length);
       if (p.fifo.length > p.st.filaMax) p.st.filaMax = p.fifo.length;
       log('enfileirou', { pacote: q.id, fluxo: q.fluxo, onde: p.chave, fila: p.fifo.length });
@@ -697,7 +707,7 @@
     }
     function enviarV6(de, para, base) {
       var h = disp[de], f = fluxo(base.fluxo), hp = h.portas.filter(function (x) { return x.enlace && x.ip6; })[0], dp = disp[para].portas.filter(function (x) { return x.enlace && x.ip6; })[0];
-      var q = { id: ++idPacote, fluxo: base.fluxo, seq: base.seq || 0, tipo: base.tipo, v6: true, tamanho: base.tamanho + 20, origem: de, destino: para, l2src: null, l2dst: null, ttl: 64, tCriacao: agora, t0: base.t0 !== undefined ? base.t0 : agora, proto: base.proto || null, carga: base.carga || base.tamanho, retrans: !!base.retrans, flag: base.flag, jan: base.jan, sonda: base.sonda, ipSrc: hp.ip6, ipDst: dp.ip6 };
+      var q = { id: ++idPacote, fluxo: base.fluxo, seq: base.seq || 0, tipo: base.tipo, v6: true, tamanho: base.tamanho + 20, origem: de, destino: para, l2src: null, l2dst: null, ttl: 64, tCriacao: agora, t0: base.t0 !== undefined ? base.t0 : agora, proto: base.proto || null, carga: base.carga || base.tamanho, retrans: !!base.retrans, flag: base.flag, jan: base.jan, sack: base.sack, sonda: base.sonda, ipSrc: hp.ip6, ipDst: dp.ip6 };
       if (!base.semContar) { f.enviados++; if (f.primeiroEnvio === null) f.primeiroEnvio = agora; }
       var mesma = hp.rede6 === dp.rede6, prox = mesma ? dp.ip6 : hp.gw6;
       if (!prox) return descartar(q, 'sem gateway', hp);
@@ -716,7 +726,7 @@
       if (usaV6(de, para, base)) return enviarV6(de, para, base);
       if (ipModo) return enviarIP(de, para, base);
       var h = disp[de], rt = rotas[para], f = fluxo(base.fluxo);
-      var q = { id: ++idPacote, fluxo: base.fluxo, seq: base.seq || 0, tipo: base.tipo, tamanho: base.tamanho, origem: de, destino: para, l2src: null, l2dst: null, ttl: 64, tCriacao: agora, t0: base.t0 !== undefined ? base.t0 : agora, proto: base.proto || null, carga: base.carga || base.tamanho, retrans: !!base.retrans, flag: base.flag, jan: base.jan, sonda: base.sonda };
+      var q = { id: ++idPacote, fluxo: base.fluxo, seq: base.seq || 0, tipo: base.tipo, tamanho: base.tamanho, origem: de, destino: para, l2src: null, l2dst: null, ttl: 64, tCriacao: agora, t0: base.t0 !== undefined ? base.t0 : agora, proto: base.proto || null, carga: base.carga || base.tamanho, retrans: !!base.retrans, flag: base.flag, jan: base.jan, sack: base.sack, sonda: base.sonda };
       if (!base.semContar) { f.enviados++; if (f.primeiroEnvio === null) f.primeiroEnvio = agora; }
       var saida = h.portas.filter(function (p) { return p.enlace && seg[p.chave]; })[0];
       if (!saida || !rt) return descartar(q, saida ? 'sem rota' : 'porta sem cabo', saida || null);
@@ -760,19 +770,20 @@
           if (!s.esperando) { s.esperando = true; porta.espera.push(function () { s.esperando = false; tcpEnviar(s); }); }
           return;
         }
+        if (s.sackOn && s.sacado[s.prox]) { s.prox++; continue; }
         enviarSegmento(s, s.prox); s.prox++;
       }
       if (s.rwndAnun <= 0 && s.prox <= s.total && s.base === s.prox) sondar(s);
     }
     function tcpTimeout(s) {
       var f = fluxo(s.id);
-      perda(s, true); s.dup = 0; s.prox = s.base; s.rto = Math.min(s.rto * 2, 60); f.timeouts++;
+      perda(s, true); s.dup = 0; s.prox = s.base; s.rtxSack = {}; s.rto = Math.min(s.rto * 2, 60); f.timeouts++;
       ponto(f.serieCwnd, agora, s.cwnd); ponto(f.serieSsthresh, agora, Math.min(s.ssthresh, 1e6)); log('timeout', { fluxo: s.id, base: s.base });
       armar(s); tcpEnviar(s);
     }
     function tcpAck(q, f) {
       var s = tcps[q.fluxo]; if (!s || s.fim !== null) return;
-      var ack = q.seq; atualizarJanela(s, q, f);
+      var ack = q.seq; atualizarJanela(s, q, f); if (s.sackOn) sackAnotar(s, q);
       if (ack > s.base) {
         var amostra = ack - 1;
         if (!s.retrans[amostra] && s.envio[amostra] !== undefined) {
@@ -780,7 +791,7 @@
           if (s.srtt === null) { s.srtt = rtt; s.rttvar = rtt / 2; } else { s.rttvar = 0.75 * s.rttvar + 0.25 * Math.abs(s.srtt - rtt); s.srtt = 0.875 * s.srtt + 0.125 * rtt; }
           s.rto = Math.max(s.rtoMin, s.srtt + 4 * s.rttvar);
         }
-        for (var i = s.base; i < ack; i++) { delete s.envio[i]; delete s.retrans[i]; crescer(s); }
+        for (var i = s.base; i < ack; i++) { delete s.envio[i]; delete s.retrans[i]; delete s.sacado[i]; delete s.rtxSack[i]; crescer(s); }
         s.base = ack; s.dup = 0; if (s.prox < s.base) s.prox = s.base;
         ponto(f.serieCwnd, agora, s.cwnd); if (s.ssthresh < 1e6) ponto(f.serieSsthresh, agora, s.ssthresh);
         if (s.base > s.total) { s.fim = agora; f.concluidoEm = agora; s.tok++; log('arquivo-concluido', { fluxo: s.id }); if (s.fechar) tcpFechar(s); return; }
@@ -790,9 +801,19 @@
         if (s.dup === 3) {
           perda(s, false); ponto(f.serieCwnd, agora, s.cwnd); ponto(f.serieSsthresh, agora, Math.min(s.ssthresh, 1e6));
           log('retransmissao-rapida', { fluxo: s.id, seq: s.base });
-          enviarSegmento(s, s.base); armar(s);
-        }
+          if (s.sackOn) sackRecuperar(s, f); else enviarSegmento(s, s.base);
+          armar(s);
+        } else if (s.dup > 3 && s.sackOn) sackRecuperar(s, f);
       }
+    }
+    /* SACK: o ACK informa blocos já recebidos acima do buraco; o emissor reenvia só os buracos. */
+    function sackAnotar(s, q) {
+      (q.sack || []).forEach(function (b) { for (var i = b[0]; i <= b[1]; i++) if (i > s.base) { s.sacado[i] = true; if (i > s.maxSack) s.maxSack = i; } });
+    }
+    function sackRecuperar(s, f) {
+      var n = 0;
+      for (var i = s.base; i < s.maxSack; i++) if (!s.sacado[i] && !s.rtxSack[i]) { s.rtxSack[i] = true; enviarSegmento(s, i); n++; }
+      if (n) log('sack-recupera', { fluxo: s.id, buracos: n, base: s.base });
     }
     function tcpDados(h, q, f) {
       var r = tcpr[q.fluxo]; if (!r) return;
@@ -809,7 +830,14 @@
     function janelaRx(r) { if (!(r.rwnd > 0)) return 1e6; return Math.max(0, r.rwnd - r.nao - Object.keys(r.buf).length); }
     function tcpResponder(h, q, r) {
       var j = janelaRx(r); r.anunciada = j; if (r.rwnd > 0) ponto(fluxo(q.fluxo).serieRwnd, agora, j);
-      enviar(h.id, q.origem, { fluxo: q.fluxo, tipo: 'ack', proto: 'tcp', seq: r.exp, tamanho: TAM_ACK, semContar: true, jan: j });
+      var ack = { fluxo: q.fluxo, tipo: 'ack', proto: 'tcp', seq: r.exp, tamanho: TAM_ACK, semContar: true, jan: j };
+      if (r.sack) { var blocos = sackBlocos(r); if (blocos.length) { ack.sack = blocos; ack.tamanho += 2 + 8 * blocos.length; } }
+      enviar(h.id, q.origem, ack);
+    }
+    function sackBlocos(r) {
+      var ks = Object.keys(r.buf).map(Number).sort(function (a, b) { return a - b; }), bl = [];
+      ks.forEach(function (k) { var u = bl[bl.length - 1]; if (u && k === u[1] + 1) u[1] = k; else bl.push([k, k]); });
+      return bl.slice(-3);
     }
     /* A aplicação do receptor lê o buffer no seu ritmo (segmentos por segundo). Sem limite de leitura, lê na hora. */
     function lerTcp(h, id, r) {
@@ -875,8 +903,8 @@
     function iniciarArquivo(e, id) {
       var f = fluxo(id), total = Math.max(1, Math.ceil(e.tamanho / MSS));
       var s = tcps[id] = { id: id, de: e.de, para: e.para, tamanho: e.tamanho, total: total, base: 1, prox: 1, max: 0, cwnd: e.cwndInicial || 10, ssthresh: 1e9, dup: 0,
-        srtt: null, rttvar: 0, rto: e.rtoInicial || 0.2, rtoMin: e.rtoMin || 0.01, tok: 0, timerAtivo: false, envio: {}, retrans: {}, janela: e.janela || 1000, fim: null, esperando: false, alg: e.algoritmo === 'cubic' ? 'cubic' : 'reno', epoca: null, wmax: 0, K: 0, rwndAnun: e.rwnd > 0 ? e.rwnd : 1e6, fechar: !!e.fechamento, estado: e.handshake ? 'syn' : 'dados', sondando: false };
-      tcpr[id] = { exp: 1, buf: {}, rwnd: e.rwnd > 0 ? e.rwnd : 0, leitura: e.leitura > 0 ? e.leitura : 0, nao: 0, lendo: false, ultJan: null };
+        srtt: null, rttvar: 0, rto: e.rtoInicial || 0.2, rtoMin: e.rtoMin || 0.01, tok: 0, timerAtivo: false, envio: {}, retrans: {}, janela: e.janela || 1000, fim: null, esperando: false, sackOn: !!e.sack, sacado: {}, rtxSack: {}, maxSack: 0, alg: e.algoritmo === 'cubic' ? 'cubic' : 'reno', epoca: null, wmax: 0, K: 0, rwndAnun: e.rwnd > 0 ? e.rwnd : 1e6, fechar: !!e.fechamento, estado: e.handshake ? 'syn' : 'dados', sondando: false };
+      tcpr[id] = { sack: !!e.sack, exp: 1, buf: {}, rwnd: e.rwnd > 0 ? e.rwnd : 0, leitura: e.leitura > 0 ? e.leitura : 0, nao: 0, lendo: false, ultJan: null };
       f.tcp = true; f.tamanhoArquivo = e.tamanho; f.segmentos = total; /* enviados conta segmentos novos; retransmissões à parte */
       f.primeiroEnvio = agora; ponto(f.serieCwnd, agora, s.cwnd);
       log('arquivo-inicio', { fluxo: id, bytes: e.tamanho, segmentos: total });
