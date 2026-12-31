@@ -141,7 +141,9 @@
         var A = pos[c.a[0]], B = pos[c.b[0]]; if (!A || !B) return;
         var pt = BC.estadoCabo.pontas(proj, c, simEstado); if (pt.a.estado === 'ok' && pt.b.estado === 'ok') return;
         var qa = BC.estadoCabo.posicaoPonta(A, B, 56), qb = BC.estadoCabo.posicaoPonta(B, A, 56);
-        if (pt.a.estado !== 'ok') BC.estadoCabo.marcador(mk, camada, qa.x, qa.y, pt.a.estado, pt.a.motivo); if (pt.b.estado !== 'ok') BC.estadoCabo.marcador(mk, camada, qb.x, qb.y, pt.b.estado, pt.b.motivo);
+        /* o disco com a cor do painel cobre o círculo verde que a vista Lógica desenhou por baixo */
+        if (pt.a.estado !== 'ok') { mk('circle', { cx: qa.x, cy: qa.y, r: 11, fill: 'var(--painel)' }, camada); BC.estadoCabo.marcador(mk, camada, qa.x, qa.y, pt.a.estado, pt.a.motivo); }
+        if (pt.b.estado !== 'ok') { mk('circle', { cx: qb.x, cy: qb.y, r: 11, fill: 'var(--painel)' }, camada); BC.estadoCabo.marcador(mk, camada, qb.x, qb.y, pt.b.estado, pt.b.motivo); }
       });
       fa.cabos.forEach(function (id) { var c = cabosPorId[id]; if (!c) return; var A = pos[c.a[0]], B = pos[c.b[0]], g = mk('g', {}, camada); mk('rect', { x: (A.x + B.x) / 2 - 38, y: (A.y + B.y) / 2 - 11, width: 76, height: 22, rx: 5, fill: 'var(--painel)', stroke: 'var(--destaque)', 'stroke-width': 2.5 }, g); var tx = mk('text', { x: (A.x + B.x) / 2, y: (A.y + B.y) / 2 + 5, 'text-anchor': 'middle', 'font-size': 12, 'font-weight': 700, fill: 'var(--texto)' }, g); tx.textContent = '✕ caído'; });
       fa.disp.forEach(function (id) { var P = pos[id]; if (!P) return; var g = mk('g', {}, camada); mk('rect', { x: P.x - 38, y: P.y - 44, width: 76, height: 20, rx: 5, fill: 'var(--painel)', stroke: 'var(--destaque)', 'stroke-width': 2.5 }, g); var tx = mk('text', { x: P.x, y: P.y - 29, 'text-anchor': 'middle', 'font-size': 12, 'font-weight': 700, fill: 'var(--texto)' }, g); tx.textContent = '✕ desligado'; });
@@ -369,7 +371,7 @@
       if (!ativo) return; ativo = false; tocando = false; limpar(); ui.hidden = true; ctx.corpo.classList.remove('com-tempo'); if (ctx.envios) ctx.envios.progresso(null); if (ctx.analise) { ctx.analise.fecharPacote(); ctx.analise.zerar(); } sim = null; prev = null;
     }
     function reiniciar() { if (!ativo) return; var t = alvo; proj = JSON.parse(JSON.stringify(modelo.projeto)); preparar(); criarSim(); iniciarPrevisao(); alvo = 0; }
-    return { tabelas: function (id) { return sim ? { t: sim.agora, fluxos: sim.tabelaFluxos(id), mac: sim.tabelaSwitch(id), arp: sim.tabelaARP(id), rotas: sim.tabelaRotas(id), nat: sim.tabelaNAT(id), dhcp: sim.tabelaDHCP(id) } : null; }, entrar: entrar, sair: sair, ativo: function () { return ativo; }, reiniciar: reiniciar, estado: function () { return { tela: tela, tFim: tFim, tocando: tocando, alvo: alvo }; },
+    return { estadoSim: function () { if (!ativo || !sim) return null; var fa = sim.falhasAtivas(), r = { caidos: {}, desligados: {} }; fa.cabos.forEach(function (id) { r.caidos[id] = true; }); fa.disp.forEach(function (id) { r.desligados[id] = true; }); return r; }, tabelas: function (id) { return sim ? { t: sim.agora, fluxos: sim.tabelaFluxos(id), mac: sim.tabelaSwitch(id), arp: sim.tabelaARP(id), rotas: sim.tabelaRotas(id), nat: sim.tabelaNAT(id), dhcp: sim.tabelaDHCP(id) } : null; }, entrar: entrar, sair: sair, ativo: function () { return ativo; }, reiniciar: reiniciar, estado: function () { return { tela: tela, tFim: tFim, tocando: tocando, alvo: alvo }; },
       _irPara: function (t) { alvo = t; }, _sim: function () { return sim; } };
   }
   BC.tempo = { criar: criar };

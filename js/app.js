@@ -71,8 +71,9 @@
 
   /* ---------- Painel do item e ferramentas ---------- */
   var envios = BC.envios.criar({ modelo: modelo, aviso: aviso, lateral: $('lateral'), corpo: document.querySelector('#painel-rodape .painel-corpo'),
+    estadoSim: function () { return typeof tempo !== 'undefined' && tempo && tempo.ativo() ? tempo.estadoSim() : null; },
     marcar: function (id) { desenho.definirOrigem(id); }, fecharForm: function () { pn.atualizar(); } });
-  var pn = BC.painel.criar($('lateral'), modelo, { desenho: desenho, aviso: aviso, tabelas: function (id) { return tempo.tabelas(id); }, permitido: function (t) { return !atividade || atividade.tipoPermitido(t); },
+  var pn = BC.painel.criar($('lateral'), modelo, { desenho: desenho, aviso: aviso, estadoSim: function () { return typeof tempo !== 'undefined' && tempo && tempo.ativo() ? tempo.estadoSim() : null; }, tabelas: function (id) { return tempo.tabelas(id); }, permitido: function (t) { return !atividade || atividade.tipoPermitido(t); },
     novoEnvio: function (id) { envios.formulario(null, { de: id }); }, editarEnvio: function (id) { envios.formulario(id); } });
   function ferramenta(f) {
     ferr = f; origemCabo = null; desenho.definirOrigem(null);
@@ -191,7 +192,7 @@
   var planta = BC.planta.criar({ modelo: modelo, area: area, corpo: document.querySelector('#painel-rodape .painel-corpo'), aviso: aviso });
   function vista(v) {
     var sim = v === 'tempo', pl = v === 'planta';
-    if (sim) { ferramenta('selecionar'); armar(null); fecharMenu(false); planta.sair(); tempo.entrar(); if (BC.paineis && BC.paineis.garantirRodape) BC.paineis.garantirRodape(); } else { tempo.sair(); if (pl) { ferramenta('selecionar'); armar(null); fecharMenu(false); planta.entrar(); } else planta.sair(); }
+    if (sim) { ferramenta('selecionar'); armar(null); fecharMenu(false); planta.sair(); tempo.entrar(); if (BC.paineis && BC.paineis.garantirRodape) BC.paineis.garantirRodape(); } else { tempo.sair(); if (pl) { ferramenta('selecionar'); armar(null); fecharMenu(false); planta.entrar(); if (BC.paineis && BC.paineis.garantirRodape) BC.paineis.garantirRodape(); } else planta.sair(); }
     $('v-logica').setAttribute('aria-selected', v === 'logica'); $('v-logica').classList.toggle('ativo', v === 'logica');
     $('v-planta').setAttribute('aria-selected', pl); $('v-planta').classList.toggle('ativo', pl);
     $('v-tempo').setAttribute('aria-selected', sim); $('v-tempo').classList.toggle('ativo', sim);

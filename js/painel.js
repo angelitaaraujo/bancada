@@ -17,7 +17,7 @@
 
     function descCabo(c, deQuem) {
       var outro = c.a[0] === deQuem ? c.b[0] : c.a[0], o = modelo.dispositivo(outro), r = modelo.taxaCabo(c);
-      var pt = BC.estadoCabo.pontas(modelo.projeto, c, null), meu = c.a[0] === deQuem ? pt.a.estado : pt.b.estado;
+      var pt = BC.estadoCabo.pontas(modelo.projeto, c, ctx.estadoSim ? ctx.estadoSim() : null), meu = c.a[0] === deQuem ? pt.a.estado : pt.b.estado;
       return (o ? o.nome : '?') + ' · ' + nomeCabo(c.tipo) + ' · ' + c.comprimento + ' m · ' + U.fmtTaxa(r.taxa) + ' · ' + BC.estadoCabo.texto(meu);
     }
 
@@ -190,7 +190,7 @@
         d.portas.forEach(function (pt) {
           var c = ligados[pt.id];
           h += '<li><label for="pn-nic-' + pt.id + '">Porta ' + (+pt.id.slice(1) + 1) + ' (placa)</label><select id="pn-nic-' + pt.id + '" data-porta="' + pt.id + '">' + opcoes(nicsCom(pt.nic), pt.nic) + '</select><label for="pn-nicm-' + pt.id + '">Porta ' + (+pt.id.slice(1) + 1) + ': ou outra taxa (Mb/s, até 10000)</label><input type="number" id="pn-nicm-' + pt.id + '" data-nicm="' + pt.id + '" min="0.001" step="any" placeholder="ex.: 0,5">' +
-            (c ? '<div class="cabo-info">' + glifo(BC.estadoCabo.pontas(modelo.projeto, c, null)[c.a[0] === d.id ? 'a' : 'b'].estado) + ' Cabo: ' + esc(descCabo(c, d.id)) + ' <button type="button" data-cabo="' + c.id + '" class="editar-cabo">Editar cabo</button></div>' : '<div class="cabo-info suave">Livre</div>') + '</li>';
+            (c ? '<div class="cabo-info">' + glifo(BC.estadoCabo.pontas(modelo.projeto, c, ctx.estadoSim ? ctx.estadoSim() : null)[c.a[0] === d.id ? 'a' : 'b'].estado) + ' Cabo: ' + esc(descCabo(c, d.id)) + ' <button type="button" data-cabo="' + c.id + '" class="editar-cabo">Editar cabo</button></div>' : '<div class="cabo-info suave">Livre</div>') + '</li>';
         });
         h += '</ul>' + (['roteador', 'switch', 'hub'].indexOf(t ? t.comportamento : '') >= 0 && d.tipo !== 'ap' ? '<div class="linha"><label for="pn-nport">Número de portas</label><input type="number" id="pn-nport" min="2" max="48" value="' + d.portas.length + '"><button type="button" id="pn-nport-ok">Aplicar</button></div>' : '');
         var livre = modelo.portaLivre(d.id), outros = p.dispositivos.filter(function (x) { return x.id !== d.id && modelo.portaLivre(x.id); });
@@ -375,7 +375,7 @@
         '<label for="pc-comp">Comprimento (m)</label><input type="number" id="pc-comp" min="1" max="4000000" value="' + c.comprimento + '">' +
         '<label for="pc-atr">Atraso extra do enlace (ms)</label><input type="number" id="pc-atr" min="0" max="5000" step="any" value="' + (+(c.atraso || 0) * 1000) + '"><p class="suave">Somado ao atraso de propagação do comprimento. Use para simular enlaces longos (por exemplo 200 ms).</p>' +
         '<dl><dt>Velocidade efetiva</dt><dd>' + U.fmtTaxa(r.taxa) + '</dd><dt>Quem limita</dt><dd>' + esc(r.limita) + '</dd></dl>';
-      var pt = BC.estadoCabo.pontas(modelo.projeto, c, null), est = BC.estadoCabo.estiloCabo(c.tipo);
+      var pt = BC.estadoCabo.pontas(modelo.projeto, c, ctx.estadoSim ? ctx.estadoSim() : null), est = BC.estadoCabo.estiloCabo(c.tipo);
       h += '<h3>Pontas</h3><ul class="pontas-lista"><li>' + glifo(pt.a.estado) + ' <strong>' + esc(a.nome) + '</strong>: ' + esc(BC.estadoCabo.texto(pt.a.estado)) + (pt.a.motivo ? '. ' + esc(pt.a.motivo) : '') + '</li><li>' + glifo(pt.b.estado) + ' <strong>' + esc(b.nome) + '</strong>: ' + esc(BC.estadoCabo.texto(pt.b.estado)) + (pt.b.motivo ? '. ' + esc(pt.b.motivo) : '') + '</li></ul><p class="suave">Linha: ' + esc(est.nome) + '.</p>';
       if (cat && c.comprimento > cat.alcance) h += '<p class="alerta">⚠ Passou do alcance de ' + cat.alcance + ' m deste cabo: a velocidade cai e há perda de pacotes.</p>';
       h += '<p class="suave">' + esc(cat ? cat.dica : '') + '</p>' + legendaCabos() + '<p><button type="button" id="pc-apagar">Apagar cabo</button></p>';

@@ -24,8 +24,9 @@
     var r = { cabo: c.id, a: { disp: c.a[0], estado: e, motivo: motivo }, b: { disp: c.b[0], estado: e, motivo: motivo } };
     if (sim.caidos && sim.caidos[c.id]) { r.a.estado = r.b.estado = 'caido'; r.a.motivo = r.b.motivo = 'Cabo derrubado pela simulação.'; }
     else if (e === 'ok') {
-      if (sim.desligados && sim.desligados[c.b[0]]) { r.a.estado = 'espera'; r.a.motivo = (db ? db.nome : 'O outro equipamento') + ' está desligado.'; }
-      if (sim.desligados && sim.desligados[c.a[0]]) { r.b.estado = 'espera'; r.b.motivo = (da ? da.nome : 'O outro equipamento') + ' está desligado.'; }
+      var offA = sim.desligados && sim.desligados[c.a[0]], offB = sim.desligados && sim.desligados[c.b[0]];
+      if (offB) { r.a.estado = 'espera'; r.a.motivo = (db ? db.nome : 'O outro equipamento') + ' está desligado.'; r.b.estado = 'espera'; r.b.motivo = (db ? db.nome : 'O equipamento') + ' está desligado.'; }
+      if (offA) { r.b.estado = 'espera'; r.b.motivo = (da ? da.nome : 'O outro equipamento') + ' está desligado.'; r.a.estado = 'espera'; r.a.motivo = (da ? da.nome : 'O equipamento') + ' está desligado.'; }
     }
     return r;
   }

@@ -103,7 +103,7 @@
     if (aberta && document.getElementById('painel-' + aberta).contains(document.activeElement)) { alternar(aberta, true); document.querySelector('#painel-' + aberta + ' .painel-topo button').focus(); }
   });
 
-  function aoMudarTela() { if (ESTREITA.matches) { st.cp = true; st.cl = true; st.cr = true; } else { try { var s = JSON.parse(localStorage.getItem(CHAVE) || '{}'); st.cp = !!s.cp; st.cl = !!s.cl; } catch (e) { st.cp = false; st.cl = false; } } aplicar(); }
+  function aoMudarTela() { if (ESTREITA.matches) { st.cp = true; st.cl = true; st.cr = true; } else { try { var s = JSON.parse(localStorage.getItem(CHAVE) || '{}'); st.cp = !!s.cp; st.cl = !!s.cl; st.cr = !!s.cr; } catch (e) { st.cp = false; st.cl = false; st.cr = false; } } aplicar(); }
   if (ESTREITA.addEventListener) ESTREITA.addEventListener('change', aoMudarTela);
   window.addEventListener('resize', aplicar);
   if (ESTREITA.matches) { st.cp = true; st.cl = true; st.cr = true; }

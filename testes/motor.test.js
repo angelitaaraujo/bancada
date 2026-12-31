@@ -666,7 +666,7 @@ t('Cabos: crossover só serve entre a mesma classe, o estado das pontas mostra o
   var pe = BC.estadoCabo.pontas(m.projeto, errado, null), pt = BC.estadoCabo.pontas(m.projeto, tronco, null);
   assert.strictEqual(pe.a.estado, 'erro'); assert.strictEqual(pe.b.estado, 'erro'); assert.strictEqual(pt.a.estado, 'ok');
   assert.strictEqual(m.taxaCabo(errado).taxa, 0); assert.strictEqual(m.taxaCabo(errado).limita, 'cabo errado');
-  var desl = BC.estadoCabo.pontas(m.projeto, bom, { desligados: { [b.id]: true } }); assert.strictEqual(desl.a.estado, 'espera', 'ponta do switch espera o PC desligado'); assert.strictEqual(desl.b.estado, 'ok');
+  var desl = BC.estadoCabo.pontas(m.projeto, bom, { desligados: { [b.id]: true } }); assert.strictEqual(desl.a.estado, 'espera', 'ponta do switch espera o PC desligado'); assert.strictEqual(desl.b.estado, 'espera', 'a ponta do próprio equipamento desligado também fica sem enlace');
   var caiu = BC.estadoCabo.pontas(m.projeto, bom, { caidos: { [bom.id]: true } }); assert.strictEqual(caiu.a.estado, 'caido'); assert.strictEqual(caiu.b.estado, 'caido');
   var longo = m.ligar(sw.id, m.adicionar('switch', 100, 300).id, 'coaxial', 300); assert.strictEqual(BC.estadoCabo.pontas(m.projeto, longo, null).a.estado, 'erro', 'coaxial acima de 185 m');
   assert.strictEqual(BC.estadoCabo.estiloCabo('cat5e-cruzado').traco, '10 6'); assert.strictEqual(BC.estadoCabo.estiloCabo('cat6').traco, ''); assert(BC.estadoCabo.estiloCabo('fibra-mono').vazada); assert(BC.estadoCabo.estiloCabo('coaxial').pontos);

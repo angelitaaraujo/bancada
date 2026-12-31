@@ -117,6 +117,7 @@ html[data-tema="contraste"] .area { background-image: none; }
   .topo:not(.menu-aberto) #menu-nav { display: none; }
   .topo #menu-nav { flex-wrap: wrap; flex-basis: 100%; order: 10; }
   .paleta:not(.colapsado) .painel-corpo, .lateral:not(.colapsado) .painel-corpo { width: min(320px, calc(100vw - 96px)); }
+  html, body { overflow-x: hidden; }
   /* Celular: cabeçalho e vistas compactos, ferramentas na base do desenho, laterais mais estreitas (sobra espaço para o painel central) */
   .topo { padding: .25rem .5rem; }
   .topo h1 { font-size: 1.05rem; } .topo h1 img { width: 26px; }
@@ -126,7 +127,8 @@ html[data-tema="contraste"] .area { background-image: none; }
   .area .ferramentas { top: auto; bottom: .4rem; left: .4rem; right: auto; max-width: calc(100% - .8rem); gap: .25rem; align-items: flex-end; }
   .area .ferramentas button, .area .ferramentas select { padding: .2rem .5rem; font-size: .88rem; }
   .area .zoom { top: .4rem; right: .4rem; gap: .2rem; }
-  .painel-topo button { font-size: .75rem; padding: .3rem .1rem; min-width: 0; max-width: 100%; }
+  .painel-topo button { font-size: .75rem; padding: .3rem .1rem; min-width: 44px; width: 100%; }
+  .painel.rodape.colapsado .painel-topo { justify-content: flex-start; } .painel.rodape.colapsado .painel-topo button { width: auto; min-width: 44px; padding: .3rem .6rem; } .painel.rodape.colapsado .painel-topo button .rot { writing-mode: horizontal-tb; }
 }
 .vistas { flex-wrap: wrap; }
 
