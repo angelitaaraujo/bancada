@@ -9,7 +9,7 @@
 
   function criar(ctx) {
     var modelo = ctx.modelo, desenho = ctx.desenho, U = BC.util, P = BC.prefs, area = ctx.area, corpo = ctx.corpo;
-    var bitsFio = false, ativo = false, proj = null, sim = null, prev = null, tFim = null, alvo = 0, tela = 0, tocando = false, escalaSel = 'auto', irAoFim = false, buscando = false;
+    var ultimaFalha = '', bitsFio = false, ativo = false, proj = null, sim = null, prev = null, tFim = null, alvo = 0, tela = 0, tocando = false, escalaSel = 'auto', irAoFim = false, buscando = false;
     var marcas = [], texto = [], ultimoQuadro = null, ultimaUI = 0, anunciar = false, idxFluxo = {}, nomes = {}, pos = {}, cabosPorPorta = {}, cabosPorId = {};
     var camada = desenho.camada, mk = desenho.mk;
 
@@ -135,7 +135,8 @@
         var rot = mk('text', { x: o.x + 9, y: o.y + 3, 'font-size': 10, fill: 'var(--texto)', stroke: 'var(--painel)', 'stroke-width': 3, 'paint-order': 'stroke' }, camada);
         rot.textContent = fila.length + (fila.length > max ? ' na fila' : '');
       });
-      var fa = sim.falhasAtivas();
+      var fa = sim.falhasAtivas(), chaveFalhas = fa.cabos.join(',') + '|' + fa.disp.join(',');
+      if (chaveFalhas !== ultimaFalha) { ultimaFalha = chaveFalhas; if (ctx.aoFalhas) setTimeout(ctx.aoFalhas, 0); }
       var simEstado = { caidos: {}, desligados: {} }; fa.cabos.forEach(function (id) { simEstado.caidos[id] = true; }); fa.disp.forEach(function (id) { simEstado.desligados[id] = true; });
       if (fa.cabos.length || fa.disp.length) (proj.cabos || []).forEach(function (c) {
         var A = pos[c.a[0]], B = pos[c.b[0]]; if (!A || !B) return;
