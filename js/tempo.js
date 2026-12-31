@@ -20,21 +20,26 @@
       '<button type="button" id="t-recomecar" title="Volta ao tempo zero">⏮ Recomeçar</button>' +
       '<button type="button" id="t-tocar" aria-pressed="false" title="Toca a animação (espaço)">▶ Tocar</button>' +
       '<button type="button" id="t-passo" title="Avança meio segundo de tela">⏭ Passo</button>' +
+      '<button type="button" id="t-mais-lento" title="Deixa a animação 10 vezes mais devagar">🐢 Mais devagar</button><button type="button" id="t-mais-rapido" title="Deixa a animação 10 vezes mais rápida">🐇 Mais rápido</button>' +
+      '</div>' +
+      '<details class="t-mais" id="t-mais"><summary>Mais controles</summary><div class="tempo-linha">' +
       '<button type="button" id="t-explica" title="Avança um acontecimento por vez (escuta do meio, colisão, aprendizado do switch…) e explica em texto">🔬 Próximo passo explicado</button>' +
       '<button type="button" id="t-evento" title="Pula para o próximo descarte, colisão, retransmissão ou fim de arquivo">⏩ Próximo evento interessante</button>' +
       '<button type="button" id="t-fim" title="Calcula e vai até o fim da simulação">⏭⏭ Ir ao fim</button>' +
-      '<button type="button" id="t-mais-lento" title="Deixa a animação 10 vezes mais devagar">🐢 Mais devagar</button><button type="button" id="t-mais-rapido" title="Deixa a animação 10 vezes mais rápida">🐇 Mais rápido</button>' +
       '<label for="t-vel">1 s na tela =</label><select id="t-vel" title="Quanto tempo de simulação passa a cada segundo da tela">' +
       VELOCIDADES.map(function (v) { return '<option value="' + v[0] + '">' + v[1] + (v[0] === 'auto' ? '' : ' de simulação') + '</option>'; }).join('') + '</select>' +
       '<button type="button" id="t-falhas" aria-expanded="false" aria-controls="fp-jan" title="Derruba cabos e equipamentos e exporta a captura para o Wireshark">⚡ Falhas e captura</button>' +
       '<button type="button" id="t-pacote" title="Pausa e abre um pacote que está no cabo: mostra as camadas (também dá para clicar no pacote)">🔍 Abrir um pacote</button>' +
       '<label class="chk"><input type="checkbox" id="t-bits"> Bits no fio</label>' +
-      '</div>' +
+
+      '</div></details>' +
       '<div class="tempo-linha"><label for="t-barra" class="so-leitor">Posição no tempo</label><input type="range" id="t-barra" min="0" max="1000" value="0" disabled aria-valuetext="0 s">' +
       '<output id="t-hora" aria-live="off">t = 0 s</output><span id="t-prog" class="suave"></span></div>' +
       '<div id="t-expl" class="expl" hidden><h3>Passo a passo</h3><p id="t-expl-atual" role="status" aria-live="polite"></p><details><summary>Passos anteriores</summary><ol id="t-expl-lista" class="registro"></ol></details></div>' +
       '<details id="t-registro"><summary>Registro de eventos (texto)</summary><label><input type="checkbox" id="t-voz"> Anunciar descartes, colisões e fim a leitores de tela</label><ol id="t-lista" class="registro" reversed></ol></details>';
     corpo.insertBefore(ui, corpo.firstChild);
+    /* No celular os controles principais ficam à vista e o resto fica recolhido, para sobrar espaço ao desenho */
+    try { $('t-mais').open = !(window.matchMedia && window.matchMedia('(max-width: 899px)').matches); } catch (e) {}
     function $(id) { return ui.querySelector('#' + id); }
 
     /* ---------- Pré-cálculo de nomes e posições ---------- */
@@ -275,7 +280,9 @@
     function criarSim() { sim = BC.motor.criar(proj, { limiteRegistro: 1, aoLog: aoLog }); marcas = []; texto = []; filaExp = []; histExp = []; if (ui) ui.querySelector('#t-expl').hidden = true; tela = 0; achado = null; }
     function escala() {
       if (escalaSel !== 'auto') return +escalaSel;
-      var tip = 1e-3; proj.cabos.forEach(function (c) { var r = ctx.modelo.taxaCabo(c); if (r.taxa > 0) tip = Math.min(tip, 1500 * 8 / r.taxa + c.comprimento / 2e8); });
+      /* Só pings: pacotes pequenos (~100 bytes); senão usa o pacote cheio de 1500 bytes */
+      var pb = proj.envios.length && proj.envios.every(function (e) { return e.tipo === 'ping'; }) ? 100 : 1500;
+      var tip = 1e-3; proj.cabos.forEach(function (c) { var r = ctx.modelo.taxaCabo(c); if (r.taxa > 0) tip = Math.min(tip, pb * 8 / r.taxa + c.comprimento / 2e8); });
       var aw = BC.wifi ? BC.wifi.associar(proj) : []; if (aw.length) tip = 1500 * 8 / Math.min.apply(null, aw.map(function (x) { return x.taxa; }));
       return Math.max(1e-9, tip / 1.5);
     }
@@ -298,7 +305,13 @@
       if (buscando) procurar();
       else if (irAoFim) { var parou = true; if (!sim.terminou) { var ok = velocidade(ORCAMENTO_MS); while (!sim.terminou && ok()) sim.fatia(4000); parou = sim.terminou; } if (parou) { irAoFim = false; $('t-prog').textContent = ''; alvo = tela = sim.ultimoEvento; tocando = false; aviso('Simulação concluída em ' + U.fmtTempo(sim.ultimoEvento)); } else { tela = sim.agora; $('t-prog').textContent = 'calculando… ' + U.fmtTempo(sim.agora); } }
       else {
-        if (tocando && !reduzir) { alvo += dt * escala(); if (tFim !== null && alvo > tFim) { alvo = tFim; } }
+        if (tocando && !reduzir) {
+          var esc = escala(); alvo += dt * esc;
+          /* Sem nada no cabo nem em fila: pula o tempo ocioso até logo antes do próximo evento (como o NAM faz com as pausas) */
+          var prx = sim.proximoEvento;
+          if (prx !== null && prx > alvo + esc * 0.6 && sim.ocioso && !marcas.some(function (m) { return alvo - m.t < esc * 2.5; })) alvo = prx - esc * 0.4;
+          if (tFim !== null && alvo > tFim) { alvo = tFim; }
+        }
         if (alvo < sim.agora - 1e-15) { criarSim(); }
         avancar(alvo, ORCAMENTO_MS);
         if (tocando && tFim !== null && sim.agora >= tFim) { tocando = false; atualizarBotoes(); aviso('Simulação concluída em ' + U.fmtTempo(tFim)); }
@@ -352,7 +365,7 @@
     $('t-barra').addEventListener('input', function (ev) { if (tFim === null) return; tocando = false; irAoFim = false; buscando = false; alvo = tFim * (+ev.target.value) / 1000; atualizarBotoes(); });
     $('t-voz').addEventListener('change', function (ev) { anunciar = ev.target.checked; });
     document.addEventListener('keydown', function (ev) {
-      if (!ativo || ev.key !== ' ' || /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(ev.target.tagName) || ev.target.closest && ev.target.closest('[data-id]')) return;
+      if (!ativo || ev.key !== ' ' || /^(INPUT|TEXTAREA|SELECT|BUTTON|SUMMARY)$/.test(ev.target.tagName) || ev.target.closest && ev.target.closest('[data-id]')) return;
       ev.preventDefault(); $('t-tocar').click();
     });
     $('t-bits').addEventListener('change', function (ev) { bitsFio = ev.target.checked; aviso(bitsFio ? 'Bits no fio: cada pacote aparece como uma barra do tamanho que ocupa no cabo' : 'Modo ponto'); });

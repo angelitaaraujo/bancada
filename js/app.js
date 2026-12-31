@@ -4,7 +4,10 @@
   var BC = window.BC, CHAVE = 'bancada-autosave';
   function el(tag, attrs, html) { var e = document.createElement(tag); for (var k in attrs) e.setAttribute(k, attrs[k]); if (html) e.innerHTML = html; return e; }
   function $(id) { return document.getElementById(id); }
-  function aviso(txt) { $('avisos').textContent = ''; setTimeout(function () { $('avisos').textContent = txt; }, 30); }
+  function aviso(txt) { $('avisos').textContent = ''; setTimeout(function () { $('avisos').textContent = txt; }, 30); if (typeof ferr !== 'undefined' && (ferr === 'envio' || ferr === 'cabo') && /^(Envio|Emissor|Preencha|Primeira ponta|Cabo|Ligação|Coloque)|é equipamento de rede/.test(txt)) dica(txt); }
+  /* Faixa visível com a instrução da ferramenta ativa (o #avisos fica só para leitor de tela) */
+  function tempo_ativo() { return typeof tempo !== 'undefined' && tempo && tempo.ativo && tempo.ativo(); }
+  function dica(txt) { var b = $('dica-ferr'); if (!b) return; var mudou = b.hidden === !!txt; b.hidden = !txt; if (mudou && typeof desenho !== 'undefined' && desenho && desenho.ajustar && !tempo_ativo()) setTimeout(function () { desenho.ajustar(); }, 0); $('dica-txt').textContent = txt || ''; }
   function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 
   /* ---------- Modelo (com recuperação do autosave) ---------- */
@@ -84,11 +87,13 @@
     $('f-selecionar').setAttribute('aria-pressed', f === 'selecionar'); $('f-cabo').setAttribute('aria-pressed', f === 'cabo'); $('f-envio').setAttribute('aria-pressed', f === 'envio');
     $('f-tipo-cabo').hidden = f !== 'cabo'; $('f-tipo-cabo-r').hidden = f !== 'cabo';
     area.classList.toggle('modo-cabo', f === 'cabo' || f === 'envio');
+    dica(f === 'envio' ? 'Envio: toque no EMISSOR.' : f === 'cabo' ? 'Cabo: toque no 1º e depois no 2º dispositivo.' : '');
     if (f === 'cabo') armar(null);
   }
   $('f-selecionar').addEventListener('click', function () { ferramenta('selecionar'); aviso('Ferramenta Selecionar'); });
+  $('dica-cancelar').addEventListener('click', function () { ferramenta('selecionar'); aviso('Ferramenta Selecionar'); $('f-selecionar').focus(); });
   $('f-cabo').addEventListener('click', function () { ferramenta(ferr === 'cabo' ? 'selecionar' : 'cabo'); if (ferr === 'cabo') aviso('Ferramenta Cabo: clique no primeiro dispositivo (primeira ponta) e depois no segundo (segunda ponta). Depois o cabo é solto. Esc cancela.'); });
-  $('f-envio').addEventListener('click', function () { ferramenta(ferr === 'envio' ? 'selecionar' : 'envio'); if (ferr === 'envio') aviso('Ferramenta Envio: clique no emissor e depois no receptor. Esc termina.'); });
+  $('f-envio').addEventListener('click', function () { ferramenta(ferr === 'envio' ? 'selecionar' : 'envio'); if (ferr === 'envio') aviso('Envio: toque no EMISSOR e depois no RECEPTOR. Esc termina.'); });
   function cliqueCabo(id) {
     if (ferr === 'envio') { envios.cliqueDisp(id); return; }
     var d = modelo.dispositivo(id);

@@ -179,8 +179,12 @@
       if (!p.length || !r.width) { z = 1; tx = 0; ty = 0; aplicar(); return; }
       var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
       p.forEach(function (d) { x0 = Math.min(x0, d.x - 50); y0 = Math.min(y0, d.y - 50); x1 = Math.max(x1, d.x + 50); y1 = Math.max(y1, d.y + 70); });
-      z = Math.max(0.3, Math.min(1.5, Math.min(r.width / (x1 - x0), r.height / (y1 - y0))));
-      tx = (r.width - (x1 - x0) * z) / 2 - x0 * z; ty = (r.height - (y1 - y0) * z) / 2 - y0 * z; aplicar();
+      /* Reserva espaço para a barra de ferramentas e o zoom, que flutuam sobre o desenho */
+      var mt = 56, mb = 8, fe = document.querySelector('.ferramentas');
+      if (fe && fe.offsetParent) { var fr = fe.getBoundingClientRect(); if (fr.top - r.top > r.height / 2) mb = Math.max(mb, r.bottom - fr.top + 8); else mt = Math.max(mt, fr.bottom - r.top + 8); }
+      var h = Math.max(60, r.height - mt - mb);
+      z = Math.max(0.3, Math.min(1.5, Math.min(r.width / (x1 - x0), h / (y1 - y0))));
+      tx = (r.width - (x1 - x0) * z) / 2 - x0 * z; ty = mt + (h - (y1 - y0) * z) / 2 - y0 * z; aplicar();
     }
 
     svg.addEventListener('keydown', function (ev) {
