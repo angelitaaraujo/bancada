@@ -79,7 +79,7 @@ main { flex: 1; display: grid; grid-template-columns: var(--lp, 200px) 10px minm
 .acess legend { font-weight: 600; padding: 0 .3rem; }
 .acess label { display: flex; align-items: center; gap: .5rem; min-height: 44px; }
 .acess input[type=radio], .acess input[type=checkbox] { width: 22px; height: 22px; }
-.acess input[type=range] { width: 100%; min-height: 44px; }
+.acess input[type=range], input[type=range] { width: 100%; min-height: 44px; }
 .acess .linha { display: flex; gap: .5rem; justify-content: space-between; }
 .amostras { display: flex; gap: .3rem; margin: .2rem 0 .4rem; }
 .amostras span { width: 22px; height: 22px; border: 2px solid var(--contorno-fluxo); display: inline-block; }

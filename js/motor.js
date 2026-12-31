@@ -25,7 +25,7 @@
       arp[d.id] = {};
       d.portas.forEach(function (p) {
         var port = { chave: d.id + '/' + p.id, dev: d.id, pid: p.id, nic: p.nic, fila: p.fila, fifo: [], ocupada: false, enlace: null, par: null, dom: null,
-          mac: t.comportamento === 'roteador' ? macRoteador(d.config.mac, disp[d.id].portas.length) : d.config.mac, v6: p.v6 || null, vlan: p.vlan || null, subsCfg: p.subs || null, ip: p.ip || null, prefixo: p.prefixo === undefined ? 24 : p.prefixo, tentativas: 0, serie: [[0, 0]], espera: [], st: { filaMax: 0, descartes: 0, colisoes: 0, enviados: 0 } };
+          mac: t.comportamento === 'roteador' ? macRoteador(d.config.mac, disp[d.id].portas.length) : d.config.mac, v6: p.v6 || null, vlan: p.vlan || null, subsCfg: p.subs || null, ip: p.ip || null, prefixo: p.prefixo === undefined ? 24 : p.prefixo, tentativas: 0, serie: [[0, 0]], espera: [], st: { filaMax: 0, descartes: 0, colisoes: 0, enviados: 0 }, wifi: !!p.wifi };
         portas[port.chave] = port; disp[d.id].portas.push(port);
       });
     });
@@ -40,6 +40,23 @@
       if (!pa || !pb) return;
       var e = { id: c.id, a: pa, b: pb, taxa: r.taxa, perdaErro: r.perdaErro, prop: c.comprimento / C().VELOCIDADE_SINAL, comprimento: c.comprimento };
       enlaces.push(e); pa.enlace = e; pb.enlace = e; pa.par = pb; pb.par = pa;
+    });
+
+    /* ---------- Wi-Fi (L31): associação por distância e meio compartilhado com CSMA/CA ---------- */
+    var Wf = BC.wifi, radios = {}, ar = [], rtsCts = !!(projeto.wifi && projeto.wifi.rtscts);
+    var W_SIFS = 16e-6, W_SLOT = 9e-6, W_DIFS = 34e-6, W_PRE = 20e-6, W_CWMIN = 15, W_CWMAX = 1023, W_TENT = 7, W_RTS = 20, W_CTS = 14, W_ACK = 14;
+    function radioDe(id) {
+      if (radios[id]) return radios[id];
+      var dm = projeto.dispositivos.filter(function (x) { return x.id === id; })[0];
+      return (radios[id] = { id: id, x: dm.x / Wf.PX_POR_M, y: dm.y / Wf.PX_POR_M, alc: Wf.alcance(dm), portas: [], nav: 0, ocupado: false, p: null, tok: 0, cw: W_CWMIN, bo: 0, tent: 0, rr: 0, vistos: {} });
+    }
+    if (Wf) Wf.associar(projeto).forEach(function (as, k) {
+      var ps = disp[as.sta] && disp[as.sta].portas.filter(function (x) { return x.wifi && !x.enlace; })[0]; if (!ps || !disp[as.ap]) return;
+      var pa = { chave: as.ap + '/r' + (k + 1), dev: as.ap, pid: 'r' + (k + 1), nic: as.taxa, fila: 64, fifo: [], ocupada: false, enlace: null, par: null, dom: null, mac: disp[as.ap].mac, v6: null, vlan: null, subsCfg: null, ip: null, prefixo: 24, tentativas: 0, serie: [[0, 0]], espera: [], st: { filaMax: 0, descartes: 0, colisoes: 0, enviados: 0 }, wifi: true };
+      portas[pa.chave] = pa; disp[as.ap].portas.push(pa); ps.nic = as.taxa;
+      var e = { id: 'wifi-' + as.sta + '-' + as.ap, a: ps, b: pa, taxa: as.taxa, perdaErro: 0, prop: as.dist / C().VELOCIDADE_SINAL, comprimento: as.dist, wifi: true };
+      enlaces.push(e); ps.enlace = e; pa.enlace = e; ps.par = pa; pa.par = ps;
+      radioDe(as.sta).portas.push(ps); radioDe(as.ap).portas.push(pa);
     });
 
     /* VLAN (L22): subinterfaces do roteador (router-on-a-stick) e portas access/trunk do switch. */
@@ -463,6 +480,7 @@
     }
     function iniciar(p) {
       p.ocupada = true;
+      if (p.enlace && p.enlace.wifi) { var rd0 = radios[p.dev]; if (rd0 && !rd0.ocupado) wifiProximo(rd0); return; }
       if (p.dom) return tentarHub(p);
       var q = p.fifo[0], e = p.enlace, dur = q.tamanho * 8 / e.taxa, t0 = agora, destino = p.par;
       var vid = ++idPacote + 'v'; voo[vid] = { id: q.id, fluxo: q.fluxo, tipo: q.tipo, tamanho: q.tamanho, enlace: e.id, de: p.chave, para: destino.chave, t0: t0, txDur: dur, prop: e.prop, seq: q.seq, proto: q.proto, retrans: !!q.retrans, origem: q.origem, destino: q.destino, ttl: q.ttl, v6: q.v6, vlan: q.vlan, encap: q.encap, interno: q.interno, carga: q.carga, ipSrc: q.ipSrc, ipDst: q.ipDst, arpOp: q.arpOp, l2src: q.l2src, l2dst: q.l2dst, dhcpOp: q.dhcpOp, oferta: q.oferta, pedido: q.pedido, portaSrc: q.portaSrc, portaDst: q.portaDst, flag: q.flag, natTraduzido: q.natTraduzido };
@@ -474,6 +492,90 @@
         if (e.perdaErro > 0 && rng() < e.perdaErro) return descartar(q, 'erro no cabo', p);
         receber(destino, q);
       });
+    }
+
+
+    /* Wi-Fi: CSMA/CA (escuta o ar, espera DIFS, sorteia o recuo, confirma com ACK) e RTS/CTS opcional. */
+    function ouve(r, tx) { return tx.rd !== r && Math.hypot(tx.rd.x - r.x, tx.rd.y - r.y) <= tx.rd.alc + 1e-9; }
+    function wifiOcupadoAte(rd) {
+      var t = rd.nav; ar.forEach(function (x) { if (x.fim > agora && (x.rd === rd || (ouve(rd, x) && x.ini <= agora - W_SLOT + 1e-12))) t = Math.max(t, x.fim); }); return t;
+    }
+    function wifiSobreposto(tx, r) {
+      return ar.some(function (t2) { return t2 !== tx && t2.ini < tx.fim - 1e-15 && t2.fim > tx.ini + 1e-15 && (t2.rd === r || ouve(r, t2)); });
+    }
+    function wifiProximo(rd) {
+      var n = rd.portas.length, achou = null;
+      for (var i = 0; i < n && !achou; i++) { var c = rd.portas[(rd.rr + i) % n]; if (c.fifo.length) { achou = c; rd.rr = (rd.rr + i + 1) % n; } }
+      if (!achou) { rd.ocupado = false; return; }
+      rd.ocupado = true; rd.p = achou; achou.ocupada = true; rd.tent = 0; rd.cw = W_CWMIN;
+      rd.bo = wifiOcupadoAte(rd) > agora + 1e-12 ? Math.floor(rng() * (rd.cw + 1)) : (rd.posBo > agora ? Math.ceil((rd.posBo - agora) / W_SLOT) : 0);
+      wifiEspera(rd);
+    }
+    function wifiEspera(rd) {
+      var b = wifiOcupadoAte(rd), tok = ++rd.tok;
+      if (b > agora + 1e-12) { log('espera-meio', { onde: rd.p.chave, pacote: rd.p.fifo[0].id, fluxo: rd.p.fifo[0].fluxo, ate: b, wifi: true }); agendar(b, function () { if (tok === rd.tok) wifiEspera(rd); }); return; }
+      agendar(agora + W_DIFS, function () { if (tok !== rd.tok) return; if (wifiOcupadoAte(rd) > agora + 1e-12) return wifiEspera(rd); wifiSlot(rd, tok); });
+    }
+    function wifiSlot(rd, tok) {
+      if (rd.bo <= 0) return wifiTx(rd);
+      rd.bo--;
+      agendar(agora + W_SLOT, function () { if (tok !== rd.tok) return; if (wifiOcupadoAte(rd) > agora + 1e-12) return wifiEspera(rd); wifiSlot(rd, tok); });
+    }
+    function wifiDur(bytes, taxa) { return W_PRE + bytes * 8 / taxa; }
+    function wifiAr(rd, rr, tipo, bytes, enlace, extra) {
+      var tx = { rd: rd, rr: rr, tipo: tipo, ini: agora, fim: agora + wifiDur(bytes, enlace.taxa), enlace: enlace, bytes: bytes, resolvido: false };
+      for (var k in extra) tx[k] = extra[k];
+      ar = ar.filter(function (x) { return x.fim > agora - 1e-3; }); ar.push(tx);
+      var pEmite = tx.pEmite, pRecebe = tx.pRecebe, q = tx.q, dur = tx.fim - tx.ini, vid = ++idPacote + 'v';
+      log('wifi-tx', { onde: pEmite.chave, tipo: tipo, dur: dur, pacote: q.id, fluxo: q.fluxo });
+      if (tipo === 'dados') { log('tx', { pacote: q.id, fluxo: q.fluxo, onde: pEmite.chave, dur: dur, wifi: true }); registrarCaptura(agora, pEmite, 'tx', q); voo[vid] = { id: q.id, fluxo: q.fluxo, tipo: q.tipo, tamanho: q.tamanho, enlace: enlace.id, de: pEmite.chave, para: pRecebe.chave, t0: agora, txDur: dur, prop: enlace.prop, seq: q.seq, proto: q.proto, retrans: !!q.retrans, origem: q.origem, destino: q.destino, ttl: q.ttl, carga: q.carga, l2src: q.l2src, l2dst: q.l2dst, arpOp: q.arpOp, flag: q.flag }; }
+      else voo[vid] = { id: ++idPacote, fluxo: q.fluxo, tipo: 'ack', tamanho: bytes, enlace: enlace.id, de: pEmite.chave, para: pRecebe.chave, t0: agora, txDur: dur, prop: enlace.prop, seq: 0, proto: 'wifi', flag: tipo, origem: pEmite.dev, destino: pRecebe.dev };
+      agendar(tx.fim + enlace.prop, function () { delete voo[vid]; });
+      agendar(tx.fim, function () { wifiFimAr(tx); });
+      return tx;
+    }
+    function wifiTx(rd) {
+      var p = rd.p, q = p.fifo[0]; if (!q) return wifiProximo(rd);
+      var e = p.enlace, rr = radios[p.par.dev], unicast = q.l2dst !== BROADCAST, base = { q: q, pEmite: p, pRecebe: p.par };
+      if (rtsCts && unicast) {
+        var nav = W_SIFS + wifiDur(W_CTS, e.taxa) + W_SIFS + wifiDur(q.tamanho, e.taxa) + W_SIFS + wifiDur(W_ACK, e.taxa);
+        base.nav = nav; wifiAr(rd, rr, 'rts', W_RTS, e, base);
+      } else wifiAr(rd, rr, 'dados', q.tamanho, e, base);
+    }
+    function wifiLimparNav(rd, ate) { if (ate > rd.nav) rd.nav = ate; }
+    function wifiFimAr(tx) {
+      var rd = tx.rd, rr = tx.rr, q = tx.q, e = tx.enlace, ok = !wifiSobreposto(tx, rr) && !(disp[rr.id] && disp[rr.id].desligado);
+      if (tx.tipo === 'rts' || tx.tipo === 'cts') Object.keys(radios).forEach(function (id) { var r = radios[id]; if (r !== rr && ouve(r, tx) && !wifiSobreposto(tx, r)) { wifiLimparNav(r, tx.fim + tx.nav); log('wifi-nav', { onde: r.portas[0] ? r.portas[0].chave : id, ate: tx.fim + tx.nav, tipo: tx.tipo }); } });
+      if (tx.tipo === 'dados') {
+        var unicast = q.l2dst !== BROADCAST;
+        if (!ok) { p0(rr).st.colisoes++; log('wifi-perdido', { pacote: q.id, fluxo: q.fluxo, onde: tx.pRecebe.chave, motivo: 'colisão no receptor' }); }
+        if (!unicast) { if (ok) receber(tx.pRecebe, clonar(q)); return wifiSucesso(rd, tx); }
+        if (ok) {
+          if (!rr.vistos[q.id]) { rr.vistos[q.id] = 1; receber(tx.pRecebe, clonar(q)); }
+          agendar(tx.fim + W_SIFS, function () { wifiAr(rr, rd, 'ack', W_ACK, e, { q: q, pEmite: tx.pRecebe, pRecebe: tx.pEmite, orig: tx }); });
+        }
+        agendar(tx.fim + W_SIFS + wifiDur(W_ACK, e.taxa) + 2 * W_SLOT, function () { if (!tx.resolvido) { tx.resolvido = true; wifiFalha(rd, 'sem ACK'); } });
+      } else if (tx.tipo === 'ack') {
+        if (ok && !tx.orig.resolvido) { tx.orig.resolvido = true; log('wifi-ack', { pacote: q.id, fluxo: q.fluxo, onde: tx.pRecebe.chave }); wifiSucesso(tx.orig.rd, tx.orig); }
+      } else if (tx.tipo === 'rts') {
+        if (ok) agendar(tx.fim + W_SIFS, function () { wifiAr(rr, rd, 'cts', W_CTS, e, { q: q, pEmite: tx.pRecebe, pRecebe: tx.pEmite, orig: tx, nav: tx.nav - W_SIFS - wifiDur(W_CTS, e.taxa) }); });
+        else log('wifi-perdido', { pacote: q.id, fluxo: q.fluxo, onde: tx.pRecebe.chave, motivo: 'RTS não chegou limpo' });
+        agendar(tx.fim + W_SIFS + wifiDur(W_CTS, e.taxa) + 2 * W_SLOT, function () { if (!tx.ctsOk && !tx.resolvido) { tx.resolvido = true; wifiFalha(rd, 'sem CTS'); } });
+      } else if (tx.tipo === 'cts') {
+        if (ok) { tx.orig.ctsOk = true; log('wifi-cts', { pacote: q.id, fluxo: q.fluxo, onde: tx.pRecebe.chave }); var o = tx.orig; agendar(tx.fim + W_SIFS, function () { wifiAr(o.rd, o.rr, 'dados', q.tamanho, e, { q: q, pEmite: o.pEmite, pRecebe: o.pRecebe }); }); }
+      }
+    }
+    function p0(r) { return r.portas[0]; }
+    function wifiSucesso(rd, tx) {
+      var p = rd.p; rd.tok++; rd.posBo = agora + Math.floor(rng() * (W_CWMIN + 1)) * W_SLOT; tirar(p); p.ocupada = false; p.st.enviados++; rd.ocupado = false; wifiProximo(rd);
+    }
+    function wifiFalha(rd, motivo) {
+      var p = rd.p, q = p.fifo[0]; rd.tent++; p.st.colisoes++;
+      log('wifi-timeout', { onde: p.chave, pacote: q.id, fluxo: q.fluxo, motivo: motivo, tentativa: rd.tent });
+      if (rd.tent > W_TENT) { descartar(q, 'excesso de retransmissões no Wi-Fi', p); rd.tok++; tirar(p); p.ocupada = false; rd.ocupado = false; return wifiProximo(rd); }
+      q.retrans = true; rd.cw = Math.min(2 * (rd.cw + 1) - 1, W_CWMAX); rd.bo = Math.floor(rng() * (rd.cw + 1));
+      log('recuo', { onde: p.chave, tentativa: rd.tent, espera: rd.bo * W_SLOT, wifi: true, cw: rd.cw });
+      wifiEspera(rd);
     }
 
     /* Hub: CSMA/CD 1-persistente com colisão, jam e recuo exponencial binário. */

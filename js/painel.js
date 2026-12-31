@@ -115,6 +115,24 @@
       h += '<fieldset><legend>Nova regra</legend><label for="pn-sr-pri">Prioridade (maior vence)</label><input type="number" id="pn-sr-pri" min="1" max="1000" value="100"><label for="pn-sr-dst">Destino final</label><select id="pn-sr-dst">' + op(hs, '') + '</select><label for="pn-sr-org">Origem</label><select id="pn-sr-org">' + op(hs, '') + '</select><label for="pn-sr-pro">Protocolo</label><select id="pn-sr-pro">' + op([['', 'qualquer'], ['tcp', 'TCP'], ['udp', 'UDP'], ['icmp', 'ICMP (ping)']], '') + '</select><label for="pn-sr-aco">Ação</label><select id="pn-sr-aco">' + op([['encaminhar', 'encaminhar pela porta…'], ['inundar', 'inundar'], ['descartar', 'descartar'], ['controlador', 'perguntar ao controlador']], 'encaminhar') + '</select><label for="pn-sr-por">Porta de saída</label><select id="pn-sr-por">' + op(pts, '') + '</select><p><button type="button" id="pn-sr-add">Adicionar regra</button></p></fieldset>';
       return h;
     }
+    var wifiDev = null;
+    function wifiAssoc(d, ap) {
+      var Wf = BC.wifi, as = Wf.associar(modelo.projeto).filter(function (x) { return x.sta === d.id || x.ap === d.id; }), nm = function (id) { var x = modelo.dispositivo(id); return x ? x.nome : '?'; };
+      return as.length ? '<ul>' + as.map(function (x) { return '<li>' + esc(nm(x.sta)) + ' ⇄ ' + esc(nm(x.ap)) + ': ' + x.dist.toFixed(1) + ' m, ' + BC.util.fmtTaxa(x.taxa) + '</li>'; }).join('') + '</ul>' : '<p class="suave">Nenhum aparelho associado. ' + (ap ? 'Ponha um aparelho com Wi-Fi dentro do círculo.' : 'Aproxime este aparelho de um ponto de acesso ou aumente o alcance.') + '</p>';
+    }
+    modelo.aoMudar(function (tipo) { var el = wifiDev && $('pn-wf-as'), d = el && modelo.dispositivo(wifiDev); if (el && d && (tipo === 'posicao' || tipo === 'dispositivos' || tipo === 'tudo')) el.innerHTML = wifiAssoc(d, d.tipo === 'ap'); });
+    function secaoWifi(d, t) {
+      var Wf = BC.wifi; if (!Wf || !t || (t.id !== 'ap' && t.comportamento !== 'host')) return '';
+      var ap = t.id === 'ap', cfg = (d.config && d.config.wifi) || {}, ativo = ap || cfg.ativo, h = '<h3>Wi-Fi (rede sem fio)</h3><p class="suave">Aparelhos sem fio dividem o mesmo ar. Antes de falar, cada um <strong>escuta</strong> o meio (CSMA/CA): se está livre, espera um tempo sorteado (recuo) e transmite; quem recebe responde com um <strong>ACK</strong>. Sem ACK, tenta de novo com recuo maior. Não dá para detectar colisão no ar, por isso o ACK. O alcance aparece como um círculo tracejado no desenho; arraste os aparelhos para ver a associação mudar.</p>';
+      if (!ap) h += '<label class="linha" for="pn-wf-on"><input type="checkbox" id="pn-wf-on"' + (cfg.ativo ? ' checked' : '') + '> Usar Wi-Fi neste aparelho</label>';
+      if (ativo) {
+        var al = Wf.alcance(d);
+        h += '<label for="pn-wf-alc">Alcance do sinal (metros)</label><div class="linha"><input type="range" id="pn-wf-alc" min="' + Wf.ALCANCE_MIN + '" max="' + Wf.ALCANCE_MAX + '" value="' + al + '" aria-describedby="pn-wf-alc-v"><output id="pn-wf-alc-v" for="pn-wf-alc">' + al + ' m</output></div><p class="suave">Escala do desenho: ' + Wf.PX_POR_M + ' pixels por metro. Perto do limite do alcance a taxa cai (54, 24 e 6 Mb/s).</p>';
+        wifiDev = d.id; h += '<h4>Associações</h4><div id="pn-wf-as" aria-live="polite">' + wifiAssoc(d, ap) + '</div>';
+      }
+      if (ap) h += '<label class="linha" for="pn-wf-rts"><input type="checkbox" id="pn-wf-rts"' + ((modelo.projeto.wifi && modelo.projeto.wifi.rtscts) ? ' checked' : '') + '> RTS/CTS (vale para a rede toda): o emissor pede a vez e o ponto de acesso avisa todo mundo para esperar. Resolve o terminal escondido.</label>';
+      return h;
+    }
     function secaoIP(d, t) {
       var comp = t ? t.comportamento : 'host', I = BC.ip;
       if (comp === 'hub' || comp === 'switch') return '<h3>Endereço IP</h3><p class="suave">' + esc(t.nome) + ' trabalha só na camada de enlace (ou abaixo): não tem endereço IP.</p>';
@@ -198,7 +216,7 @@
         h += '<div role="tabpanel" aria-labelledby="aba-config"><dl><dt>Tipo</dt><dd>' + esc(t ? t.nome : d.tipo) + '</dd><dt>Camadas em que atua</dt><dd>' + (t ? t.camadas.join(', ') : '') +
           '</dd><dt>Endereço MAC</dt><dd>' + esc(d.config.mac) + '</dd></dl><p>' + esc(t ? t.dica : '') + '</p><h3>Fila de saída por porta</h3><p class="suave">Quantos pacotes cabem esperando para sair. Fila pequena perde pacotes mais cedo.</p><ul class="portas">';
         d.portas.forEach(function (pt) { h += '<li><label for="pn-fila-' + pt.id + '">Porta ' + (+pt.id.slice(1) + 1) + ': pacotes na fila</label><input type="number" id="pn-fila-' + pt.id + '" data-porta="' + pt.id + '" min="1" max="1000" value="' + pt.fila + '"></li>'; });
-        h += '</ul>' + secaoVLAN(d, t) + secaoSDN(d, t) + secaoVPN(d, t) + secaoIP(d, t) + secaoServicos(d, t) + '</div>';
+        h += '</ul>' + secaoVLAN(d, t) + secaoSDN(d, t) + secaoVPN(d, t) + secaoWifi(d, t) + secaoIP(d, t) + secaoServicos(d, t) + '</div>';
       }
       corpo.innerHTML = h; ligarDispositivo(d);
     }
@@ -244,6 +262,9 @@
         itens.forEach(function (x) { var m = /^(\d{1,4})\s*:\s*([0-9.]+)\/(\d{1,2})$/.exec(x); if (!m || +m[1] < 1 || +m[1] > 4094 || !BC.ip.valido(m[2]) || +m[3] > 32) ruim = true; else subs.push({ vlan: +m[1], ip: m[2], prefixo: +m[3] }); });
         if (ruim) { ctx.aviso('Use o formato 10:192.168.10.1/24, separando as subinterfaces por vírgula'); return; }
         modelo.configurarPorta(d.id, inp.getAttribute('data-sub'), { subs: subs }); dispositivo(modelo.dispositivo(d.id)); ctx.aviso('Subinterfaces guardadas'); }); });
+      var wo = $('pn-wf-on'); if (wo) wo.addEventListener('change', function () { modelo.configurarDispositivo(d.id, { wifi: { ativo: wo.checked } }); dispositivo(modelo.dispositivo(d.id)); ctx.aviso(wo.checked ? 'Wi-Fi ligado' : 'Wi-Fi desligado'); });
+      var wa = $('pn-wf-alc'); if (wa) { wa.addEventListener('input', function () { $('pn-wf-alc-v').textContent = wa.value + ' m'; }); wa.addEventListener('change', function () { modelo.configurarDispositivo(d.id, { wifi: { alcance: +wa.value } }); dispositivo(modelo.dispositivo(d.id)); ctx.aviso('Alcance: ' + wa.value + ' metros'); var e = $('pn-wf-alc'); if (e) e.focus(); }); }
+      var wr = $('pn-wf-rts'); if (wr) wr.addEventListener('change', function () { modelo.definirWifi({ rtscts: wr.checked }); ctx.aviso(wr.checked ? 'RTS/CTS ligado' : 'RTS/CTS desligado'); });
       var sc = $('pn-sdn-c'); if (sc) { sc.addEventListener('change', function () { modelo.definirSdn({ controlador: sc.value }); ctx.aviso('Controlador: ' + sc.options[sc.selectedIndex].text); }); $('pn-sdn-l').addEventListener('change', function () { modelo.definirSdn({ latencia: Math.max(0.0001, (+$('pn-sdn-l').value || 5) / 1000) }); ctx.aviso('Atraso até o controlador guardado'); }); }
       var sa = $('pn-sr-add'); if (sa) sa.addEventListener('click', function () {
         var dd = modelo.dispositivo(d.id), regs = ((dd.config.sdn || {}).regras || []).slice(), acao = $('pn-sr-aco').value, por = $('pn-sr-por').value;

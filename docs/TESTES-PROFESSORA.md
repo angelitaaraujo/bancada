@@ -43,3 +43,8 @@ Esta lista não tem gabarito nem material de avaliação.
 
 ## Limites conhecidos
 IPv6 sem pcap, NAT nem DHCPv6; "IP automático" não conhece VLAN; VPN só entre dois roteadores com IP público fixo; traceroute só IPv4; roteamento sem áreas OSPF; BGP sem communities, route-map e agregação; SDN com um controlador lógico e sem timeout de regra; TCP SACK simplificado (sem DSACK; às vezes corta a janela duas vezes) e RED só em switches e roteadores.
+IPv6 sem pcap, NAT nem DHCPv6; "IP automático" não conhece VLAN; VPN só entre dois roteadores com IP público fixo; traceroute só IPv4; roteamento sem áreas OSPF; BGP sem communities, route-map e agregação; SDN com um controlador lógico e sem timeout de regra; TCP sem SACK, sem RED.
+
+## Sem fio e CSMA/CA (novo)
+- Exemplos 'Wi-Fi: CSMA/CA, ACK e alcance' e 'Wi-Fi: terminal escondido e RTS/CTS'. Selecione o ponto de acesso, mude o alcance e arraste notebooks. Use 'Próximo passo explicado' na vista Tempo.
+- Limites: sem interferência entre pontos de acesso, sem roaming nem segurança (cobertura real segue no UniFi Design Center).

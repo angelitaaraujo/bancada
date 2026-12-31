@@ -14,6 +14,7 @@ require('../js/materiais.js');
 require('../js/enderecamento.js');
 require('../js/roteamento.js');
 require('../js/bgp.js');
+require('../js/wifi.js');
 require('../js/modelo.js');
 require('../js/motor.js');
 require('../js/verificacoes.js');
@@ -589,4 +590,25 @@ t('SACK e RED opcionais: com e sem, o arquivo chega inteiro; SACK reenvia só os
   var red = gargalo({ cwndInicial: 2 }, true); assert.strictEqual(red.f.bytesEntregues, 3000000);
   assert((red.f.perdas['RED (descarte antecipado)'] || 0) > 0, 'RED descartou antes de encher'); assert(!(sem.f.perdas['RED (descarte antecipado)']), 'sem RED não descarta assim');
   var de = gargalo({ cwndInicial: 2, sack: true }, true); assert.strictEqual(de.f.bytesEntregues, 3000000); });
+function cenaWifi(rts, dxm, alc) { var m = novoM(), ap = m.adicionar('ap', 400, 0), a = m.adicionar('notebook', 400 - dxm * BC.wifi.PX_POR_M, 0), b = m.adicionar('notebook', 400 + dxm * BC.wifi.PX_POR_M, 0), sv = m.adicionar('servidor', 400, 100);
+  m.ligar(ap.id, sv.id, 'cat6', 5); m.configurarDispositivo(ap.id, { wifi: { alcance: alc || 30 } }); [a, b].forEach(function (x) { m.configurarDispositivo(x.id, { wifi: { ativo: true, alcance: alc || 30 } }); }); m.definirWifi({ rtscts: rts });
+  m.projeto.envios.push({ id: 'a', tipo: 'fluxo', de: a.id, para: sv.id, inicio: 0.01, taxa: 2e6, duracao: 1, transporte: 'udp' }, { id: 'b', tipo: 'fluxo', de: b.id, para: sv.id, inicio: 0.01, taxa: 2e6, duracao: 1, transporte: 'udp' }); return m; }
+function rodaWifi(m) { var ev = {}, sim = BC.motor.criar(m.projeto, { aoLog: function (e) { ev[e.ev] = (ev[e.ev] || 0) + 1; } }); sim.rodarAteFim(30); var f = sim.medicoes().fluxos; return { ev: ev, a: f.a, b: f.b }; }
+t('Wi-Fi: associação por distância, taxa cai com a distância e fora do alcance não há sinal', function () {
+  var m = cenaWifi(false, 10), as = BC.wifi.associar(m.projeto); assert.strictEqual(as.length, 2); assert.strictEqual(as[0].taxa, 54e6);
+  var longe = BC.wifi.associar(cenaWifi(false, 25).projeto); assert.strictEqual(longe[0].taxa, 6e6);
+  assert.strictEqual(BC.wifi.associar(cenaWifi(false, 40).projeto).length, 0, 'a 40 m ninguém alcança o AP de 30 m');
+  assert.strictEqual(BC.wifi.associar(cenaWifi(false, 40, 100).projeto).length, 2, 'alcance maior volta a associar'); });
+t('Wi-Fi: CSMA/CA entrega com ACK e o determinismo se mantém', function () {
+  var r1 = rodaWifi(cenaWifi(false, 10)), r2 = rodaWifi(cenaWifi(false, 10));
+  assert.strictEqual(r1.a.entregues, 250); assert.strictEqual(r1.b.entregues, 250); assert(r1.ev['wifi-ack'] >= 500, 'ACKs'); assert.strictEqual(JSON.stringify(r1.ev), JSON.stringify(r2.ev)); });
+t('Wi-Fi: terminal escondido perde quadros e RTS/CTS (NAV) recupera', function () {
+  var sem = rodaWifi(cenaWifi(false, 25)), com = rodaWifi(cenaWifi(true, 25));
+  var ent = function (r) { return r.a.entregues + r.b.entregues; };
+  assert(sem.ev['wifi-perdido'] > 100, 'colisões no receptor sem RTS/CTS'); assert(ent(com) > ent(sem), 'RTS/CTS entrega mais: ' + ent(com) + ' x ' + ent(sem)); assert(com.ev['wifi-nav'] > 0, 'NAV registrado'); });
+t('Wi-Fi: o ponto de acesso não transmite por cima de si mesmo, o ar é dividido com justiça e o IP automático enxerga o Wi-Fi', function () {
+  var m = cenaWifi(false, 10); m.projeto.envios = [{ id: 'p', tipo: 'ping', de: m.projeto.dispositivos[1].id, para: m.projeto.dispositivos[2].id, inicio: 0.01, repeticoes: 3, intervalo: 0.05 }];
+  var r = rodaWifi(m); assert.strictEqual(r.ev['wifi-perdido'] || 0, 0, 'ping entre duas estações sem colisão falsa');
+  var sat = cenaWifi(false, 10); sat.projeto.envios.forEach(function (e) { e.taxa = 30e6; e.duracao = 0.3; }); var rs = rodaWifi(sat); assert(rs.a.entregues > 0 && rs.b.entregues > 0, 'as duas estações entregam: ' + rs.a.entregues + ' e ' + rs.b.entregues);
+  var ip = cenaWifi(false, 10); BC.enderecos.automatico(ip.projeto); var ws = ip.projeto.dispositivos.filter(function (d) { return d.portas.some(function (x) { return x.wifi && x.ip; }); }); assert.strictEqual(ws.length, 2, 'os dois notebooks ganham IP na porta Wi-Fi'); });
 Promise.all(pend).then(function () { console.log(ok + ' testes passaram'); });

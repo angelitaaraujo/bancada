@@ -357,3 +357,9 @@ Painel **Acessibilidade** (botão fixo no cabeçalho, atalho Alt+A). Preferênci
 ## TCP opcional: SACK e RED (30/12/2026)
 - Envio de arquivo: `sack: true` (ACK leva `sack: [[ini,fim]...]`, até 3 blocos; o emissor reenvia só os buracos).
 - Projeto: `projeto.red = {ativo, minTh, maxTh, maxP}` (padrão desligado; 5, 15 e 0,1); vale para filas de switches e roteadores, não para a placa do host.
+## Rede sem fio e CSMA/CA (L31, 30/12/2026)
+- Dispositivo `ap` (ponto de acesso, comportamento switch). Host com `config.wifi = {ativo, alcance}` (metros, 5 a 100, padrão 30) ganha a porta `w1` (`wifi: true`). `projeto.wifi = {rtscts}`.
+- Escala fixa: 6 px = 1 m na vista Lógica (`BC.wifi.PX_POR_M`). A associação é derivada das posições em cada simulação (`BC.wifi.associar`): cada estação liga ao AP mais próximo dentro do alcance dos dois. Taxa por distância: até 40% do alcance 54 Mb/s, até 70% 24, depois 6.
+- Motor: cada associação vira um enlace virtual (`enlace.wifi`), com uma porta `rN` criada no AP; o AP é um switch. Meio compartilhado: escuta (DIFS 34 µs), recuo em intervalos de 9 µs com congelamento, quadro, ACK após SIFS (16 µs), janela de contenção 15 a 1023, até 7 retransmissões. Colisão é calculada no receptor (quem ouve dois sinais ao mesmo tempo perde o quadro), o que cria o terminal escondido. RTS/CTS opcional com NAV.
+- Eventos: `wifi-tx`, `wifi-ack`, `wifi-cts`, `wifi-nav`, `wifi-perdido`, `wifi-timeout` (e `espera-meio`/`recuo` com `wifi:true`).
+- Fora do escopo (segue no UniFi Design Center): projeto de cobertura real, canais e interferência entre células, paredes, roaming, segurança WPA, modo ad hoc.

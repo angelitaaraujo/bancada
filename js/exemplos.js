@@ -102,6 +102,20 @@
         m.configurarPorta(k2.a[0], k2.a[1], { nic: 10e6, fila: 10 }); m.configurarPorta(k2.b[0], k2.b[1], { nic: 10e6 });
         m.projeto.envios.push({ id: 'e1', tipo: 'arquivo', de: a.id, para: b.id, tamanho: 1500000, inicio: 0.1, transporte: 'tcp', handshake: true, fechamento: true, algoritmo: 'reno', rwnd: 6, leitura: 150 });
         return fim(m); } },
+    { id: 'wifi-csma-ca', nome: 'Wi-Fi: CSMA/CA, ACK e alcance do ponto de acesso', nivel: 'Técnico e Graduação',
+      descricao: 'Um ponto de acesso e dois notebooks perto dele mandam dados ao servidor ao mesmo tempo. Use "Próximo passo explicado": escuta do ar, espera de DIFS, recuo sorteado, quadro e ACK. Depois, no desenho, arraste um notebook para longe: a taxa cai (54, 24, 6 Mb/s) e, fora do círculo tracejado, ele perde o sinal.',
+      montar: function () {
+        var m = nova('Wi-Fi: CSMA/CA'), ap = m.adicionar('ap', 520, 220), a = m.adicionar('notebook', 440, 140), b = m.adicionar('notebook', 600, 140), sv = m.adicionar('servidor', 520, 420); a.nome = 'Notebook A'; b.nome = 'Notebook B'; sv.nome = 'Servidor';
+        m.ligar(ap.id, sv.id, 'cat6', 5); [a, b].forEach(function (x) { m.configurarDispositivo(x.id, { wifi: { ativo: true, alcance: 30 } }); });
+        m.projeto.envios.push({ id: 'e1', tipo: 'fluxo', de: a.id, para: sv.id, inicio: 0, taxa: 2e6, duracao: 0.2, transporte: 'udp' }, { id: 'e2', tipo: 'fluxo', de: b.id, para: sv.id, inicio: 0, taxa: 2e6, duracao: 0.2, transporte: 'udp' });
+        return fim(m); } },
+    { id: 'wifi-terminal-escondido', nome: 'Wi-Fi: terminal escondido e RTS/CTS', nivel: 'Graduação',
+      descricao: 'Dois notebooks em lados opostos do ponto de acesso: cada um alcança o AP, mas um não ouve o outro (cerca de 57 m entre eles, alcance de 30 m). Os quadros colidem no AP e há muitas retransmissões. Exercício: no ponto de acesso, ligue "RTS/CTS" e rode de novo. O CTS do AP faz o outro notebook esperar (NAV) e as entregas sobem. Compare com o CSMA/CD do hub: lá a colisão é detectada; no ar só o ACK avisa.',
+      montar: function () {
+        var m = nova('Wi-Fi: terminal escondido'), ap = m.adicionar('ap', 520, 220), a = m.adicionar('notebook', 350, 220), b = m.adicionar('notebook', 690, 220), sv = m.adicionar('servidor', 520, 420); a.nome = 'Notebook A'; b.nome = 'Notebook B'; sv.nome = 'Servidor';
+        m.ligar(ap.id, sv.id, 'cat6', 5); [a, b].forEach(function (x) { m.configurarDispositivo(x.id, { wifi: { ativo: true, alcance: 30 } }); });
+        m.projeto.envios.push({ id: 'e1', tipo: 'fluxo', de: a.id, para: sv.id, inicio: 0, taxa: 2e6, duracao: 0.5, transporte: 'udp' }, { id: 'e2', tipo: 'fluxo', de: b.id, para: sv.id, inicio: 0, taxa: 2e6, duracao: 0.5, transporte: 'udp' });
+        return fim(m); } },
     { id: 'sdn-tres-switches', nome: 'SDN: controlador, packet-in e regra que muda o caminho', nivel: 'Graduação',
       descricao: 'Três switches SDN em triângulo. O primeiro ping vai ao controlador (packet-in), que instala regras (flow-mod) pelo caminho mais curto: S1 → S3. Exercício: no S1, crie uma regra manual de prioridade 100 (destino = PC B, encaminhar pela porta que liga ao S2) e rode de novo: o caminho passa a ser S1 → S2 → S3, mesmo havendo um caminho mais curto. Veja a tabela de fluxos na aba Tabelas.',
       montar: function () {

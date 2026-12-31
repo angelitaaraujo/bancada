@@ -4,7 +4,7 @@
   var BC = window.BC;
   var ORCAMENTO_MS = 9, LIMITE_TREM = 40;
   var VELOCIDADES = [['auto', 'Automático'], [1e-6, '1 µs'], [1e-5, '10 µs'], [1e-4, '100 µs'], [1e-3, '1 ms'], [1e-2, '10 ms'], [1e-1, '100 ms'], [1, '1 s'], [10, '10 s'], [60, '1 min']];
-  var INTERESSANTES = { 'tcp-fase': 1, 'janela-zero': 1, 'janela-abriu': 1, 'tcp-falhou': 1, descarte: 1, colisao: 1, retransmissao: 1, 'retransmissao-rapida': 1, timeout: 1, 'arquivo-concluido': 1, 'sack-recupera': 1 };
+  var INTERESSANTES = { 'tcp-fase': 1, 'janela-zero': 1, 'janela-abriu': 1, 'tcp-falhou': 1, descarte: 1, colisao: 1, retransmissao: 1, 'retransmissao-rapida': 1, timeout: 1, 'arquivo-concluido': 1, 'sack-recupera': 1, 'wifi-perdido': 1, 'wifi-timeout': 1 };
   var NO_REGISTRO = { 'cabo-caiu': 1, 'cabo-voltou': 1, 'disp-caiu': 1, 'disp-voltou': 1, 'dhcp-discover': 1, 'dhcp-offer': 1, 'dhcp-request': 1, 'dhcp-ack': 1, 'dhcp-ok': 1, 'dhcp-falhou': 1, 'nat-nova': 1, 'nat-volta': 1, 'arp-pedido': 1, 'arp-resposta': 1, envio: 1, descarte: 1, colisao: 1, retransmissao: 1, 'retransmissao-rapida': 1, timeout: 1, 'arquivo-inicio': 1, 'arquivo-concluido': 1, pong: 1, aprendeu: 1, 'vpn-fecha': 1, 'vpn-abre': 1, 'ttl-expirou': 1, 'trace-salto': 1, 'trace-fim': 1, 'packet-in': 1, 'flow-mod': 1 };
 
   function criar(ctx) {
@@ -102,7 +102,7 @@
       var est = sim.estado(), grupos = {};
       est.emVoo.forEach(function (v) { (grupos[v.enlace + '|' + v.de] = grupos[v.enlace + '|' + v.de] || []).push(v); });
       Object.keys(grupos).forEach(function (k) {
-        var lista = grupos[k], v0 = lista[0], c = cabosPorId[v0.enlace]; if (!c) return;
+        var lista = grupos[k], v0 = lista[0], c = cabosPorId[v0.enlace]; if (!c && String(v0.enlace).indexOf('wifi-') !== 0) return;
         var de = pos[v0.de.split('/')[0]], para = pos[v0.para.split('/')[0]];
         var dx = para.x - de.x, dy = para.y - de.y, n = Math.hypot(dx, dy) || 1, sinal = v0.de < v0.para ? 1 : -1, off = { x: -dy / n * 6 * sinal, y: dx / n * 6 * sinal };
         var A = { x: de.x + off.x, y: de.y + off.y }, B = { x: para.x + off.x, y: para.y + off.y };
@@ -210,7 +210,7 @@
       if (passoExp && EXPLICA[e.ev]) filaExp.push(e);
     }
     var achado = null, filaExp = [], passoExp = false, histExp = [];
-    var EXPLICA = { 'sack-recupera': 1, 'tcp-fase': 1, 'janela-zero': 1, 'janela-abriu': 1, 'sonda-janela': 1, 'tcp-estabelecida': 1, 'tcp-fechada': 1, 'packet-in': 1, 'flow-mod': 1, 'packet-out': 1, 'sdn-acerto': 1, 'ttl-expirou': 1, 'trace-salto': 1, 'trace-fim': 1, 'vpn-fecha': 1, 'vpn-abre': 1, 'espera-meio': 1, tx: 1, colisao: 1, recuo: 1, aprendeu: 1, inundou: 1, encaminhou: 1, filtrado: 1, descarte: 1, entregue: 1, 'arp-pedido': 1, 'arp-resposta': 1, envio: 1 };
+    var EXPLICA = { 'sack-recupera': 1, 'wifi-tx': 1, 'wifi-ack': 1, 'wifi-cts': 1, 'wifi-nav': 1, 'wifi-perdido': 1, 'wifi-timeout': 1, 'tcp-fase': 1, 'janela-zero': 1, 'janela-abriu': 1, 'sonda-janela': 1, 'tcp-estabelecida': 1, 'tcp-fechada': 1, 'packet-in': 1, 'flow-mod': 1, 'packet-out': 1, 'sdn-acerto': 1, 'ttl-expirou': 1, 'trace-salto': 1, 'trace-fim': 1, 'vpn-fecha': 1, 'vpn-abre': 1, 'espera-meio': 1, tx: 1, colisao: 1, recuo: 1, aprendeu: 1, inundou: 1, encaminhou: 1, filtrado: 1, descarte: 1, entregue: 1, 'arp-pedido': 1, 'arp-resposta': 1, envio: 1 };
     function tabelaTexto(id) {
       var t = sim.tabelaSwitch(id) || {}, ks = Object.keys(t);
       return ks.length ? ks.map(function (k) { return k + ' → porta ' + (+String(t[k]).slice(1) + 1); }).join('; ') : 'vazia';
@@ -220,10 +220,16 @@
       var h = U.fmtTempo(e.t) + ' — ';
       switch (e.ev) {
         case 'envio': return h + 'ENVIAR: ' + nomes[e.de] + ' vai enviar um quadro para ' + nomes[e.para] + '. Ele monta o quadro e o coloca na fila da placa.';
+        case 'wifi-tx': return h + (e.tipo === 'rts' ? 'RTS: ' + nomePorta(e.onde) + ' pede a vez no ar (mensagem curta)' : e.tipo === 'cts' ? 'CTS: ' + nomePorta(e.onde) + ' libera o emissor e manda todos os outros esperarem' : e.tipo === 'ack' ? 'ACK: ' + nomePorta(e.onde) + ' confirma que recebeu o quadro' : nomePorta(e.onde) + ' transmite um quadro pelo ar');
+        case 'wifi-ack': return h + 'ACK recebido por ' + nomePorta(e.onde) + ': o quadro chegou';
+        case 'wifi-cts': return h + 'CTS recebido por ' + nomePorta(e.onde) + ': agora pode enviar os dados';
+        case 'wifi-nav': return h + 'NAV: ' + nomePorta(e.onde) + ' ouviu RTS/CTS e fica calado até ' + U.fmtTempo(e.ate);
+        case 'wifi-perdido': return h + 'quadro perdido em ' + nomePorta(e.onde) + ': ' + e.motivo;
+        case 'wifi-timeout': return h + nomePorta(e.onde) + ': ' + e.motivo + ' (tentativa ' + e.tentativa + ')';
         case 'espera-meio': return h + 'ESCUTAR ANTES DE FALAR (CSMA): ' + nomePorta(e.onde) + ' quer enviar, mas ouve que o meio está ocupado. Ele espera o fim da transmissão, em ' + U.fmtTempo(e.ate) + '.';
-        case 'tx': return h + (e.dominio ? 'O meio está livre: ' + nomePorta(e.onde) + ' começa a enviar. ' : nomePorta(e.onde) + ' começa a pôr o quadro no cabo. ') + 'Colocar todos os bits leva ' + U.fmtTempo(e.dur) + '.';
+        case 'tx': return h + (e.dominio ? 'O meio está livre: ' + nomePorta(e.onde) + ' começa a enviar. ' : e.wifi ? nomePorta(e.onde) + ' começa a transmitir o quadro pelo ar. ' : nomePorta(e.onde) + ' começa a pôr o quadro no cabo. ') + 'Colocar todos os bits leva ' + U.fmtTempo(e.dur) + '.';
         case 'colisao': return h + 'COLISÃO: ' + nomePorta(e.entre[0]) + ' e ' + nomePorta(e.entre[1]) + ' falaram ao mesmo tempo e os sinais se misturaram. Quem detecta a colisão manda um sinal de reforço (jam, ' + U.fmtTempo(e.jam) + ') para todos perceberem e para de enviar.';
-        case 'recuo': return h + 'RECUO: tentativa ' + e.tentativa + '. ' + nomePorta(e.onde) + ' sorteia quantos intervalos esperar, entre 0 e ' + (Math.pow(2, Math.min(e.tentativa, 10)) - 1) + ' (o limite dobra a cada colisão). Sorteou esperar ' + U.fmtTempo(e.espera) + ' antes de tentar de novo.';
+        case 'recuo': if (e.wifi) return h + 'RECUO (Wi-Fi): tentativa ' + e.tentativa + '. ' + nomePorta(e.onde) + ' sorteia entre 0 e ' + e.cw + ' intervalos de 9 µs (a janela dobra a cada falha: 15, 31, 63…). Sorteou esperar ' + U.fmtTempo(e.espera) + ', contando só enquanto o ar está livre.'; return h + 'RECUO: tentativa ' + e.tentativa + '. ' + nomePorta(e.onde) + ' sorteia quantos intervalos esperar, entre 0 e ' + (Math.pow(2, Math.min(e.tentativa, 10)) - 1) + ' (o limite dobra a cada colisão). Sorteou esperar ' + U.fmtTempo(e.espera) + ' antes de tentar de novo.';
         case 'chegada': return h + 'O quadro chegou em ' + nomePorta(e.onde) + '.';
         case 'aprendeu': return h + 'APRENDER: ' + nomes[e.onde] + ' (switch) olhou o MAC de ORIGEM ' + e.mac + ' e anotou: "está na porta ' + (+String(e.porta).slice(1) + 1) + '"' + (e.vlan ? ', dentro da VLAN ' + e.vlan : '') + '. Tabela agora: ' + tabelaTexto(e.onde) + '.';
         case 'inundou': return h + 'INUNDAR: ' + nomes[e.onde] + ' não conhece o MAC de DESTINO ' + e.mac + '. Para garantir, copia o quadro para ' + (e.vlan ? 'as portas da mesma VLAN (' + e.vlan + '), menos a de entrada; as outras VLANs nem recebem' : 'todas as portas, menos a de entrada') + '. Só o dono do MAC vai aceitar.';
@@ -259,6 +265,7 @@
     function escala() {
       if (escalaSel !== 'auto') return +escalaSel;
       var tip = 1e-3; proj.cabos.forEach(function (c) { var r = ctx.modelo.taxaCabo(c); if (r.taxa > 0) tip = Math.min(tip, 1500 * 8 / r.taxa + c.comprimento / 2e8); });
+      var aw = BC.wifi ? BC.wifi.associar(proj) : []; if (aw.length) tip = 1500 * 8 / Math.min.apply(null, aw.map(function (x) { return x.taxa; }));
       return Math.max(1e-9, tip / 1.5);
     }
     function iniciarPrevisao() {
