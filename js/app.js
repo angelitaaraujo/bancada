@@ -73,7 +73,8 @@
 
   /* ---------- Painel do item e ferramentas ---------- */
   var envios = BC.envios.criar({ modelo: modelo, aviso: aviso, lateral: $('lateral'), corpo: document.querySelector('#painel-rodape .painel-corpo'),
-    marcar: function (id) { desenho.definirOrigem(id); }, fecharForm: function () { pn.atualizar(); } });
+    abrirPainel: function () { setTimeout(function () { if (BC.paineis && BC.paineis.abrirLateral) BC.paineis.abrirLateral(); }, 350); },
+    marcar: function (id) { desenho.definirOrigem(id); }, fecharForm: function () { pn.atualizar(); if (BC.paineis && BC.paineis.recolherLateral) BC.paineis.recolherLateral(); } });
   var pn = BC.painel.criar($('lateral'), modelo, { desenho: desenho, aviso: aviso, estadoSim: function () { return typeof tempo !== 'undefined' && tempo && tempo.ativo() ? tempo.estadoSim() : null; }, tabelas: function (id) { return tempo.tabelas(id); }, permitido: function (t) { return !atividade || atividade.tipoPermitido(t); },
     novoEnvio: function (id) { envios.formulario(null, { de: id }); }, editarEnvio: function (id) { envios.formulario(id); } });
   function ferramenta(f) {

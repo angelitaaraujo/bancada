@@ -197,6 +197,7 @@
       else if (ev.key === 'Delete' || ev.key === 'Backspace') { ev.preventDefault(); modelo.remover(id); selecionar(null); if (cb.aoRemover) cb.aoRemover(d); }
     });
     svg.addEventListener('focusin', function (ev) {
+      if (ferr() === 'cabo' || ferr() === 'envio') return; /* no toque o foco chega depois do clique e trocaria o painel do envio pelo do dispositivo */
       var alvo = ev.target.closest && ev.target.closest('[data-id]');
       if (alvo && alvo.getAttribute('data-id') !== sel) {
         sel = alvo.getAttribute('data-id'); selCabo = null; gCabos.querySelectorAll('.cabo.sel').forEach(function (g) { g.classList.remove('sel'); }); gCabos.querySelectorAll('.cabo-sel-fundo').forEach(function (n) { n.remove(); });
