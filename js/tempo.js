@@ -35,6 +35,7 @@
       '</div></details>' +
       '<div class="tempo-linha"><label for="t-barra" class="so-leitor">Posição no tempo</label><input type="range" id="t-barra" min="0" max="1000" value="0" disabled aria-valuetext="0 s">' +
       '<output id="t-hora" aria-live="off">t = 0 s</output><span id="t-prog" class="suave"></span></div>' +
+      '<p class="suave t-legenda">Cada retângulo é um pacote: o comprimento cresce com os bytes e diminui com a taxa do cabo. A ida corre <strong>acima</strong> do cabo e o retorno (ACK, resposta) <strong>abaixo</strong>. Cada envio tem cor, padrão e número próprios.</p>' +
       '<div id="t-expl" class="expl" hidden><h3>Passo a passo</h3><p id="t-expl-atual" role="status" aria-live="polite"></p><details><summary>Passos anteriores</summary><ol id="t-expl-lista" class="registro"></ol></details></div>' +
       '<details id="t-registro"><summary>Registro de eventos (texto)</summary><label><input type="checkbox" id="t-voz"> Anunciar descartes, colisões e fim a leitores de tela</label><ol id="t-lista" class="registro" reversed></ol></details>';
     corpo.insertBefore(ui, corpo.firstChild);
@@ -98,6 +99,34 @@
       if (!ack) { var t = mk('text', { x: x, y: y + 3, 'text-anchor': 'middle', 'font-size': 8, 'font-weight': 700, fill: 'var(--contorno-fluxo)', stroke: 'var(--painel)', 'stroke-width': 2.2, 'paint-order': 'stroke' }, g); t.textContent = st.numero; }
       return g;
     }
+    /* Pacote como retângulo: comprimento cresce com o tempo que ele ocupa no enlace (bytes ÷ taxa), em escala
+       logarítmica e limitada, para nunca ficar grande nem pequeno demais. Ida corre acima do cabo e retorno abaixo. */
+    var LEN_MIN = 10, LEN_MAX = 40;
+    function comprimentoPx(v) {
+      var tx = v.txDur > 0 ? v.txDur : 1e-6;
+      return Math.max(LEN_MIN, Math.min(LEN_MAX, LEN_MIN + 9 * (Math.log(tx / 5e-7) / Math.LN10)));
+    }
+    function ehRetorno(v) { return v.tipo === 'ack' || v.tipo === 'pong'; }
+    function faixa(v, de, para) {
+      var dx = para.x - de.x, dy = para.y - de.y, n = Math.hypot(dx, dy) || 1, ny = dx / n * -1, nx = dy / n;
+      /* (nx, ny) é a normal "para cima" (y negativo); em cabo vertical, "para cima" vira "para a esquerda" */
+      if (Math.abs(ny) < 0.2) { if (nx > 0) { nx = -nx; ny = -ny; } } else if (ny > 0) { nx = -nx; ny = -ny; }
+      var m = ehRetorno(v) ? -8 : 8, o = { x: nx * m, y: ny * m };
+      return { A: { x: de.x + o.x, y: de.y + o.y }, B: { x: para.x + o.x, y: para.y + o.y }, ang: Math.atan2(dy, dx) * 180 / Math.PI };
+    }
+    function retangulo(v, x, y, ang) {
+      var st = estiloDe(v.fluxo), ret = ehRetorno(v), len = ret ? Math.max(LEN_MIN, comprimentoPx(v) * 0.8) : comprimentoPx(v), esp = ret ? 7 : 11, idx = idxFluxo[v.fluxo] || 0;
+      var g = mk('g', { 'data-voo': v.id, 'pointer-events': 'all', style: 'cursor:pointer' }, camada);
+      if (ctx.analise && ctx.analise.pacoteAberto() === v.id) mk('rect', { x: x - len / 2 - 5, y: y - esp / 2 - 5, width: len + 10, height: esp + 10, rx: 4, fill: 'none', stroke: 'var(--destaque)', 'stroke-width': 3, transform: 'rotate(' + ang.toFixed(1) + ' ' + x.toFixed(1) + ' ' + y.toFixed(1) + ')' }, g);
+      mk('circle', { cx: x, cy: y, r: Math.max(12, esp), fill: 'transparent' }, g);
+      var atr = ret ? { fill: 'var(--painel)', stroke: st.cor, 'stroke-width': 2.2 } : { fill: 'url(#pf-' + idx % 8 + ')', stroke: 'var(--contorno-fluxo)', 'stroke-width': 1.6 };
+      if (v.retrans) atr['stroke-dasharray'] = '3 2';
+      mk('rect', Object.assign({ x: x - len / 2, y: y - esp / 2, width: len, height: esp, rx: 2.5, transform: 'rotate(' + ang.toFixed(1) + ' ' + x.toFixed(1) + ' ' + y.toFixed(1) + ')' }, atr), g);
+      var arpv = v.tipo === 'arp' || v.tipo === 'dhcp' || v.tipo === 'pppoe';
+      var t = mk('text', { x: x, y: y + 3, 'text-anchor': 'middle', 'font-size': 8, 'font-weight': 700, fill: 'var(--contorno-fluxo)', stroke: 'var(--painel)', 'stroke-width': 2.2, 'paint-order': 'stroke' }, g);
+      t.textContent = arpv ? (v.tipo === 'dhcp' ? 'DHCP' : v.tipo === 'pppoe' ? 'PPPoE' : v.v6 ? 'NDP' : 'ARP') : (ret ? '' : st.numero);
+      return g;
+    }
     function posNaPorta(chave, dist, lado) {
       var c = cabosPorPorta[chave], d = chave.split('/')[0]; if (!c || !pos[d]) return pos[d] || null;
       var outro = c.a[0] === d ? c.b[0] : c.a[0], a = pos[d], b = pos[outro], dx = b.x - a.x, dy = b.y - a.y, n = Math.hypot(dx, dy) || 1;
@@ -110,8 +139,7 @@
       Object.keys(grupos).forEach(function (k) {
         var lista = grupos[k], v0 = lista[0], c = cabosPorId[v0.enlace]; if (!c && String(v0.enlace).indexOf('wifi-') !== 0) return;
         var de = pos[v0.de.split('/')[0]], para = pos[v0.para.split('/')[0]];
-        var dx = para.x - de.x, dy = para.y - de.y, n = Math.hypot(dx, dy) || 1, sinal = v0.de < v0.para ? 1 : -1, off = { x: -dy / n * 6 * sinal, y: dx / n * 6 * sinal };
-        var A = { x: de.x + off.x, y: de.y + off.y }, B = { x: para.x + off.x, y: para.y + off.y };
+        var fx = faixa(v0, de, para), A = fx.A, B = fx.B;
         if (lista.length > LIMITE_TREM) {
           var fr = lista.map(function (v) { return Math.max(0, Math.min(1, (tela - v.t0) / (v.txDur + v.prop))); }), f0 = Math.min.apply(null, fr), f1 = Math.max.apply(null, fr);
           var p0 = lerp(A, B, f0), p1 = lerp(A, B, f1), st = estiloDe(v0.fluxo);
@@ -128,7 +156,7 @@
           var tx = mk('text', { x: p1.x, y: p1.y - 8, 'text-anchor': 'middle', 'font-size': 9, 'font-weight': 700, fill: 'var(--texto)', stroke: 'var(--painel)', 'stroke-width': 2.4, 'paint-order': 'stroke' }, barra); tx.textContent = st.numero;
         });
         else lista.forEach(function (v) {
-          var f = Math.max(0, Math.min(1, (tela - v.t0) / (v.txDur + v.prop))), p = lerp(A, B, f); simbolo(v, p.x, p.y);
+          var fv = faixa(v, de, para), f = Math.max(0, Math.min(1, (tela - v.t0) / (v.txDur + v.prop))), p = lerp(fv.A, fv.B, f); retangulo(v, p.x, p.y, fv.ang);
         });
       });
       Object.keys(est.filas).forEach(function (k) {
