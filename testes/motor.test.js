@@ -611,4 +611,38 @@ t('Wi-Fi: o ponto de acesso não transmite por cima de si mesmo, o ar é dividid
   var r = rodaWifi(m); assert.strictEqual(r.ev['wifi-perdido'] || 0, 0, 'ping entre duas estações sem colisão falsa');
   var sat = cenaWifi(false, 10); sat.projeto.envios.forEach(function (e) { e.taxa = 30e6; e.duracao = 0.3; }); var rs = rodaWifi(sat); assert(rs.a.entregues > 0 && rs.b.entregues > 0, 'as duas estações entregam: ' + rs.a.entregues + ' e ' + rs.b.entregues);
   var ip = cenaWifi(false, 10); BC.enderecos.automatico(ip.projeto); var ws = ip.projeto.dispositivos.filter(function (d) { return d.portas.some(function (x) { return x.wifi && x.ip; }); }); assert.strictEqual(ws.length, 2, 'os dois notebooks ganham IP na porta Wi-Fi'); });
+function cenaSfq(disc) { var m = novoM(), a = m.adicionar('pc', 0, 0), b = m.adicionar('pc', 0, 0), sw = m.adicionar('switch', 0, 0), sv = m.adicionar('servidor', 0, 0);
+  m.ligar(a.id, sw.id, 'cat6', 10); m.ligar(b.id, sw.id, 'cat6', 10); var c3 = m.ligar(sw.id, sv.id, 'cat6', 10), k = m.projeto.cabos.filter(function (x) { return x.id === c3.id; })[0];
+  m.configurarPorta(k.a[0], k.a[1], { nic: 10e6, fila: 40, disc: disc }); m.configurarPorta(k.b[0], k.b[1], { nic: 10e6 });
+  m.projeto.envios.push({ id: 'pesado', tipo: 'fluxo', de: a.id, para: sv.id, inicio: 0, taxa: 12e6, duracao: 1, transporte: 'udp' }, { id: 'leve', tipo: 'fluxo', de: b.id, para: sv.id, inicio: 0, taxa: 0.5e6, duracao: 1, transporte: 'udp' }); return m; }
+t('SFQ: o fluxo leve não paga pela fila do fluxo pesado (FIFO paga)', function () {
+  var fifo = rodar(cenaSfq('fifo')).medicoes().fluxos, sfq = rodar(cenaSfq('sfq')).medicoes().fluxos;
+  assert(fifo.leve.atrasoMedio > 0.02, 'FIFO: atraso alto do fluxo leve ' + fifo.leve.atrasoMedio); assert(sfq.leve.atrasoMedio < fifo.leve.atrasoMedio / 4, 'SFQ: atraso baixo ' + sfq.leve.atrasoMedio);
+  assert.strictEqual(sfq.leve.entregues, sfq.leve.enviados, 'SFQ não perde o fluxo leve'); assert((sfq.pesado.perdas['SFQ: descartou do fluxo mais pesado'] || 0) + (sfq.pesado.perdas['fila cheia'] || 0) > 0, 'o pesado é quem perde'); });
+t('Ajustes: taxa abaixo de 10 Mb/s, atraso extra do cabo e mais de 4 portas no roteador', function () {
+  var m = novoM(), a = m.adicionar('pc', 0, 0), b = m.adicionar('pc', 0, 0), c = m.ligar(a.id, b.id, 'cat6', 10); m.configurarPorta(a.id, 'p0', { nic: 1e6 }); m.alterarCabo(c.id, { atraso: 200 });
+  m.projeto.envios.push({ id: 'e', tipo: 'pacote', de: a.id, para: b.id, inicio: 0, tamanho: 1000 }); var f = rodar(m).medicoes().fluxos.e; perto(f.atrasoMedio, 8000 / 1e6 + 10 / 2e8 + 0.2, 1e-9);
+  var r = m.adicionar('roteador', 0, 0); assert.strictEqual(r.portas.length, 4); assert.strictEqual(m.definirPortas(r.id, 8).portas, 8); assert.strictEqual(m.dispositivo(r.id).portas.length, 8); });
+t('Rotas: quando um cabo cai o IGP recalcula e o tráfego volta por outro caminho', function () {
+  var m = novoM(), a = m.adicionar('pc', 0, 0), b = m.adicionar('pc', 0, 0), r1 = m.adicionar('roteador', 0, 0), r2 = m.adicionar('roteador', 0, 0), r3 = m.adicionar('roteador', 0, 0);
+  m.ligar(a.id, r1.id, 'cat6', 10); m.ligar(r1.id, r2.id, 'cat6', 10); var direto = m.ligar(r2.id, b.id, 'cat6', 10); var viaR3a = m.ligar(r1.id, r3.id, 'cat6', 10); m.ligar(r3.id, r2.id, 'cat6', 10);
+  m.configurarPorta(a.id, 'p0', { ip: '10.0.1.10', prefixo: 24 }); m.configurarDispositivo(a.id, { gateway: '10.0.1.1' }); m.configurarPorta(b.id, 'p0', { ip: '10.0.4.10', prefixo: 24 }); m.configurarDispositivo(b.id, { gateway: '10.0.4.1' });
+  m.configurarPorta(r1.id, 'p0', { ip: '10.0.1.1', prefixo: 24 }); m.configurarPorta(r1.id, 'p1', { ip: '10.0.2.1', prefixo: 24 }); m.configurarPorta(r1.id, 'p2', { ip: '10.0.5.1', prefixo: 24 });
+  m.configurarPorta(r2.id, 'p0', { ip: '10.0.2.2', prefixo: 24 }); m.configurarPorta(r2.id, 'p1', { ip: '10.0.4.1', prefixo: 24 }); m.configurarPorta(r2.id, 'p2', { ip: '10.0.6.2', prefixo: 24 });
+  m.configurarPorta(r3.id, 'p0', { ip: '10.0.5.3', prefixo: 24 }); m.configurarPorta(r3.id, 'p1', { ip: '10.0.6.3', prefixo: 24 });
+  var rr12 = m.projeto.cabos.filter(function (x) { return (x.a[0] === r1.id && x.b[0] === r2.id); })[0];
+  m.projeto.envios.push({ id: 'f', tipo: 'fluxo', de: a.id, para: b.id, inicio: 0, taxa: 1e6, duracao: 3, transporte: 'udp' });
+  m.projeto.falhas = [{ t: 1, alvo: 'cabo', id: rr12.id, estado: 'cai' }];
+  var ev = {}, sim = BC.motor.criar(m.projeto, { aoLog: function (e) { ev[e.ev] = (ev[e.ev] || 0) + 1; } }); sim.rodarAteFim(30); var f = sim.medicoes().fluxos.f;
+  assert(ev['rotas-reconverge'] >= 1, 'houve reconvergência'); assert(f.entregues > f.enviados * 0.7, 'depois da reconvergência o tráfego volta pelo R3: ' + f.entregues + '/' + f.enviados); });
+t('Eventos em CSV: cabeçalho, uma linha por evento e campos extras em detalhes', function () {
+  var m = tcpRede({}, 20000), sim = BC.motor.criar(m.projeto, { limiteRegistro: 100000 }); sim.rodarAteFim(30); var linhas = BC.motor.csvEventos(sim.registro).split('\r\n');
+  assert.strictEqual(linhas[0], 'tempo (s);evento;onde;envio;pacote;detalhes'); assert.strictEqual(linhas.length, sim.registro.length + 1); assert(linhas.some(function (l) { return /;arquivo-concluido;/.test(l); })); });
+t('SFQ: três fluxos iguais dividem a porta sem que um fique de fora', function () {
+  var m = cenaSfq('sfq'), x = m.adicionar('pc', 0, 0); m.ligar(x.id, m.projeto.dispositivos[2].id, 'cat6', 10);
+  m.projeto.envios = ['a', 'b', 'c'].map(function (id, i) { return { id: id, tipo: 'fluxo', de: m.projeto.dispositivos[i === 0 ? 0 : i === 1 ? 1 : 4].id, para: m.projeto.dispositivos[3].id, inicio: 0, taxa: 12e6, duracao: 1, transporte: 'udp' }; });
+  var f = rodar(m).medicoes().fluxos, n = [f.a.entregues, f.b.entregues, f.c.entregues], mx = Math.max.apply(null, n), mn = Math.min.apply(null, n); assert(mn > mx * 0.8, 'divisão justa: ' + n.join('/')); });
+t('SFQ: quem estava sozinho na porta não perde a vez quando outro fluxo chega depois', function () {
+  var m = cenaSfq('sfq'); m.projeto.envios = [{ id: 'a', tipo: 'fluxo', de: m.projeto.dispositivos[1].id, para: m.projeto.dispositivos[3].id, inicio: 0, taxa: 2e6, duracao: 2, transporte: 'udp' }, { id: 'b', tipo: 'fluxo', de: m.projeto.dispositivos[0].id, para: m.projeto.dispositivos[3].id, inicio: 0.5, taxa: 12e6, duracao: 1, transporte: 'udp' }];
+  var f = rodar(m).medicoes().fluxos.a; assert.strictEqual(f.entregues, f.enviados, 'A entrega tudo: ' + f.entregues + '/' + f.enviados); assert(f.atrasoMax < 0.02, 'atraso máximo baixo: ' + f.atrasoMax); });
 Promise.all(pend).then(function () { console.log(ok + ' testes passaram'); });

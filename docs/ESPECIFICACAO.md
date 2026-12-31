@@ -363,3 +363,8 @@ Painel **Acessibilidade** (botão fixo no cabeçalho, atalho Alt+A). Preferênci
 - Motor: cada associação vira um enlace virtual (`enlace.wifi`), com uma porta `rN` criada no AP; o AP é um switch. Meio compartilhado: escuta (DIFS 34 µs), recuo em intervalos de 9 µs com congelamento, quadro, ACK após SIFS (16 µs), janela de contenção 15 a 1023, até 7 retransmissões. Colisão é calculada no receptor (quem ouve dois sinais ao mesmo tempo perde o quadro), o que cria o terminal escondido. RTS/CTS opcional com NAV.
 - Eventos: `wifi-tx`, `wifi-ack`, `wifi-cts`, `wifi-nav`, `wifi-perdido`, `wifi-timeout` (e `espera-meio`/`recuo` com `wifi:true`).
 - Fora do escopo (segue no UniFi Design Center): projeto de cobertura real, canais e interferência entre células, paredes, roaming, segurança WPA, modo ad hoc.
+## Ajustes de laboratório e fila SFQ (L32, 30/12/2026)
+- Placa da porta: de 100 kb/s a 10 Gb/s, mais um campo livre em Mb/s (`porta.nic` em b/s, mínimo 1 kb/s). Cabo: `cabo.atraso` (segundos, 0 a 5) somado ao atraso de propagação. Fluxo e rajadas: `tamanhoPacote` (64 a 65535 bytes). Roteador, switch e hub: `modelo.definirPortas(id, n)` (2 a 48; só tira portas livres do fim).
+- Rotas: ao cair ou voltar um cabo ou equipamento, as rotas automáticas (menos saltos e OSPF) são recalculadas 0,5 s depois (evento `rotas-reconverge`); BGP reconverge junto. O tráfego em voo usa as rotas antigas nesse intervalo.
+- Lista de eventos em CSV: `BC.motor.csvEventos(registro)` (botão nas Medições).
+- Fila SFQ: `porta.disc = 'fifo'|'sfq'`. 16 baldes por hash do envio, um pacote de cada balde por rodada; fila cheia descarta do balde mais pesado. Simplificações: conta pacotes (não bytes), sem perturbação do hash.

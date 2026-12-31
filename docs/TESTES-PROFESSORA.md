@@ -48,3 +48,5 @@ IPv6 sem pcap, NAT nem DHCPv6; "IP automático" não conhece VLAN; VPN só entre
 ## Sem fio e CSMA/CA (novo)
 - Exemplos 'Wi-Fi: CSMA/CA, ACK e alcance' e 'Wi-Fi: terminal escondido e RTS/CTS'. Selecione o ponto de acesso, mude o alcance e arraste notebooks. Use 'Próximo passo explicado' na vista Tempo.
 - Limites: sem interferência entre pontos de acesso, sem roaming nem segurança (cobertura real segue no UniFi Design Center).
+## Ajustes de laboratório e SFQ (novo)
+- Exemplos: estrela, barramento, anel (derrube o cabo R1-R2), malha, atraso do enlace, largura de banda e fila SFQ. Mude taxa da porta, atraso do cabo e ritmo/tamanho dos envios e compare nas Medições; baixe a lista de eventos em CSV.
