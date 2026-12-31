@@ -580,4 +580,13 @@ t('L29 TCP: Reno e CUBIC concluem, com ssthresh e cwnd registrados depois de uma
   ['reno', 'cubic'].forEach(function (alg) {
     var m = tcpRede({ algoritmo: alg, cwndInicial: 2 }, 3000000), c = m.projeto.cabos[1]; m.configurarPorta(c.a[0], c.a[1], { nic: 10e6, fila: 8 }); m.configurarPorta(c.b[0], c.b[1], { nic: 10e6 });
     var r = tcpRodar(m); assert.strictEqual(r.f.bytesEntregues, 3000000, alg); assert(r.f.serieCwnd.length > 5 && r.f.timeouts + r.ev.filter(function (e) { return e.ev === 'retransmissao-rapida'; }).length > 0, alg + ' sem perda'); assert(r.f.serieSsthresh.length > 0, alg); }); });
+t('SACK e RED opcionais: com e sem, o arquivo chega inteiro; SACK reenvia só os buracos; RED descarta antes da fila encher', function () {
+  function gargalo(op, red) { var m = tcpRede(op, 3000000), c = m.projeto.cabos[1]; m.configurarPorta(c.a[0], c.a[1], { nic: 10e6, fila: 12 }); m.configurarPorta(c.b[0], c.b[1], { nic: 10e6 }); if (red) m.definirRed({ ativo: true, minTh: 3, maxTh: 9, maxP: 0.2 }); return tcpRodar(m); }
+  var sem = gargalo({ cwndInicial: 2 }), com = gargalo({ cwndInicial: 2, sack: true });
+  assert.strictEqual(sem.f.bytesEntregues, 3000000); assert.strictEqual(com.f.bytesEntregues, 3000000);
+  assert(com.ev.some(function (e) { return e.ev === 'sack-recupera'; }), 'SACK recupera buracos'); assert(!sem.ev.some(function (e) { return e.ev === 'sack-recupera'; }), 'sem SACK não há evento');
+  assert(com.f.retransmissoes <= sem.f.retransmissoes, 'SACK não retransmite mais que o normal: ' + com.f.retransmissoes + ' x ' + sem.f.retransmissoes);
+  var red = gargalo({ cwndInicial: 2 }, true); assert.strictEqual(red.f.bytesEntregues, 3000000);
+  assert((red.f.perdas['RED (descarte antecipado)'] || 0) > 0, 'RED descartou antes de encher'); assert(!(sem.f.perdas['RED (descarte antecipado)']), 'sem RED não descarta assim');
+  var de = gargalo({ cwndInicial: 2, sack: true }, true); assert.strictEqual(de.f.bytesEntregues, 3000000); });
 Promise.all(pend).then(function () { console.log(ok + ' testes passaram'); });
