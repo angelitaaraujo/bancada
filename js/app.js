@@ -48,7 +48,7 @@
       else if (armado) { armar(null); aviso('Colocação cancelada'); }
       else if (ferr === 'cabo' || ferr === 'envio') { ferramenta('selecionar'); aviso('Ferramenta Selecionar'); }
     }
-    if (campo) return;
+    if (campo && !((ev.ctrlKey || ev.metaKey) && ev.target.tagName === 'SELECT')) return;
     if ((ev.ctrlKey || ev.metaKey) && (ev.key === 'z' || ev.key === 'Z')) { ev.preventDefault(); desfazer(); }
     if ((ev.ctrlKey || ev.metaKey) && (ev.key === 'y' || ev.key === 'Y')) { ev.preventDefault(); refazer(); }
   });
@@ -149,10 +149,10 @@
   /* Delete ou Backspace apaga o cabo selecionado (a ponta de cada dispositivo continua apagando o dispositivo, no foco dele). */
   document.addEventListener('keydown', function (ev) {
     if ((ev.key !== 'Delete' && ev.key !== 'Backspace') || /^(INPUT|TEXTAREA|SELECT)$/.test(ev.target.tagName) || ev.target.closest && ev.target.closest('[data-id]')) return;
-    var cid = desenho.selecionadoCabo(); if (!cid || bloqueado()) return; ev.preventDefault(); apagarCabo(cid);
+    var cid = desenho.selecionadoCabo(); if (!cid || planta.ativo() || bloqueado()) return; ev.preventDefault(); apagarCabo(cid);
   });
   $('b-apagar').addEventListener('click', function () {
-    if (bloqueado()) return;
+    if (bloqueado() || planta.ativo()) return;
     var cid = desenho.selecionadoCabo(); if (cid && modelo.cabo(cid)) { apagarCabo(cid); return; }
     var id = desenho.selecionado(); if (!id) { aviso('Selecione um dispositivo ou um cabo para apagar'); return; }
     var d = modelo.dispositivo(id); modelo.remover(id); desenho.selecionar(null); aviso(d.nome + ' apagado');

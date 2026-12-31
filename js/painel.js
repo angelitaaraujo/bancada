@@ -390,7 +390,7 @@
       $('pc-tipo').addEventListener('change', function (ev) { modelo.alterarCabo(c.id, { tipo: ev.target.value }); ctx.desenho.render(); cabo(modelo.cabo(c.id)); $('pc-tipo').focus(); ctx.aviso('Tipo de cabo alterado'); });
       ['a', 'b'].forEach(function (pt) {
         var sel = $('pc-p' + pt); sel.addEventListener('change', function () {
-          try { modelo.religarCabo(c.id, pt, sel.value); ctx.desenho.render(); ctx.aviso('Ponta ' + pt.toUpperCase() + ' ligada em ' + modelo.dispositivo(sel.value).nome + '; comprimento ' + modelo.cabo(c.id).comprimento + ' m'); }
+          try { var cf = modelo.cabo(c.id), antesFim = (pt === 'a' ? cf.a : cf.b)[0]; modelo.religarCabo(c.id, pt, sel.value); ctx.desenho.render(); if ((pt === 'a' ? modelo.cabo(c.id).a : modelo.cabo(c.id).b)[0] === antesFim && sel.value !== antesFim) { cabo(modelo.cabo(c.id)); return; } ctx.aviso('Ponta ' + pt.toUpperCase() + ' ligada em ' + modelo.dispositivo(sel.value).nome + '; comprimento ' + modelo.cabo(c.id).comprimento + ' m'); }
           catch (e) { ctx.aviso(e.message); }
           cabo(modelo.cabo(c.id)); $('pc-p' + pt).focus(); });
       });
