@@ -272,3 +272,7 @@ body:not(.escala-mapa) .cat-mapa { display: none; }
 .tela text.cabo-rotulo { font-size: calc(11px * var(--desenho)); }
 /* Área de toque do cabo (o atributo do SVG perde para ".tela line"): 22 px, 30 px no celular */
 .tela .cabo .acerto { stroke-width: 22px; } @media (max-width: 899px) { .tela .cabo .acerto { stroke-width: 30px; } }
+
+/* Botão Simular (play): sempre ativo, também dentro da vista Tempo */
+.ferramentas .destaque-play { background: var(--acento); color: var(--acento-texto); border-color: var(--acento); font-weight: 600; }
+.em-simulacao .ferramentas #f-simular { opacity: 1; pointer-events: auto; }

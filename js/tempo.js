@@ -23,6 +23,7 @@
       '<button type="button" id="t-explica" title="Avança um acontecimento por vez (escuta do meio, colisão, aprendizado do switch…) e explica em texto">🔬 Próximo passo explicado</button>' +
       '<button type="button" id="t-evento" title="Pula para o próximo descarte, colisão, retransmissão ou fim de arquivo">⏩ Próximo evento interessante</button>' +
       '<button type="button" id="t-fim" title="Calcula e vai até o fim da simulação">⏭⏭ Ir ao fim</button>' +
+      '<button type="button" id="t-mais-lento" title="Deixa a animação 10 vezes mais devagar">🐢 Mais devagar</button><button type="button" id="t-mais-rapido" title="Deixa a animação 10 vezes mais rápida">🐇 Mais rápido</button>' +
       '<label for="t-vel">1 s na tela =</label><select id="t-vel" title="Quanto tempo de simulação passa a cada segundo da tela">' +
       VELOCIDADES.map(function (v) { return '<option value="' + v[0] + '">' + v[1] + (v[0] === 'auto' ? '' : ' de simulação') + '</option>'; }).join('') + '</select>' +
       '<button type="button" id="t-falhas" aria-expanded="false" aria-controls="fp-jan" title="Derruba cabos e equipamentos e exporta a captura para o Wireshark">⚡ Falhas e captura</button>' +
@@ -339,6 +340,15 @@
     $('t-evento').addEventListener('click', function () { tocando = false; irAoFim = false; if (alvo < sim.agora) criarSim(); achado = null; buscando = true; atualizarBotoes(); });
     $('t-fim').addEventListener('click', function () { tocando = false; buscando = false; if (alvo < sim.agora) criarSim(); irAoFim = true; atualizarBotoes(); });
     $('t-vel').addEventListener('change', function (ev) { escalaSel = ev.target.value; aviso('Velocidade: 1 s na tela = ' + (escalaSel === 'auto' ? 'automático' : U.fmtTempo(+escalaSel))); });
+    /* Mais devagar/mais rápido: passa para a velocidade da lista que está 10 vezes abaixo ou acima da atual (também a partir do Automático). */
+    function mudarVelocidade(dir) {
+      var vals = VELOCIDADES.filter(function (v) { return v[0] !== 'auto'; }).map(function (v) { return v[0]; }), atual = escala(), melhor = vals[0], dist = Infinity;
+      vals.forEach(function (v) { var d = Math.abs(Math.log(v / atual)); if (d < dist) { dist = d; melhor = v; } });
+      var i = vals.indexOf(melhor) + dir; i = Math.max(0, Math.min(vals.length - 1, i));
+      escalaSel = String(vals[i]); $('t-vel').value = escalaSel; aviso('Velocidade: 1 s na tela = ' + U.fmtTempo(vals[i]));
+    }
+    $('t-mais-lento').addEventListener('click', function () { mudarVelocidade(-1); });
+    $('t-mais-rapido').addEventListener('click', function () { mudarVelocidade(1); });
     $('t-barra').addEventListener('input', function (ev) { if (tFim === null) return; tocando = false; irAoFim = false; buscando = false; alvo = tFim * (+ev.target.value) / 1000; atualizarBotoes(); });
     $('t-voz').addEventListener('change', function (ev) { anunciar = ev.target.checked; });
     document.addEventListener('keydown', function (ev) {

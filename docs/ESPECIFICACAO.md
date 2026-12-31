@@ -388,3 +388,10 @@ Painel **Acessibilidade** (botão fixo no cabeçalho, atalho Alt+A). Preferênci
 
 - O painel do cabo tem **✕** no canto e o botão **Fechar** ao lado de Apagar cabo (desmarcam o cabo e fecham a gaveta no celular). No celular, **tocar fora da gaveta aberta fecha a gaveta** (o toque segue para o desenho).
 - O rótulo do cabo traz só a velocidade (o tipo já aparece na linha e no painel), em fonte menor. No celular ele só aparece no cabo selecionado. A área de toque do cabo foi alargada (22 px, 30 px no celular), porque antes o toque contava com o rótulo.
+
+### Botão Simular e velocidade da animação (L36)
+
+- **▶ Simular** (barra de ferramentas, vista Lógica e Tempo): abre a vista Tempo, volta ao zero e toca. Só mexe depois do clique. Sem envios, avisa como criar um.
+- No formulário de envio, **▶ Adicionar e simular** cria (ou salva) o envio e já toca.
+- Na vista Tempo, **🐢 Mais devagar** e **🐇 Mais rápido** mudam a velocidade em passos de 10× (a partir do Automático também). A animação é a do motor: pacotes andando nos cabos, filas empilhadas nos equipamentos, descarte e "gargalo" marcados, como no NAM.
+- Limite: com cabos de 1 Gb/s o pacote dura microssegundos e o Automático toca devagar; para ver "trens" de pacotes use cabos ou placas de 1 a 10 Mb/s (como nos exemplos de NS2) ou aumente a velocidade.
