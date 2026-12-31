@@ -143,7 +143,7 @@ html[data-tema="contraste"] .area { background-image: none; }
 .aba[aria-selected="true"] { background: var(--acento); color: var(--acento-texto); border-color: var(--acento); }
 .lateral h3 { font-size: .95rem; margin: .8rem 0 .2rem; }
 .lateral select, .lateral input[type=number] { width: 100%; min-height: 44px; padding: .3rem; border: 1px solid var(--borda); border-radius: 6px; background: var(--painel); color: var(--texto); font: inherit; }
-.lateral .linha { display: flex; gap: .4rem; } .lateral .linha select { flex: 1; }
+.lateral .linha { display: flex; gap: .4rem; flex-wrap: wrap; } .lateral .linha select { flex: 1; }
 .lateral ul.portas { list-style: none; padding: 0; margin: 0; } .lateral ul.portas li { border-top: 1px solid var(--borda); padding: .3rem 0; }
 .lateral .cabo-info { font-size: .85rem; margin-top: .2rem; } .suave { color: var(--suave); }
 .alerta { border-left: 4px solid var(--destaque); padding-left: .5rem; }
@@ -272,3 +272,7 @@ body:not(.escala-mapa) .cat-mapa { display: none; }
 .tela text.cabo-rotulo { font-size: calc(11px * var(--desenho)); }
 /* Área de toque do cabo (o atributo do SVG perde para ".tela line"): 22 px, 30 px no celular */
 .tela .cabo .acerto { stroke-width: 22px; } @media (max-width: 899px) { .tela .cabo .acerto { stroke-width: 30px; } }
+
+/* Botão Simular (play): sempre ativo, também dentro da vista Tempo */
+button.destaque-play { background: var(--acento); color: var(--acento-texto); border-color: var(--acento); font-weight: 600; }
+.em-simulacao .ferramentas #f-simular { opacity: 1; pointer-events: auto; }

@@ -73,6 +73,7 @@
 
   /* ---------- Painel do item e ferramentas ---------- */
   var envios = BC.envios.criar({ modelo: modelo, aviso: aviso, lateral: $('lateral'), corpo: document.querySelector('#painel-rodape .painel-corpo'),
+    simular: function () { simularAgora(); },
     abrirPainel: function () { clearTimeout(tPainel); tPainel = setTimeout(function () { if (!document.getElementById('en-form')) return; if (BC.paineis && BC.paineis.abrirLateral) BC.paineis.abrirLateral(); var t = document.getElementById('en-tipo'); if (t) t.focus(); }, 350); },
     marcar: function (id) { desenho.definirOrigem(id); }, fecharForm: function () { clearTimeout(tPainel); pn.atualizar(); if (BC.paineis && BC.paineis.recolherLateral) BC.paineis.recolherLateral(); } });
   var pn = BC.painel.criar($('lateral'), modelo, { desenho: desenho, aviso: aviso, estadoSim: function () { return typeof tempo !== 'undefined' && tempo && tempo.ativo() ? tempo.estadoSim() : null; }, tabelas: function (id) { return tempo.tabelas(id); }, permitido: function (t) { return !atividade || atividade.tipoPermitido(t); },
@@ -213,6 +214,19 @@
     document.body.classList.toggle('em-simulacao', sim);
     envios.bloquear(sim); if (sim) envios.progresso({ med: { fluxos: {} }, t: 0, terminou: false });
   }
+  /* Botão Simular: vai para a vista Tempo, volta ao zero e toca. Só começa a mexer porque a pessoa apertou o botão. */
+  function simularAgora() {
+    if (!modelo.projeto.envios.length) { aviso('Ainda não há envios. Use a ferramenta Envio: clique no emissor e depois no receptor.'); return; }
+    if (!tempo.ativo()) vista('tempo'); else $('t-recomecar').click();
+    var b = $('t-tocar');
+    if (b && b.disabled) { /* Reduzir movimento ligado: nada anda sozinho; a pessoa avança com Passo */
+      aviso('Reduzir movimento está ligado, então a animação não toca sozinha. Use Passo ou Próximo evento interessante para ver os pacotes.'); var ps = $('t-passo'); if (ps) ps.focus(); return;
+    }
+    if (b && b.getAttribute('aria-pressed') !== 'true') b.click();
+    if (b) b.focus();
+    aviso('Simulando: veja os pacotes andando nos cabos. Para pausar, use o botão Pausar ou a barra de espaço.');
+  }
+  $('f-simular').addEventListener('click', simularAgora);
   function aplicarEscala() {
     var e = modelo.projeto.meta.escala || 'predio';
     document.body.classList.toggle('escala-predio', e === 'predio'); document.body.classList.toggle('escala-acesso', e !== 'predio'); document.body.classList.toggle('escala-mapa', e === 'mapa');

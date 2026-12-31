@@ -142,7 +142,7 @@
         '<label for="en-int2">Intervalo entre pings (s)</label><input type="number" id="en-int2" min="0.000001" step="any" value="' + (pre.intervalo || 1) + '"></div>' +
         '<label class="linha" for="en-v6"><input type="checkbox" id="en-v6"' + (pre.ipv6 ? ' checked' : '') + '> Usar IPv6 (precisa de prefixo /64 nos roteadores)</label>' +
         '<div data-so="traceroute"><label for="en-saltos">Máximo de saltos</label><input type="number" id="en-saltos" min="1" max="30" value="' + (pre.saltos || 12) + '"></div>' +
-        '<p class="alerta" id="en-erro" role="alert" hidden></p><div class="linha"><button type="submit" id="en-ok">' + (e ? 'Salvar alterações' : 'Adicionar envio') + '</button><button type="button" id="en-cancela">Cancelar</button></div></form>';
+        '<p class="alerta" id="en-erro" role="alert" hidden></p><div class="linha"><button type="submit" id="en-ok">' + (e ? 'Salvar alterações' : 'Adicionar envio') + '</button><button type="button" id="en-ok-play" class="destaque-play">▶ ' + (e ? 'Salvar e simular' : 'Adicionar e simular') + '</button><button type="button" id="en-cancela">Cancelar</button></div></form>';
       lateral.innerHTML = h; if (ctx.abrirPainel) ctx.abrirPainel(); /* no celular o formulário fica na gaveta da direita */
       function mostrar() {
         var t = $('en-tipo').value; lateral.querySelectorAll('[data-so]').forEach(function (d) { d.hidden = d.getAttribute('data-so').split(' ').indexOf(t) < 0; });
@@ -158,13 +158,14 @@
       }
       $('en-tipo').addEventListener('change', mostrar); $('en-tam').addEventListener('input', dica); $('en-tam-u').addEventListener('change', dica);
       $('en-cancela').addEventListener('click', fechar);
+      $('en-ok-play').addEventListener('click', function () { salvar(true); });
       $('en-form').addEventListener('submit', function (ev) { ev.preventDefault(); salvar(); });
       mostrar(); $('en-tipo').focus();
       ctx.aviso((e ? 'Editando o envio.' : 'Novo envio.') + ' Preencha e escolha Adicionar.');
     }
     function fechar() { editando = null; if (ctx.fecharForm) ctx.fecharForm(); var n = secao.querySelector('#en-novo'); if (n) n.focus(); }
     function erro(t) { var p = $('en-erro'); p.textContent = t; p.hidden = !t; if (t) ctx.aviso(t); }
-    function salvar() {
+    function salvar(simular) {
       var t = $('en-tipo').value, de = $('en-de').value, para = $('en-para').value, ini = +$('en-inicio').value, c = { tipo: t, de: de, para: para, inicio: ini };
       if (de === para) return erro('O emissor e o receptor precisam ser dispositivos diferentes.');
       if (!(ini >= 0)) return erro('O início precisa ser zero ou mais.');
@@ -177,7 +178,7 @@
       c.ipv6 = $('en-v6').checked;
       if (editando) { modelo.alterarEnvio(editando, c); ctx.aviso('Envio alterado'); }
       else { var n = modelo.adicionarEnvio(c); ctx.aviso('Envio ' + modelo.projeto.envios.length + ' criado: ' + nome(n.de) + ' para ' + nome(n.para)); }
-      fechar();
+      fechar(); if (simular === true && ctx.simular) ctx.simular();
     }
 
     /* ---------- Ferramenta Envio (envelope): clique no emissor, depois no receptor ---------- */

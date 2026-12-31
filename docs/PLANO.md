@@ -138,3 +138,4 @@ Práticas do técnico (quadro: https://claude.ai/artifact/X4GM26Nn4uausgs21BBf7T
 - 31/12/2026 L34 Remover e religar cabos (pergunta da professora): Delete e botão Apagar do topo apagam o cabo selecionado; painel do cabo ganhou Ponta A e Ponta B para religar sem apagar; no celular o painel abre ao tocar no cabo. Testes: 94.
 - 31/12/2026 L35 Painel do cabo: botão ✕ e Fechar, toque fora fecha a gaveta no celular, rótulo só com a velocidade (oculto no celular se o cabo não estiver selecionado), área de toque do cabo maior. Testes: 94.
 - 31/12/2026 L35b: no celular o formulário de Envio abre a gaveta da direita sozinho e fecha ao adicionar; o foco do toque não troca mais o painel do envio pelo do dispositivo (ferramentas Cabo e Envio).
+- 31/12/2026 L36 Botão ▶ Simular (Lógica e Tempo), ▶ Adicionar e simular no formulário de envio e botões Mais devagar/Mais rápido na vista Tempo (pedido da professora). Testes: 94.
