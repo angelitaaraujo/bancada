@@ -4,9 +4,10 @@
   var BC = window.BC, CHAVE = 'bancada-autosave';
   function el(tag, attrs, html) { var e = document.createElement(tag); for (var k in attrs) e.setAttribute(k, attrs[k]); if (html) e.innerHTML = html; return e; }
   function $(id) { return document.getElementById(id); }
-  function aviso(txt) { $('avisos').textContent = ''; setTimeout(function () { $('avisos').textContent = txt; }, 30); if (typeof ferr !== 'undefined' && (ferr === 'envio' || ferr === 'cabo')) dica(txt); }
+  function aviso(txt) { $('avisos').textContent = ''; setTimeout(function () { $('avisos').textContent = txt; }, 30); if (typeof ferr !== 'undefined' && (ferr === 'envio' || ferr === 'cabo') && /^(Envio|Emissor|Preencha|Primeira ponta|Cabo|Ligação|Coloque)/.test(txt)) dica(txt); }
   /* Faixa visível com a instrução da ferramenta ativa (o #avisos fica só para leitor de tela) */
-  function dica(txt) { var b = $('dica-ferr'); if (!b) return; b.hidden = !txt; $('dica-txt').textContent = txt || ''; }
+  function tempo_ativo() { return typeof tempo !== 'undefined' && tempo && tempo.ativo && tempo.ativo(); }
+  function dica(txt) { var b = $('dica-ferr'); if (!b) return; var mudou = b.hidden === !!txt; b.hidden = !txt; if (mudou && typeof desenho !== 'undefined' && desenho && desenho.ajustar && !tempo_ativo()) setTimeout(function () { desenho.ajustar(); }, 0); $('dica-txt').textContent = txt || ''; }
   function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 
   /* ---------- Modelo (com recuperação do autosave) ---------- */

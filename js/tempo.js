@@ -309,7 +309,7 @@
           var esc = escala(); alvo += dt * esc;
           /* Sem nada no cabo nem em fila: pula o tempo ocioso até logo antes do próximo evento (como o NAM faz com as pausas) */
           var prx = sim.proximoEvento;
-          if (prx !== null && prx > alvo + esc * 0.6 && sim.ocioso) alvo = prx - esc * 0.4;
+          if (prx !== null && prx > alvo + esc * 0.6 && sim.ocioso && !marcas.some(function (m) { return alvo - m.t < esc * 2.5; })) alvo = prx - esc * 0.4;
           if (tFim !== null && alvo > tFim) { alvo = tFim; }
         }
         if (alvo < sim.agora - 1e-15) { criarSim(); }
@@ -365,7 +365,7 @@
     $('t-barra').addEventListener('input', function (ev) { if (tFim === null) return; tocando = false; irAoFim = false; buscando = false; alvo = tFim * (+ev.target.value) / 1000; atualizarBotoes(); });
     $('t-voz').addEventListener('change', function (ev) { anunciar = ev.target.checked; });
     document.addEventListener('keydown', function (ev) {
-      if (!ativo || ev.key !== ' ' || /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(ev.target.tagName) || ev.target.closest && ev.target.closest('[data-id]')) return;
+      if (!ativo || ev.key !== ' ' || /^(INPUT|TEXTAREA|SELECT|BUTTON|SUMMARY)$/.test(ev.target.tagName) || ev.target.closest && ev.target.closest('[data-id]')) return;
       ev.preventDefault(); $('t-tocar').click();
     });
     $('t-bits').addEventListener('change', function (ev) { bitsFio = ev.target.checked; aviso(bitsFio ? 'Bits no fio: cada pacote aparece como uma barra do tamanho que ocupa no cabo' : 'Modo ponto'); });
