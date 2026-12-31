@@ -185,7 +185,7 @@
       lateral.innerHTML = '<h2>Pacote ' + v.id + '</h2><p><strong>' + (v.tipo === 'pppoe' ? 'PPPoE (' + v.dhcpOp + ')' : v.tipo === 'dhcp' ? 'DHCP (' + v.dhcpOp + ')' : v.tipo === 'arp' ? (v.v6 ? 'NDP' : 'ARP') + ' (' + (v.arpOp === 'pedido' ? 'pergunta' : 'resposta') + ') a pedido do envio ' + (i + 1) : 'Envio ' + (i + 1)) + '</strong> (' + st.forma + ', ' + st.padrao + ')' + (v.retrans ? ' — reenviado' : '') + '. Camadas de cima para baixo, como o pacote é montado:</p><ol class="camadas envelope">' +
         camadas.map(function (c) { return '<li><strong>' + esc(c[0]) + '</strong><br>' + esc(c[1]) + '</li>'; }).join('') + '</ol><p><button type="button" id="pk-fechar">Fechar pacote</button></p>';
       lateral.querySelector('#pk-fechar').addEventListener('click', function () { aberto = null; if (ctx.fechar) ctx.fechar(); });
-      if (BC.paineis && BC.paineis.reabrirSeFechadoPeloCabo) BC.paineis.reabrirSeFechadoPeloCabo();
+      if (BC.paineis && BC.paineis.abrirLateral) BC.paineis.abrirLateral(true);
       aviso('Pacote ' + v.id + ' aberto: o painel mostra as camadas.');
     }
     return { atualizar: atualizar, abrirPacote: abrirPacote, pacoteAberto: function () { return aberto; }, fecharPacote: function () { aberto = null; },
