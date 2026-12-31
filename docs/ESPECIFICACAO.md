@@ -395,3 +395,8 @@ Painel **Acessibilidade** (botão fixo no cabeçalho, atalho Alt+A). Preferênci
 - No formulário de envio, **▶ Adicionar e simular** cria (ou salva) o envio e já toca.
 - Na vista Tempo, **🐢 Mais devagar** e **🐇 Mais rápido** mudam a velocidade em passos de 10× (a partir do Automático também). A animação é a do motor: pacotes andando nos cabos, filas empilhadas nos equipamentos, descarte e "gargalo" marcados, como no NAM.
 - Limite: com cabos de 1 Gb/s o pacote dura microssegundos e o Automático toca devagar; para ver "trens" de pacotes use cabos ou placas de 1 a 10 Mb/s (como nos exemplos de NS2) ou aumente a velocidade.
+
+### Instrução visível e Simular no celular (L37)
+- Com a ferramenta Envio ou Cabo ativa, uma faixa entre as vistas e o desenho diz o próximo passo ("toque no emissor", "agora toque no receptor") e tem o botão Cancelar. O `#avisos` continua só para leitor de tela.
+- Em telas pequenas, a vista Tempo mostra à vista Recomeçar, Tocar/Pausar, Passo, Mais devagar e Mais rápido; o resto fica em "Mais controles".
+- Velocidade Automática: se todos os envios são pings, usa pacote de ~100 bytes para calcular; durante o play, quando não há pacote no cabo nem em fila, o tempo salta até logo antes do próximo evento.

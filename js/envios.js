@@ -187,11 +187,11 @@
       var d = modelo.dispositivo(id), t = BC.catalogo.dispositivo(d.tipo);
       if (!origem) {
         if (t.comportamento !== 'host') { ctx.aviso(d.nome + ' é equipamento de rede. Escolha um dispositivo final como emissor.'); return false; }
-        origem = id; ctx.marcar(id); ctx.aviso('Emissor: ' + d.nome + '. Agora clique no receptor.'); return true;
+        origem = id; ctx.marcar(id); ctx.aviso('Emissor: ' + d.nome + '. Agora toque no RECEPTOR.'); return true;
       }
       if (origem === id) { cancelar(); ctx.aviso('Envio cancelado'); return true; }
       if (t.comportamento !== 'host') { ctx.aviso(d.nome + ' é equipamento de rede. Escolha um dispositivo final como receptor.'); return false; }
-      var de = origem; cancelar(); formulario(null, { de: de, para: id }); return true;
+      var de = origem; cancelar(); formulario(null, { de: de, para: id }); ctx.aviso('Preencha o envio no painel ao lado e use ▶ Adicionar e simular. Para outro envio, toque no emissor.'); return true;
     }
     function cancelar() { origem = null; ctx.marcar(null); }
 

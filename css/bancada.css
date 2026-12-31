@@ -276,3 +276,8 @@ body:not(.escala-mapa) .cat-mapa { display: none; }
 /* Botão Simular (play): sempre ativo, também dentro da vista Tempo */
 button.destaque-play { background: var(--acento); color: var(--acento-texto); border-color: var(--acento); font-weight: 600; }
 .em-simulacao .ferramentas #f-simular { opacity: 1; pointer-events: auto; }
+
+/* Faixa com a instrução da ferramenta (Envio/Cabo): entre as vistas e o desenho, sempre visível e sem cobrir dispositivos */
+.dica-ferr { display: flex; gap: .5rem; align-items: center; justify-content: space-between; padding: .25rem .8rem; background: var(--painel); color: var(--texto); border-bottom: 3px solid var(--destaque); font-size: .9rem; line-height: 1.25; }
+.dica-ferr[hidden] { display: none; }
+.dica-ferr button { min-height: 44px; flex: none; }

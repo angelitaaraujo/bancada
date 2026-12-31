@@ -1113,7 +1113,8 @@
       return { t: agora, emVoo: emVoo, filas: filas };
     }
     return {
-      get agora() { return agora; }, get ultimoEvento() { return ultimo; }, get terminou() { return heap.espiar() === null; }, passo: passo, fatia: fatia, registro: registro, avancarAte: avancarAte, rodarAteFim: rodarAteFim, medicoes: medicoes, estado: estado,
+      get agora() { return agora; }, get ultimoEvento() { return ultimo; }, get terminou() { return heap.espiar() === null; }, get proximoEvento() { var p = heap.espiar(); return p ? p.t : null; },
+      get ocioso() { var k; for (k in voo) return false; for (k in portas) if (portas[k].fifo.length) return false; return true; }, passo: passo, fatia: fatia, registro: registro, avancarAte: avancarAte, rodarAteFim: rodarAteFim, medicoes: medicoes, estado: estado,
       tabelaSwitch: function (id) {
         var d = disp[id]; if (!d) return null; if (!d.vlanAtivo) return d.tabela; var o = {};
         Object.keys(d.tabela).forEach(function (k) { var x = k.split('@'); o[x[0] + ' (VLAN ' + x[1] + ')'] = d.tabela[k]; }); return o; },
