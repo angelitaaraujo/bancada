@@ -48,7 +48,7 @@
       nomes = {}; pos = {}; cabosPorPorta = {}; cabosPorId = {}; idxFluxo = {};
       proj.dispositivos.forEach(function (d) { nomes[d.id] = d.nome; pos[d.id] = { x: d.x, y: d.y }; });
       proj.cabos.forEach(function (c) { cabosPorId[c.id] = c; cabosPorPorta[c.a[0] + '/' + c.a[1]] = c; cabosPorPorta[c.b[0] + '/' + c.b[1]] = c; });
-      proj.envios.forEach(function (e, i) { idxFluxo[e.id] = i; });
+      envioDoFluxo = {}; proj.envios.forEach(function (e, i) { idxFluxo[e.id] = i; envioDoFluxo[e.id] = e; });
       definirPadroes();
     }
     function nomePorta(k) { var d = k && k.split('/')[0]; return d && nomes[d] ? nomes[d] : String(k); }
@@ -106,7 +106,8 @@
       var tx = v.txDur > 0 ? v.txDur : 1e-6;
       return Math.max(LEN_MIN, Math.min(LEN_MAX, LEN_MIN + 9 * (Math.log(tx / 5e-7) / Math.LN10)));
     }
-    function ehRetorno(v) { return v.tipo === 'ack' || v.tipo === 'pong'; }
+    var envioDoFluxo = {};
+    function ehRetorno(v) { var e = envioDoFluxo[v.fluxo]; if (e && v.origem) return v.origem !== e.de; return v.tipo === 'ack' || v.tipo === 'pong'; }
     function faixa(v, de, para) {
       var dx = para.x - de.x, dy = para.y - de.y, n = Math.hypot(dx, dy) || 1, ny = dx / n * -1, nx = dy / n;
       /* (nx, ny) é a normal "para cima" (y negativo); em cabo vertical, "para cima" vira "para a esquerda" */
@@ -115,16 +116,16 @@
       return { A: { x: de.x + o.x, y: de.y + o.y }, B: { x: para.x + o.x, y: para.y + o.y }, ang: Math.atan2(dy, dx) * 180 / Math.PI };
     }
     function retangulo(v, x, y, ang) {
-      var st = estiloDe(v.fluxo), ret = ehRetorno(v), len = ret ? Math.max(LEN_MIN, comprimentoPx(v) * 0.8) : comprimentoPx(v), esp = ret ? 7 : 11, idx = idxFluxo[v.fluxo] || 0;
+      var st = estiloDe(v.fluxo), ret = ehRetorno(v), len = ret ? Math.max(LEN_MIN, comprimentoPx(v) * 0.8) : comprimentoPx(v), esp = ret ? 8 : 11, idx = idxFluxo[v.fluxo] || 0;
       var g = mk('g', { 'data-voo': v.id, 'pointer-events': 'all', style: 'cursor:pointer' }, camada);
       if (ctx.analise && ctx.analise.pacoteAberto() === v.id) mk('rect', { x: x - len / 2 - 5, y: y - esp / 2 - 5, width: len + 10, height: esp + 10, rx: 4, fill: 'none', stroke: 'var(--destaque)', 'stroke-width': 3, transform: 'rotate(' + ang.toFixed(1) + ' ' + x.toFixed(1) + ' ' + y.toFixed(1) + ')' }, g);
       mk('circle', { cx: x, cy: y, r: Math.max(12, esp), fill: 'transparent' }, g);
-      var atr = ret ? { fill: 'var(--painel)', stroke: st.cor, 'stroke-width': 2.2 } : { fill: 'url(#pf-' + idx % 8 + ')', stroke: 'var(--contorno-fluxo)', 'stroke-width': 1.6 };
-      if (v.retrans) atr['stroke-dasharray'] = '3 2';
+      var atr = { fill: 'url(#pf-' + idx % 8 + ')', stroke: ret ? st.cor : 'var(--contorno-fluxo)', 'stroke-width': ret ? 2.4 : 1.6 };
+      if (v.retrans) atr['stroke-dasharray'] = '3 2'; else if (ret) atr['stroke-dasharray'] = '5 2';
       mk('rect', Object.assign({ x: x - len / 2, y: y - esp / 2, width: len, height: esp, rx: 2.5, transform: 'rotate(' + ang.toFixed(1) + ' ' + x.toFixed(1) + ' ' + y.toFixed(1) + ')' }, atr), g);
       var arpv = v.tipo === 'arp' || v.tipo === 'dhcp' || v.tipo === 'pppoe';
       var t = mk('text', { x: x, y: y + 3, 'text-anchor': 'middle', 'font-size': 8, 'font-weight': 700, fill: 'var(--contorno-fluxo)', stroke: 'var(--painel)', 'stroke-width': 2.2, 'paint-order': 'stroke' }, g);
-      t.textContent = arpv ? (v.tipo === 'dhcp' ? 'DHCP' : v.tipo === 'pppoe' ? 'PPPoE' : v.v6 ? 'NDP' : 'ARP') : (ret ? '' : st.numero);
+      t.textContent = arpv ? (v.tipo === 'dhcp' ? 'DHCP' : v.tipo === 'pppoe' ? 'PPPoE' : v.v6 ? 'NDP' : 'ARP') : (ret ? st.numero + '↩' : st.numero);
       return g;
     }
     function posNaPorta(chave, dist, lado) {
@@ -135,7 +136,7 @@
     function desenhar() {
       limpar();
       var est = sim.estado(), grupos = {};
-      est.emVoo.forEach(function (v) { (grupos[v.enlace + '|' + v.de] = grupos[v.enlace + '|' + v.de] || []).push(v); });
+      est.emVoo.forEach(function (v) { var kg = v.enlace + '|' + v.de + '|' + (ehRetorno(v) ? 'r' : 'i'); (grupos[kg] = grupos[kg] || []).push(v); });
       Object.keys(grupos).forEach(function (k) {
         var lista = grupos[k], v0 = lista[0], c = cabosPorId[v0.enlace]; if (!c && String(v0.enlace).indexOf('wifi-') !== 0) return;
         var de = pos[v0.de.split('/')[0]], para = pos[v0.para.split('/')[0]];

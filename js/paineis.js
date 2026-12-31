@@ -46,6 +46,7 @@
   }
   function mudar(n, valor) { var d = defs[n], l = limites(d); st[d.tam] = Math.max(l.min, Math.min(l.max, Math.round(valor))); if (st[d.col]) st[d.col] = false; aplicar(); guardar(); }
   function alternar(n, forcar) {
+    if (n === 'lateral') fechadoPeloCabo = false;
     var d = defs[n], novo = forcar === undefined ? !st[d.col] : forcar;
     st[d.col] = novo;
     if (ESTREITA.matches && !novo && MUITO_ESTREITA.matches) ordem.forEach(function (o) { if (o !== n && o !== 'rodape') st[defs[o].col] = true; });
@@ -121,7 +122,9 @@
     });
   }, true);
   /* `sempre`: também em tela larga (tablet, celular deitado ou "site para computador"), usado pelo painel do cabo */
-  function abrirLateral(sempre) { if ((sempre === true || ESTREITA.matches) && st.cl) alternar('lateral', false); }
-  function recolherLateral(sempre) { if ((sempre === true || ESTREITA.matches) && !st.cl) alternar('lateral', true); }
-  BC.paineis = { abrirLateral: abrirLateral, recolherLateral: recolherLateral, alternar: alternar, restaurar: restaurar, estado: st, garantirRodape: garantirRodape };
+  var fechadoPeloCabo = false;
+  function abrirLateral(sempre) { if ((sempre === true || ESTREITA.matches || fechadoPeloCabo) && st.cl) alternar('lateral', false); }
+  function recolherLateral(sempre) { if ((sempre === true || ESTREITA.matches) && !st.cl) { alternar('lateral', true); fechadoPeloCabo = sempre === true && !ESTREITA.matches; } }
+  function reabrirSeFechadoPeloCabo() { if (fechadoPeloCabo && st.cl) alternar('lateral', false); }
+  BC.paineis = { reabrirSeFechadoPeloCabo: reabrirSeFechadoPeloCabo, abrirLateral: abrirLateral, recolherLateral: recolherLateral, alternar: alternar, restaurar: restaurar, estado: st, garantirRodape: garantirRodape };
 })();
