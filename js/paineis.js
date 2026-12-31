@@ -116,7 +116,7 @@
     if (!ESTREITA.matches) return;
     ['paleta', 'lateral'].forEach(function (n) {
       var d = defs[n]; if (st[d.col] || d.painel.contains(ev.target)) return;
-      if (ev.target.closest && ev.target.closest('[role="dialog"], .topo, #menu-ctx, .access-button, [vw]')) return;
+      if (ev.target.closest && ev.target.closest('[role="dialog"], .acess, [id$="-jan"], .topo, #menu-ctx, .access-button, [vw]')) return;
       alternar(n, true);
     });
   }, true);

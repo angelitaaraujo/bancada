@@ -58,10 +58,11 @@
   var desenho = BC.desenho.criar(area, modelo, {
     ferramenta: function () { return ferr; },
     aoSelecionar: function (d) { if (d) pn.dispositivo(d); else pn.vazio(); },
-    aoSelecionarCabo: function (c) { if (c) { pn.cabo(c); if (BC.paineis && BC.paineis.abrirLateral) BC.paineis.abrirLateral(); } else pn.vazio(); },
+    aoSelecionarCabo: function (c) { if (c) { pn.cabo(c); /* depois do clique do toque, para ele não cair no painel que acabou de abrir */ setTimeout(function () { if (BC.paineis && BC.paineis.abrirLateral) BC.paineis.abrirLateral(); }, 350); } else pn.vazio(); },
     aoCliqueDisp: cliqueCabo,
     aoMenu: menuContexto,
     somenteLeitura: function () { return tempo.ativo(); },
+    armado: function () { return !!armado; },
     estadoSim: function () { return typeof tempo !== 'undefined' && tempo && tempo.ativo() ? tempo.estadoSim() : null; },
     aoToqueVazio: function (x, y) { if (!armado || tempo.ativo()) return false; colocar(armado, x, y); return true; },
     aoRemover: function (d) { aviso(d.nome + ' apagado'); }

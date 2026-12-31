@@ -122,7 +122,7 @@
         var d = modelo.dispositivo(alvo.getAttribute('data-id')), m = mundo(ev);
         arraste = { tipo: so() ? 'disp-so' : 'disp', id: d.id, dx: d.x - m.x, dy: d.y - m.y, ini: foto(ev), antes: false };
         if (sel !== d.id) selecionar(d.id);
-      } else if (alvoCabo && ferr() !== 'cabo' && ferr() !== 'envio') {
+      } else if (alvoCabo && ferr() !== 'cabo' && ferr() !== 'envio' && !(cb.armado && cb.armado())) {
         arraste = { tipo: 'cabo-sel', id: alvoCabo.getAttribute('data-cabo'), ini: foto(ev) };
       } else {
         arraste = { tipo: 'pan', x: ev.clientX, y: ev.clientY, tx: tx, ty: ty, ini: foto(ev) };
@@ -141,7 +141,8 @@
       var dist = Math.abs(ev.clientX - arraste.ini.x) + Math.abs(ev.clientY - arraste.ini.y);
       if (dist < 4 && !mundoMov) return;
       mundoMov = true;
-      if (arraste.tipo === 'cabo-clique' || arraste.tipo === 'cabo-sel' || arraste.tipo === 'disp-so') return;
+      if (arraste.tipo === 'cabo-sel') arraste = { tipo: 'pan', x: arraste.ini.x, y: arraste.ini.y, tx: tx, ty: ty, ini: arraste.ini }; /* arrastar a partir do cabo move o fundo, não seleciona */
+      if (arraste.tipo === 'cabo-clique' || arraste.tipo === 'disp-so') return;
       if (arraste.tipo === 'disp') {
         if (!arraste.antes) { modelo.iniciarMovimento(); arraste.antes = true; }
         var m = mundo(ev); modelo.mover(arraste.id, m.x + arraste.dx, m.y + arraste.dy, true); render();
