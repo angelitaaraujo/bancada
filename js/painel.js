@@ -376,7 +376,7 @@
     function cabo(c) {
       tema = { tipo: 'cabo', id: c.id };
       var a = modelo.dispositivo(c.a[0]), b = modelo.dispositivo(c.b[0]), r = modelo.taxaCabo(c), cat = BC.catalogo.cabo(c.tipo);
-      var h = '<h2>Cabo</h2><p>' + esc(a.nome) + ' ⇄ ' + esc(b.nome) + '</p>' +
+      var h = '<div class="cab-painel"><h2>Cabo</h2><button type="button" class="fechar-x" id="pc-x" aria-label="Fechar o painel do cabo" title="Fechar">✕</button></div><p>' + esc(a.nome) + ' ⇄ ' + esc(b.nome) + '</p>' +
         '<label for="pc-tipo">Tipo</label><select id="pc-tipo">' + opcoes(BC.catalogo.cabos.map(function (x) { return [x.id, x.nome]; }), c.tipo) + '</select>' +
         '<fieldset class="pontas-troca"><legend>Ligação do cabo</legend><label for="pc-pa">Ponta A</label><select id="pc-pa">' + equipamentosPara(c, 'a') + '</select><label for="pc-pb">Ponta B</label><select id="pc-pb">' + equipamentosPara(c, 'b') + '</select><p class="suave">Escolha outro equipamento para mudar uma ponta sem apagar o cabo. O comprimento é recalculado pela distância no desenho.</p></fieldset>' +
         '<label for="pc-comp">Comprimento (m)</label><input type="number" id="pc-comp" min="1" max="4000000" value="' + c.comprimento + '">' +
@@ -385,7 +385,7 @@
       var pt = BC.estadoCabo.pontas(modelo.projeto, c, ctx.estadoSim ? ctx.estadoSim() : null), est = BC.estadoCabo.estiloCabo(c.tipo);
       h += '<h3>Pontas</h3><ul class="pontas-lista"><li>' + glifo(pt.a.estado) + ' <strong>' + esc(a.nome) + '</strong>: ' + esc(BC.estadoCabo.texto(pt.a.estado)) + (pt.a.motivo ? '. ' + esc(pt.a.motivo) : '') + '</li><li>' + glifo(pt.b.estado) + ' <strong>' + esc(b.nome) + '</strong>: ' + esc(BC.estadoCabo.texto(pt.b.estado)) + (pt.b.motivo ? '. ' + esc(pt.b.motivo) : '') + '</li></ul><p class="suave">Linha: ' + esc(est.nome) + '.</p>';
       if (cat && c.comprimento > cat.alcance) h += '<p class="alerta">⚠ Passou do alcance de ' + cat.alcance + ' m deste cabo: a velocidade cai e há perda de pacotes.</p>';
-      h += '<p class="suave">' + esc(cat ? cat.dica : '') + '</p>' + legendaCabos() + '<p><button type="button" id="pc-apagar">Apagar cabo</button></p>';
+      h += '<p class="suave">' + esc(cat ? cat.dica : '') + '</p>' + legendaCabos() + '<p class="acoes-cabo"><button type="button" id="pc-fechar">Fechar</button> <button type="button" id="pc-apagar">Apagar cabo</button></p>';
       corpo.innerHTML = h;
       $('pc-tipo').addEventListener('change', function (ev) { modelo.alterarCabo(c.id, { tipo: ev.target.value }); ctx.desenho.render(); cabo(modelo.cabo(c.id)); $('pc-tipo').focus(); ctx.aviso('Tipo de cabo alterado'); });
       ['a', 'b'].forEach(function (pt) {
@@ -396,6 +396,8 @@
       });
       $('pc-comp').addEventListener('change', function (ev) { modelo.alterarCabo(c.id, { comprimento: ev.target.value }); ctx.desenho.render(); cabo(modelo.cabo(c.id)); $('pc-comp').focus(); ctx.aviso('Comprimento alterado'); });
       $('pc-atr').addEventListener('change', function (ev) { modelo.alterarCabo(c.id, { atraso: ev.target.value }); ctx.desenho.render(); cabo(modelo.cabo(c.id)); $('pc-atr').focus(); ctx.aviso('Atraso extra alterado'); });
+      function fecharCabo() { ctx.desenho.selecionarCabo(null); vazio(); if (BC.paineis && BC.paineis.recolherLateral) BC.paineis.recolherLateral(); ctx.aviso('Painel do cabo fechado'); }
+      $('pc-x').addEventListener('click', fecharCabo); $('pc-fechar').addEventListener('click', fecharCabo);
       $('pc-apagar').addEventListener('click', function () { modelo.removerCabo(c.id); if (modelo.cabo(c.id)) return; ctx.desenho.selecionarCabo(null); vazio(); if (BC.paineis && BC.paineis.recolherLateral) BC.paineis.recolherLateral(); ctx.aviso('Cabo apagado'); });
     }
 

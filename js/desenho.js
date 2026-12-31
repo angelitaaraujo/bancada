@@ -74,10 +74,10 @@
         if (est.pontos) s('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y, stroke: 'var(--painel)', 'stroke-dasharray': '1 9', style: larg(est.largura * 0.4) + ';stroke-linecap:round' }, g);
         var pa = BC.estadoCabo.posicaoPonta(a, b, TAM), pb = BC.estadoCabo.posicaoPonta(b, a, TAM);
         BC.estadoCabo.marcador(s, g, pa.x, pa.y, pt.a.estado, a.nome); BC.estadoCabo.marcador(s, g, pb.x, pb.y, pt.b.estado, b.nome);
-        var mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, txt = est.curto + ' · ' + BC.util.fmtTaxa(r.taxa) + (r.perdaErro > 0 || r.errado ? ' ⚠' : '') + (c.trava === 'travado' ? ' 🔒' : '');
-        var w = txt.length * 7 + 10;
-        s('rect', { x: mx - w / 2, y: my - 10, width: w, height: 20, rx: 4, fill: 'var(--painel)', stroke: 'var(--borda)' }, g);
-        var t = s('text', { x: mx, y: my + 4, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--texto)' }, g); t.textContent = txt;
+        var mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, txt = BC.util.fmtTaxa(r.taxa) + (r.perdaErro > 0 || r.errado ? ' ⚠' : '') + (c.trava === 'travado' ? ' 🔒' : '');
+        var w = txt.length * 6.2 + 8;
+        s('rect', { x: mx - w / 2, y: my - 8, width: w, height: 16, rx: 4, 'class': 'cabo-rotulo', fill: 'var(--painel)', stroke: 'var(--borda)' }, g);
+        var t = s('text', { x: mx, y: my + 4, 'text-anchor': 'middle', 'class': 'cabo-rotulo', 'font-size': 11, fill: 'var(--texto)' }, g); t.textContent = txt;
         g.setAttribute('aria-hidden', 'true');
       });
       p.dispositivos.forEach(function (d) {
