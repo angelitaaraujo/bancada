@@ -120,7 +120,8 @@
       alternar(n, true);
     });
   }, true);
-  function abrirLateral() { if (ESTREITA.matches && st.cl) alternar('lateral', false); }
-  function recolherLateral() { if (ESTREITA.matches && !st.cl) alternar('lateral', true); }
+  /* `sempre`: também em tela larga (tablet, celular deitado ou "site para computador"), usado pelo painel do cabo */
+  function abrirLateral(sempre) { if ((sempre === true || ESTREITA.matches) && st.cl) alternar('lateral', false); }
+  function recolherLateral(sempre) { if ((sempre === true || ESTREITA.matches) && !st.cl) alternar('lateral', true); }
   BC.paineis = { abrirLateral: abrirLateral, recolherLateral: recolherLateral, alternar: alternar, restaurar: restaurar, estado: st, garantirRodape: garantirRodape };
 })();
