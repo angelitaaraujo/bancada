@@ -1,8 +1,9 @@
 /* Temas. Todas as cores da interface vêm destas variáveis (contraste conferido por testes/contraste.test.js). */
 :root { --bg:#ececec; --painel:#ffffff; --texto:#1c2b24; --suave:#4f5d56; --borda:#7a8a82; --acento:#315745; --acento-texto:#ffffff; --destaque:#e95a22; --foco:#d9501a; --contorno-fluxo:#1c2b24;
+  --estado-ok:#1b7a3a; --estado-espera:#b45309; --estado-erro:#c0182b; --estado-caido:#7a3fb0;
   --fonte:1; --entre-linhas:1.5; --letras:0; --desenho:1; --cabo:3; }
-html[data-tema="escuro"] { --bg:#0f1a15; --painel:#16251e; --texto:#ececec; --suave:#a9b7af; --borda:#6f8a7c; --acento:#e95a22; --acento-texto:#0f1a15; --destaque:#ff8a55; --foco:#ff8a55; --contorno-fluxo:#ececec; }
-html[data-tema="contraste"] { --bg:#000000; --painel:#000000; --texto:#ffffff; --suave:#e6e6e6; --borda:#ffffff; --acento:#ffd400; --acento-texto:#000000; --destaque:#ffd400; --foco:#ffd400; --contorno-fluxo:#ffffff; }
+html[data-tema="escuro"] { --bg:#0f1a15; --painel:#16251e; --texto:#ececec; --suave:#a9b7af; --borda:#6f8a7c; --acento:#e95a22; --acento-texto:#0f1a15; --destaque:#ff8a55; --foco:#ff8a55; --contorno-fluxo:#ececec; --estado-ok:#4cd37b; --estado-espera:#ffb347; --estado-erro:#ff6b6b; --estado-caido:#c8a2f0; }
+html[data-tema="contraste"] { --bg:#000000; --painel:#000000; --texto:#ffffff; --suave:#e6e6e6; --borda:#ffffff; --acento:#ffd400; --acento-texto:#000000; --destaque:#ffd400; --foco:#ffd400; --contorno-fluxo:#ffffff; --estado-ok:#00ff7f; --estado-espera:#ffb000; --estado-erro:#ff5a5a; --estado-caido:#d9b3ff; }
 /* Paletas de fluxo (envios). Sempre usadas junto com forma, padrão e rótulo: nunca só cor. */
 :root, html[data-paleta="padrao"] { --fluxo-1:#1f6fb2; --fluxo-2:#e95a22; --fluxo-3:#315745; --fluxo-4:#8e44ad; --fluxo-5:#b8860b; --fluxo-6:#c2185b; --fluxo-7:#00838f; --fluxo-8:#5d4037; }
 html[data-paleta="daltonismo"] { --fluxo-1:#0072b2; --fluxo-2:#e69f00; --fluxo-3:#009e73; --fluxo-4:#cc79a7; --fluxo-5:#d55e00; --fluxo-6:#56b4e9; --fluxo-7:#f0e442; --fluxo-8:#999999; }
@@ -105,17 +106,29 @@ html[data-tema="contraste"] .area { background-image: none; }
 .painel.colapsado .painel-topo .rot-fechado { display: inline; }
 .alca.travada { cursor: default; opacity: .6; }
 @media (max-width: 899px) {
-  main { grid-template-columns: 52px minmax(0, 1fr) 52px; }
+  main { grid-template-columns: 44px minmax(0, 1fr) 44px; }
   main .alca:not(.alca-h) { display: none; }
-  .paleta, .lateral { width: 52px; overflow: visible; }
+  .paleta, .lateral { width: 44px; overflow: visible; }
   .paleta:not(.colapsado) .painel-corpo, .lateral:not(.colapsado) .painel-corpo { position: absolute; top: 0; bottom: 0; width: min(320px, 88vw); z-index: 10; background: var(--painel); border: 2px solid var(--borda); box-shadow: 0 0 12px rgba(0,0,0,.35); }
-  .paleta:not(.colapsado) .painel-corpo { left: 52px; }
-  .lateral:not(.colapsado) .painel-corpo { right: 52px; }
+  .paleta:not(.colapsado) .painel-corpo { left: 44px; }
+  .lateral:not(.colapsado) .painel-corpo { right: 44px; }
   .topo { gap: .3rem .5rem; }
   .so-estreita { display: inline-block; }
   .topo:not(.menu-aberto) #menu-nav { display: none; }
   .topo #menu-nav { flex-wrap: wrap; flex-basis: 100%; order: 10; }
-  .paleta:not(.colapsado) .painel-corpo, .lateral:not(.colapsado) .painel-corpo { width: min(320px, calc(100vw - 112px)); }
+  .paleta:not(.colapsado) .painel-corpo, .lateral:not(.colapsado) .painel-corpo { width: min(320px, calc(100vw - 96px)); }
+  html, body { overflow-x: hidden; }
+  /* Celular: cabeçalho e vistas compactos, ferramentas na base do desenho, laterais mais estreitas (sobra espaço para o painel central) */
+  .topo { padding: .25rem .5rem; }
+  .topo h1 { font-size: 1.05rem; } .topo h1 img { width: 26px; }
+  .topo:not(.menu-aberto) > .grupo[aria-label="Modo"], .topo:not(.menu-aberto) > #unidade, .topo:not(.menu-aberto) > #tema, .topo:not(.menu-aberto) > #b-ajuda, .topo:not(.menu-aberto) > .salvo { display: none; }
+  .topo button, .vistas button { padding: .2rem .5rem; font-size: .88rem; }
+  .vistas { gap: .2rem; padding: .2rem .3rem; } .vistas button { padding: .2rem .4rem; font-size: .82rem; } .vistas .rotulo { position: absolute; left: -9999px; }
+  .area .ferramentas { top: auto; bottom: .4rem; left: .4rem; right: auto; max-width: calc(100% - .8rem); gap: .25rem; align-items: flex-end; }
+  .area .ferramentas button, .area .ferramentas select { padding: .2rem .5rem; font-size: .88rem; }
+  .area .zoom { top: .4rem; right: .4rem; gap: .2rem; }
+  .painel-topo button { font-size: .75rem; padding: .3rem .1rem; min-width: 44px; width: 100%; }
+  .painel.rodape.colapsado .painel-topo { justify-content: flex-start; } .painel.rodape.colapsado .painel-topo button { width: auto; min-width: 44px; padding: .3rem .6rem; } .painel.rodape.colapsado .painel-topo button .rot { writing-mode: horizontal-tb; }
 }
 .vistas { flex-wrap: wrap; }
 
@@ -246,3 +259,7 @@ body:not(.escala-mapa) .cat-mapa { display: none; }
 #bgp-jan .rot-ctl, #bgp-jan .rot-corpo, #bgp-jan .rot-tabs { display: flex; flex-wrap: wrap; gap: .4rem .8rem; align-items: center; }
 #bgp-jan .rot-corpo { align-items: flex-start; } #bgp-jan .rot-ctl select, #bgp-jan .linha button { min-height: 44px; }
 #bgp-jan .rot-corpo > svg { flex: 1 1 320px; }
+/* Estado das pontas e legenda dos cabos */
+.glifo-estado { font-size: 1.1em; line-height: 1; }
+.legenda-cabos { margin: .6rem 0; font-size: .9rem; } .legenda-cabos summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; }
+.legenda-cabos ul { padding-left: 1.1rem; margin: .2rem 0; } .pontas-lista { list-style: none; padding-left: 0; }

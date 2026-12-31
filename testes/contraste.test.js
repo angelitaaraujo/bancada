@@ -12,7 +12,7 @@ var falhas = 0, total = 0;
 Object.keys(temas).forEach(function (n) {
   var t = temas[n];
   [['texto', 'bg', 4.5], ['texto', 'painel', 4.5], ['suave', 'bg', 4.5], ['suave', 'painel', 4.5], ['acento-texto', 'acento', 4.5],
-   ['borda', 'painel', 3], ['borda', 'bg', 3], ['foco', 'bg', 3], ['foco', 'painel', 3], ['destaque', 'painel', 3], ['acento', 'painel', 3]].forEach(function (c) {
+   ['borda', 'painel', 3], ['borda', 'bg', 3], ['foco', 'bg', 3], ['foco', 'painel', 3], ['destaque', 'painel', 3], ['acento', 'painel', 3], ['estado-ok', 'painel', 3], ['estado-espera', 'painel', 3], ['estado-erro', 'painel', 3], ['estado-caido', 'painel', 3], ['estado-ok', 'bg', 3], ['estado-espera', 'bg', 3], ['estado-erro', 'bg', 3], ['estado-caido', 'bg', 3]].forEach(function (c) {
     total++; var r = razao(t[c[0]], t[c[1]]);
     if (r < c[2]) { falhas++; console.error('FALHOU [' + n + '] ' + c[0] + ' sobre ' + c[1] + ': ' + r.toFixed(2) + ' < ' + c[2]); }
   });

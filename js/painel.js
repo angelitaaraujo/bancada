@@ -13,11 +13,12 @@
     function nomeCabo(t) { var c = BC.catalogo.cabo(t); return c ? c.nome : t; }
     function tiposCabo() { return [['auto', 'Automático']].concat(BC.catalogo.cabos.map(function (c) { return [c.id, c.nome]; })); }
 
-    function vazio() { tema = { tipo: null, id: null }; corpo.innerHTML = '<h2>Item selecionado</h2><p>Nada selecionado. Clique em um dispositivo ou em um cabo para ver e mudar suas configurações.</p>'; }
+    function vazio() { tema = { tipo: null, id: null }; corpo.innerHTML = '<h2>Item selecionado</h2><p>Nada selecionado. Clique em um dispositivo ou em um cabo para ver e mudar suas configurações.</p>' + legendaCabos(); }
 
     function descCabo(c, deQuem) {
       var outro = c.a[0] === deQuem ? c.b[0] : c.a[0], o = modelo.dispositivo(outro), r = modelo.taxaCabo(c);
-      return (o ? o.nome : '?') + ' · ' + nomeCabo(c.tipo) + ' · ' + c.comprimento + ' m · ' + U.fmtTaxa(r.taxa);
+      var pt = BC.estadoCabo.pontas(modelo.projeto, c, ctx.estadoSim ? ctx.estadoSim() : null), meu = c.a[0] === deQuem ? pt.a.estado : pt.b.estado;
+      return (o ? o.nome : '?') + ' · ' + nomeCabo(c.tipo) + ' · ' + c.comprimento + ' m · ' + U.fmtTaxa(r.taxa) + ' · ' + BC.estadoCabo.texto(meu);
     }
 
     /* DHCP, NAT e IPv6 (SLAAC) */
@@ -189,7 +190,7 @@
         d.portas.forEach(function (pt) {
           var c = ligados[pt.id];
           h += '<li><label for="pn-nic-' + pt.id + '">Porta ' + (+pt.id.slice(1) + 1) + ' (placa)</label><select id="pn-nic-' + pt.id + '" data-porta="' + pt.id + '">' + opcoes(nicsCom(pt.nic), pt.nic) + '</select><label for="pn-nicm-' + pt.id + '">Porta ' + (+pt.id.slice(1) + 1) + ': ou outra taxa (Mb/s, até 10000)</label><input type="number" id="pn-nicm-' + pt.id + '" data-nicm="' + pt.id + '" min="0.001" step="any" placeholder="ex.: 0,5">' +
-            (c ? '<div class="cabo-info">Cabo: ' + esc(descCabo(c, d.id)) + ' <button type="button" data-cabo="' + c.id + '" class="editar-cabo">Editar cabo</button></div>' : '<div class="cabo-info suave">Livre</div>') + '</li>';
+            (c ? '<div class="cabo-info">' + glifo(BC.estadoCabo.pontas(modelo.projeto, c, ctx.estadoSim ? ctx.estadoSim() : null)[c.a[0] === d.id ? 'a' : 'b'].estado) + ' Cabo: ' + esc(descCabo(c, d.id)) + ' <button type="button" data-cabo="' + c.id + '" class="editar-cabo">Editar cabo</button></div>' : '<div class="cabo-info suave">Livre</div>') + '</li>';
         });
         h += '</ul>' + (['roteador', 'switch', 'hub'].indexOf(t ? t.comportamento : '') >= 0 && d.tipo !== 'ap' ? '<div class="linha"><label for="pn-nport">Número de portas</label><input type="number" id="pn-nport" min="2" max="48" value="' + d.portas.length + '"><button type="button" id="pn-nport-ok">Aplicar</button></div>' : '');
         var livre = modelo.portaLivre(d.id), outros = p.dispositivos.filter(function (x) { return x.id !== d.id && modelo.portaLivre(x.id); });
@@ -357,6 +358,15 @@
       }
     }
 
+    var GLIFO = { circulo: '●', triangulo: '▲', quadrado: '■', invertido: '▼' };
+    function glifo(id) { var e = BC.estadoCabo.ESTADOS[id]; return '<span class="glifo-estado" style="color:' + e.cor + '" aria-hidden="true">' + GLIFO[e.forma] + '</span>'; }
+    /* Legenda do código de cabos: a mesma em todas as vistas (cor, forma e linha). */
+    function legendaCabos() {
+      var E = BC.estadoCabo, h = '<details class="legenda-cabos"><summary>Legenda dos cabos</summary><h3>Pontas do cabo</h3><ul>';
+      E.ORDEM.forEach(function (id) { var e = E.ESTADOS[id]; h += '<li>' + glifo(id) + ' <strong>' + esc(e.nome) + '</strong>: ' + esc(e.dica) + '</li>'; });
+      h += '</ul><h3>Tipo de linha</h3><ul><li>Linha reta: par trançado direto (Cat5e, Cat6, Cat6A)</li><li>Linha tracejada: crossover (cruzado)</li><li>Linha vazada: fibra óptica</li><li>Linha grossa com pontos: coaxial</li><li>Linha pontilhada: enlace WAN do provedor</li></ul></details>';
+      return h;
+    }
     function cabo(c) {
       tema = { tipo: 'cabo', id: c.id };
       var a = modelo.dispositivo(c.a[0]), b = modelo.dispositivo(c.b[0]), r = modelo.taxaCabo(c), cat = BC.catalogo.cabo(c.tipo);
@@ -365,8 +375,10 @@
         '<label for="pc-comp">Comprimento (m)</label><input type="number" id="pc-comp" min="1" max="4000000" value="' + c.comprimento + '">' +
         '<label for="pc-atr">Atraso extra do enlace (ms)</label><input type="number" id="pc-atr" min="0" max="5000" step="any" value="' + (+(c.atraso || 0) * 1000) + '"><p class="suave">Somado ao atraso de propagação do comprimento. Use para simular enlaces longos (por exemplo 200 ms).</p>' +
         '<dl><dt>Velocidade efetiva</dt><dd>' + U.fmtTaxa(r.taxa) + '</dd><dt>Quem limita</dt><dd>' + esc(r.limita) + '</dd></dl>';
+      var pt = BC.estadoCabo.pontas(modelo.projeto, c, ctx.estadoSim ? ctx.estadoSim() : null), est = BC.estadoCabo.estiloCabo(c.tipo);
+      h += '<h3>Pontas</h3><ul class="pontas-lista"><li>' + glifo(pt.a.estado) + ' <strong>' + esc(a.nome) + '</strong>: ' + esc(BC.estadoCabo.texto(pt.a.estado)) + (pt.a.motivo ? '. ' + esc(pt.a.motivo) : '') + '</li><li>' + glifo(pt.b.estado) + ' <strong>' + esc(b.nome) + '</strong>: ' + esc(BC.estadoCabo.texto(pt.b.estado)) + (pt.b.motivo ? '. ' + esc(pt.b.motivo) : '') + '</li></ul><p class="suave">Linha: ' + esc(est.nome) + '.</p>';
       if (cat && c.comprimento > cat.alcance) h += '<p class="alerta">⚠ Passou do alcance de ' + cat.alcance + ' m deste cabo: a velocidade cai e há perda de pacotes.</p>';
-      h += '<p class="suave">' + esc(cat ? cat.dica : '') + '</p><p><button type="button" id="pc-apagar">Apagar cabo</button></p>';
+      h += '<p class="suave">' + esc(cat ? cat.dica : '') + '</p>' + legendaCabos() + '<p><button type="button" id="pc-apagar">Apagar cabo</button></p>';
       corpo.innerHTML = h;
       $('pc-tipo').addEventListener('change', function (ev) { modelo.alterarCabo(c.id, { tipo: ev.target.value }); ctx.desenho.render(); cabo(modelo.cabo(c.id)); $('pc-tipo').focus(); ctx.aviso('Tipo de cabo alterado'); });
       $('pc-comp').addEventListener('change', function (ev) { modelo.alterarCabo(c.id, { comprimento: ev.target.value }); ctx.desenho.render(); cabo(modelo.cabo(c.id)); $('pc-comp').focus(); ctx.aviso('Comprimento alterado'); });

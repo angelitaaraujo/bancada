@@ -83,6 +83,10 @@
         var pts = pontosDoCabo(c, caminho); if (!pts) return;
         var d2 = pts.map(function (q, i) { return (i ? 'L ' : 'M ') + q.x + ' ' + q.y; }).join(' ');
         s('path', { d: d2, fill: 'none', stroke: 'var(--destaque)', 'stroke-width': emTraco ? 0.18 : 0.1, 'stroke-dasharray': modoC === 'rodape' ? '0.35 0.2' : (emTraco ? '0.3 0.15' : ''), 'stroke-linejoin': 'round' }, gCabos);
+        var pe = BC.estadoCabo.pontas(modelo.projeto, c, null), pa0 = pts[0], pa1 = pts[1], pb0 = pts[pts.length - 1], pb1 = pts[pts.length - 2];
+        function perto(p, q) { var dx = q.x - p.x, dy = q.y - p.y, d = Math.hypot(dx, dy) || 1, k = Math.min(0.9, d * 0.4); return { x: p.x + dx / d * k, y: p.y + dy / d * k }; }
+        var ma = perto(pa0, pa1), mb = perto(pb0, pb1);
+        BC.estadoCabo.marcador(s, gCabos, ma.x, ma.y, pe.a.estado, (modelo.dispositivo(c.a[0]) || {}).nome, 0.05); BC.estadoCabo.marcador(s, gCabos, mb.x, mb.y, pe.b.estado, (modelo.dispositivo(c.b[0]) || {}).nome, 0.05);
         if (emTraco) caminho.forEach(function (q, i) { s('circle', { cx: q.x, cy: q.y, r: 0.17, fill: 'var(--painel)', stroke: 'var(--destaque)', 'stroke-width': 0.07 }, gCabos); });
         if (total !== null && total !== undefined) { var m = pts[Math.floor(pts.length / 2)], mm = pts.length % 2 === 0 ? { x: (pts[pts.length / 2 - 1].x + pts[pts.length / 2].x) / 2, y: (pts[pts.length / 2 - 1].y + pts[pts.length / 2].y) / 2 } : m, w = 2.2;
           s('rect', { x: mm.x - w / 2, y: mm.y - 0.32, width: w, height: 0.5, rx: 0.1, fill: 'var(--painel)', stroke: 'var(--destaque)', 'stroke-width': 0.05 }, gCabos); var t = s('text', { x: mm.x, y: mm.y + 0.06, 'text-anchor': 'middle', 'font-size': 0.36, 'font-weight': 700, fill: 'var(--texto)' }, gCabos); t.textContent = (rotulo ? rotulo + ' · ' : '') + fm(total); }

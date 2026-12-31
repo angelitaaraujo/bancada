@@ -16,7 +16,7 @@
       var h = '<p class="suave">É a mesma rede do desenho, em forma de lista. Serve para quem usa leitor de tela ou prefere ler.</p>';
       h += '<table class="med"><caption>Dispositivos</caption><thead><tr><th scope="col">Nome</th><th scope="col">Tipo</th><th scope="col">Camadas</th><th scope="col">Ligado a</th><th scope="col">Trava</th></tr></thead><tbody>';
       p.dispositivos.forEach(function (d) {
-        var t = BC.catalogo.dispositivo(d.tipo), lig = p.cabos.filter(function (c) { return c.a[0] === d.id || c.b[0] === d.id; }).map(function (c) { var o = c.a[0] === d.id ? c.b[0] : c.a[0], r = modelo.taxaCabo(c); return nome(o) + ' (' + (BC.catalogo.cabo(c.tipo) || { nome: c.tipo }).nome + ', ' + c.comprimento + ' m, ' + U.fmtTaxa(r.taxa) + ')'; });
+        var t = BC.catalogo.dispositivo(d.tipo), lig = p.cabos.filter(function (c) { return c.a[0] === d.id || c.b[0] === d.id; }).map(function (c) { var o = c.a[0] === d.id ? c.b[0] : c.a[0], r = modelo.taxaCabo(c), pt = BC.estadoCabo.pontas(p, c, null); return nome(o) + ' (' + (BC.catalogo.cabo(c.tipo) || { nome: c.tipo }).nome + ', ' + c.comprimento + ' m, ' + U.fmtTaxa(r.taxa) + ', ' + BC.estadoCabo.texto((c.a[0] === d.id ? pt.a : pt.b).estado).toLowerCase() + ')'; });
         h += '<tr><th scope="row">' + esc(d.nome) + '</th><td>' + esc(t ? t.nome : d.tipo) + '</td><td>' + (t ? t.camadas.join(', ') : '') + '</td><td>' + (lig.length ? lig.map(esc).join('<br>') : 'sem cabos') + '</td><td>' + esc(d.trava || 'editável') + '</td></tr>';
       });
       if (!p.dispositivos.length) h += '<tr><td colspan="5">A rede está vazia.</td></tr>';
@@ -35,7 +35,7 @@
     var aj = document.createElement('section'); aj.id = 'ajuda'; aj.className = 'acess'; aj.hidden = true; aj.setAttribute('role', 'region'); aj.setAttribute('aria-labelledby', 'aj-t');
     aj.innerHTML = '<h2 id="aj-t">Como usar a Bancada</h2>' +
       '<ol><li><strong>Monte a rede.</strong> Clique num equipamento da paleta (à esquerda) e depois na área de desenho. Com o teclado, aperte Enter no equipamento.</li>' +
-      '<li><strong>Ligue com cabos.</strong> Use a ferramenta <em>Cabo</em>: clique no primeiro e no segundo equipamento. A Bancada escolhe o cabo certo.</li>' +
+      '<li><strong>Ligue com cabos.</strong> Use a ferramenta <em>Cabo</em>: clique no primeiro equipamento (uma ponta) e no segundo (a outra ponta); depois o cabo é solto. A Bancada escolhe o cabo certo. Em cada ponta aparece um marcador: círculo verde (enlace estabelecido), triângulo laranja (ligado, ainda não funciona), quadrado vermelho (erro) e triângulo invertido (cabo caído). A linha mostra o tipo: reta (direto), tracejada (crossover), vazada (fibra), grossa com pontos (coaxial).</li>' +
       '<li><strong>Crie um envio.</strong> Use a ferramenta <em>Envio ✉</em>: clique em quem envia e em quem recebe, e escolha arquivo, fluxo, rajadas, pacote ou ping.</li>' +
       '<li><strong>Veja acontecer.</strong> Abra a vista <em>Tempo</em> e use Tocar, Passo ou "Ir ao fim". Clique num pacote para ver as camadas.</li>' +
       '<li><strong>Entenda os números.</strong> Abra "Medições, gargalo e previsão" no rodapé. Em Graduação, faça a previsão antes.</li>' +

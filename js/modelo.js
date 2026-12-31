@@ -211,7 +211,9 @@
       var taxa = Math.min(na, nb, cap.taxa), limita = 'cabo';
       if (taxa === na && na <= nb && na <= cap.taxa) limita = 'placa de ' + da.nome;
       else if (taxa === nb && nb <= cap.taxa) limita = 'placa de ' + db.nome;
-      return { taxa: taxa, limita: limita, perdaErro: cap.perdaErro };
+      var errado = BC.catalogo.caboErrado ? BC.catalogo.caboErrado(c.tipo, da.tipo, db.tipo) : false;
+      if (errado) return { taxa: 0, limita: 'cabo errado', perdaErro: cap.perdaErro, errado: true };
+      return { taxa: taxa, limita: limita, perdaErro: cap.perdaErro, errado: false };
     }
 
     function desfazer() { if (!passado.length) return false; futuro.push(foto()); proj = JSON.parse(passado.pop()); avisar('tudo'); return true; }
