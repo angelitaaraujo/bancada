@@ -383,3 +383,8 @@ Painel **Acessibilidade** (botão fixo no cabeçalho, atalho Alt+A). Preferênci
 - **Apagar um cabo**: selecione a linha do cabo e use o botão Apagar do painel do cabo, a tecla Delete (ou Backspace), ou o botão Apagar do topo (que agora apaga o cabo selecionado, ou o dispositivo se não houver cabo).
 - **Religar sem apagar**: no painel do cabo, os campos Ponta A e Ponta B escolhem outro equipamento (`modelo.religarCabo(id, ponta, novoId)`): usa a primeira porta livre, mantém o tipo e recalcula o comprimento pela distância no desenho. Respeita travas da atividade.
 - No celular, tocar num cabo abre o painel do item (gaveta) e apagar o fecha.
+
+### Painel do cabo no celular e rótulo (L35)
+
+- O painel do cabo tem **✕** no canto e o botão **Fechar** ao lado de Apagar cabo (desmarcam o cabo e fecham a gaveta no celular). No celular, **tocar fora da gaveta aberta fecha a gaveta** (o toque segue para o desenho).
+- O rótulo do cabo traz só a velocidade (o tipo já aparece na linha e no painel), em fonte menor. No celular ele só aparece no cabo selecionado. A área de toque do cabo foi alargada (22 px, 30 px no celular), porque antes o toque contava com o rótulo.

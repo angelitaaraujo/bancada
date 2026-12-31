@@ -143,7 +143,7 @@
         '<label class="linha" for="en-v6"><input type="checkbox" id="en-v6"' + (pre.ipv6 ? ' checked' : '') + '> Usar IPv6 (precisa de prefixo /64 nos roteadores)</label>' +
         '<div data-so="traceroute"><label for="en-saltos">Máximo de saltos</label><input type="number" id="en-saltos" min="1" max="30" value="' + (pre.saltos || 12) + '"></div>' +
         '<p class="alerta" id="en-erro" role="alert" hidden></p><div class="linha"><button type="submit" id="en-ok">' + (e ? 'Salvar alterações' : 'Adicionar envio') + '</button><button type="button" id="en-cancela">Cancelar</button></div></form>';
-      lateral.innerHTML = h;
+      lateral.innerHTML = h; if (ctx.abrirPainel) ctx.abrirPainel(); /* no celular o formulário fica na gaveta da direita */
       function mostrar() {
         var t = $('en-tipo').value; lateral.querySelectorAll('[data-so]').forEach(function (d) { d.hidden = d.getAttribute('data-so').split(' ').indexOf(t) < 0; });
         $('en-dica').textContent = TIPOS.filter(function (x) { return x[0] === t; })[0][2];

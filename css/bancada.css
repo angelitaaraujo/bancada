@@ -263,3 +263,12 @@ body:not(.escala-mapa) .cat-mapa { display: none; }
 .glifo-estado { font-size: 1.1em; line-height: 1; }
 .legenda-cabos { margin: .6rem 0; font-size: .9rem; } .legenda-cabos summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; }
 .legenda-cabos ul { padding-left: 1.1rem; margin: .2rem 0; } .pontas-lista { list-style: none; padding-left: 0; }
+/* Painel do cabo: botão de fechar e rótulo menor */
+.cab-painel { display: flex; align-items: flex-start; justify-content: space-between; gap: .5rem; } .cab-painel h2 { margin: 0 0 .3rem; }
+.fechar-x { min-width: 44px; min-height: 44px; padding: 0; font-size: 1rem; line-height: 1; flex: none; }
+.acoes-cabo { display: flex; gap: .5rem; flex-wrap: wrap; }
+.cabo-rotulo { pointer-events: all; }
+@media (max-width: 899px) { .tela .cabo:not(.sel) .cabo-rotulo { display: none; } }
+.tela text.cabo-rotulo { font-size: calc(11px * var(--desenho)); }
+/* Área de toque do cabo (o atributo do SVG perde para ".tela line"): 22 px, 30 px no celular */
+.tela .cabo .acerto { stroke-width: 22px; } @media (max-width: 899px) { .tela .cabo .acerto { stroke-width: 30px; } }

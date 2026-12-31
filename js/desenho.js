@@ -74,10 +74,10 @@
         if (est.pontos) s('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y, stroke: 'var(--painel)', 'stroke-dasharray': '1 9', style: larg(est.largura * 0.4) + ';stroke-linecap:round' }, g);
         var pa = BC.estadoCabo.posicaoPonta(a, b, TAM), pb = BC.estadoCabo.posicaoPonta(b, a, TAM);
         BC.estadoCabo.marcador(s, g, pa.x, pa.y, pt.a.estado, a.nome); BC.estadoCabo.marcador(s, g, pb.x, pb.y, pt.b.estado, b.nome);
-        var mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, txt = est.curto + ' · ' + BC.util.fmtTaxa(r.taxa) + (r.perdaErro > 0 || r.errado ? ' ⚠' : '') + (c.trava === 'travado' ? ' 🔒' : '');
-        var w = txt.length * 7 + 10;
-        s('rect', { x: mx - w / 2, y: my - 10, width: w, height: 20, rx: 4, fill: 'var(--painel)', stroke: 'var(--borda)' }, g);
-        var t = s('text', { x: mx, y: my + 4, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--texto)' }, g); t.textContent = txt;
+        var mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, txt = BC.util.fmtTaxa(r.taxa) + (r.perdaErro > 0 || r.errado ? ' ⚠' : '') + (c.trava === 'travado' ? ' 🔒' : '');
+        var w = txt.length * 6.2 + 8;
+        s('rect', { x: mx - w / 2, y: my - 8, width: w, height: 16, rx: 4, 'class': 'cabo-rotulo', fill: 'var(--painel)', stroke: 'var(--borda)' }, g);
+        var t = s('text', { x: mx, y: my + 4, 'text-anchor': 'middle', 'class': 'cabo-rotulo', 'font-size': 11, fill: 'var(--texto)' }, g); t.textContent = txt;
         g.setAttribute('aria-hidden', 'true');
       });
       p.dispositivos.forEach(function (d) {
@@ -122,7 +122,7 @@
         var d = modelo.dispositivo(alvo.getAttribute('data-id')), m = mundo(ev);
         arraste = { tipo: so() ? 'disp-so' : 'disp', id: d.id, dx: d.x - m.x, dy: d.y - m.y, ini: foto(ev), antes: false };
         if (sel !== d.id) selecionar(d.id);
-      } else if (alvoCabo && ferr() !== 'cabo' && ferr() !== 'envio') {
+      } else if (alvoCabo && ferr() !== 'cabo' && ferr() !== 'envio' && !(cb.armado && cb.armado())) {
         arraste = { tipo: 'cabo-sel', id: alvoCabo.getAttribute('data-cabo'), ini: foto(ev) };
       } else {
         arraste = { tipo: 'pan', x: ev.clientX, y: ev.clientY, tx: tx, ty: ty, ini: foto(ev) };
@@ -141,7 +141,8 @@
       var dist = Math.abs(ev.clientX - arraste.ini.x) + Math.abs(ev.clientY - arraste.ini.y);
       if (dist < 4 && !mundoMov) return;
       mundoMov = true;
-      if (arraste.tipo === 'cabo-clique' || arraste.tipo === 'cabo-sel' || arraste.tipo === 'disp-so') return;
+      if (arraste.tipo === 'cabo-sel') arraste = { tipo: 'pan', x: arraste.ini.x, y: arraste.ini.y, tx: tx, ty: ty, ini: arraste.ini }; /* arrastar a partir do cabo move o fundo, não seleciona */
+      if (arraste.tipo === 'cabo-clique' || arraste.tipo === 'disp-so') return;
       if (arraste.tipo === 'disp') {
         if (!arraste.antes) { modelo.iniciarMovimento(); arraste.antes = true; }
         var m = mundo(ev); modelo.mover(arraste.id, m.x + arraste.dx, m.y + arraste.dy, true); render();
@@ -196,6 +197,7 @@
       else if (ev.key === 'Delete' || ev.key === 'Backspace') { ev.preventDefault(); modelo.remover(id); selecionar(null); if (cb.aoRemover) cb.aoRemover(d); }
     });
     svg.addEventListener('focusin', function (ev) {
+      if (ferr() === 'cabo' || ferr() === 'envio') return; /* no toque o foco chega depois do clique e trocaria o painel do envio pelo do dispositivo */
       var alvo = ev.target.closest && ev.target.closest('[data-id]');
       if (alvo && alvo.getAttribute('data-id') !== sel) {
         sel = alvo.getAttribute('data-id'); selCabo = null; gCabos.querySelectorAll('.cabo.sel').forEach(function (g) { g.classList.remove('sel'); }); gCabos.querySelectorAll('.cabo-sel-fundo').forEach(function (n) { n.remove(); });
