@@ -60,8 +60,8 @@
   var ferr = 'selecionar', origemCabo = null, tCabo = null, tPainel = null;
   var desenho = BC.desenho.criar(area, modelo, {
     ferramenta: function () { return ferr; },
-    aoSelecionar: function (d) { clearTimeout(tCabo); clearTimeout(tPainel); if (d) pn.dispositivo(d); else pn.vazio(); },
-    aoSelecionarCabo: function (c) { clearTimeout(tCabo); clearTimeout(tPainel); if (c) { pn.cabo(c); /* depois do clique do toque, para ele não cair no painel que acabou de abrir; só se o cabo continua selecionado */ tCabo = setTimeout(function () { if (desenho.selecionadoCabo() === c.id && BC.paineis && BC.paineis.abrirLateral) BC.paineis.abrirLateral(); }, 350); } else pn.vazio(); },
+    aoSelecionar: function (d) { clearTimeout(tCabo); clearTimeout(tPainel); if (d) { pn.dispositivo(d); if (BC.paineis && BC.paineis.reabrirSeFechadoPeloCabo) BC.paineis.reabrirSeFechadoPeloCabo(); } else pn.vazio(); },
+    aoSelecionarCabo: function (c) { clearTimeout(tCabo); clearTimeout(tPainel); if (c) { pn.cabo(c); /* depois do clique do toque, para ele não cair no painel que acabou de abrir; só se o cabo continua selecionado */ tCabo = setTimeout(function () { if (desenho.selecionadoCabo() === c.id && BC.paineis && BC.paineis.abrirLateral) BC.paineis.abrirLateral(true); }, 350); } else pn.vazio(); },
     aoCliqueDisp: cliqueCabo,
     aoMenu: menuContexto,
     somenteLeitura: function () { return tempo.ativo(); },
@@ -77,7 +77,7 @@
   /* ---------- Painel do item e ferramentas ---------- */
   var envios = BC.envios.criar({ modelo: modelo, aviso: aviso, lateral: $('lateral'), corpo: document.querySelector('#painel-rodape .painel-corpo'),
     simular: function () { simularAgora(); },
-    abrirPainel: function () { clearTimeout(tPainel); tPainel = setTimeout(function () { if (!document.getElementById('en-form')) return; if (BC.paineis && BC.paineis.abrirLateral) BC.paineis.abrirLateral(); var t = document.getElementById('en-tipo'); if (t) t.focus(); }, 350); },
+    abrirPainel: function () { clearTimeout(tPainel); tPainel = setTimeout(function () { if (!document.getElementById('en-form')) return; if (BC.paineis && BC.paineis.abrirLateral) BC.paineis.abrirLateral(true); var t = document.getElementById('en-tipo'); if (t) t.focus(); }, 350); },
     marcar: function (id) { desenho.definirOrigem(id); }, fecharForm: function () { clearTimeout(tPainel); pn.atualizar(); if (BC.paineis && BC.paineis.recolherLateral) BC.paineis.recolherLateral(); } });
   var pn = BC.painel.criar($('lateral'), modelo, { desenho: desenho, aviso: aviso, estadoSim: function () { return typeof tempo !== 'undefined' && tempo && tempo.ativo() ? tempo.estadoSim() : null; }, tabelas: function (id) { return tempo.tabelas(id); }, permitido: function (t) { return !atividade || atividade.tipoPermitido(t); },
     novoEnvio: function (id) { envios.formulario(null, { de: id }); }, editarEnvio: function (id) { envios.formulario(id); } });

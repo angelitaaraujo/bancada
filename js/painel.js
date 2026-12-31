@@ -396,7 +396,7 @@
       });
       $('pc-comp').addEventListener('change', function (ev) { modelo.alterarCabo(c.id, { comprimento: ev.target.value }); ctx.desenho.render(); cabo(modelo.cabo(c.id)); $('pc-comp').focus(); ctx.aviso('Comprimento alterado'); });
       $('pc-atr').addEventListener('change', function (ev) { modelo.alterarCabo(c.id, { atraso: ev.target.value }); ctx.desenho.render(); cabo(modelo.cabo(c.id)); $('pc-atr').focus(); ctx.aviso('Atraso extra alterado'); });
-      function fecharCabo() { ctx.desenho.selecionarCabo(null); vazio(); var ft = document.getElementById('f-selecionar'); if (ft) ft.focus(); if (BC.paineis && BC.paineis.recolherLateral) BC.paineis.recolherLateral(); ctx.aviso('Painel do cabo fechado'); }
+      function fecharCabo() { ctx.desenho.selecionarCabo(null); vazio(); var ft = document.getElementById('f-selecionar'); if (ft) ft.focus(); if (BC.paineis && BC.paineis.recolherLateral) BC.paineis.recolherLateral(true); ctx.aviso('Painel do cabo fechado'); }
       $('pc-x').addEventListener('click', fecharCabo); $('pc-fechar').addEventListener('click', fecharCabo);
       $('pc-apagar').addEventListener('click', function () { modelo.removerCabo(c.id); if (modelo.cabo(c.id)) return; ctx.desenho.selecionarCabo(null); vazio(); if (BC.paineis && BC.paineis.recolherLateral) BC.paineis.recolherLateral(); ctx.aviso('Cabo apagado'); });
     }

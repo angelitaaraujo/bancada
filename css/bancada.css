@@ -266,7 +266,8 @@ body:not(.escala-mapa) .cat-mapa { display: none; }
 /* Painel do cabo: botão de fechar e rótulo menor */
 .cab-painel { display: flex; align-items: flex-start; justify-content: space-between; gap: .5rem; } .cab-painel h2 { margin: 0 0 .3rem; }
 .fechar-x { min-width: 44px; min-height: 44px; padding: 0; font-size: 1rem; line-height: 1; flex: none; }
-.acoes-cabo { display: flex; gap: .5rem; flex-wrap: wrap; }
+.acoes-cabo { display: flex; gap: .5rem; flex-wrap: wrap; position: sticky; bottom: 0; background: var(--painel); padding: .4rem 0; border-top: 1px solid var(--borda); z-index: 1; }
+.cab-painel { position: sticky; top: 0; background: var(--painel); z-index: 1; }
 .cabo-rotulo { pointer-events: all; }
 @media (max-width: 899px) { .tela .cabo:not(.sel) .cabo-rotulo { display: none; } }
 .tela text.cabo-rotulo { font-size: calc(11px * var(--desenho)); }
