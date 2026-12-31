@@ -59,3 +59,9 @@ IPv6 sem pcap, NAT nem DHCPv6; "IP automático" não conhece VLAN; VPN só entre
 4. Na vista Tempo, derrube um cabo ou desligue um equipamento (Falhas e captura): **triângulo invertido** (cabo caído) e **triângulo laranja** (equipamento da outra ponta desligado).
 5. Ferramenta Cabo: clique em um computador e em outro; depois da segunda ponta o cabo é solto.
 6. No celular (ou janela estreita): o desenho ocupa mais da tela; o rodapé fica recolhido e abre na vista Tempo.
+
+## Remover e religar cabos (L34)
+
+1. Clique no cabo (Selecionar ativo): no painel, troque a Ponta A ou B por outro equipamento; o cabo muda de lugar, com tipo igual e comprimento novo.
+2. Delete, o botão Apagar do topo ou Apagar cabo no painel removem o cabo selecionado.
+3. No celular, tocar no cabo abre o painel; depois de apagar, ele fecha.

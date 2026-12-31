@@ -377,3 +377,9 @@ Painel **Acessibilidade** (botão fixo no cabeçalho, atalho Alt+A). Preferênci
 - **Novos tipos**: `cat5e-cruzado` (crossover) e `coaxial` (10 Mb/s, 185 m). O crossover só serve entre equipamentos da mesma classe (host e roteador de um lado, switch e hub do outro); entre classes diferentes é erro: `taxaCabo` devolve 0, o motor descarta com motivo "cabo errado". Cabos diretos funcionam em qualquer par (Auto-MDI/MDI-X). Limite: não há modo "sem Auto-MDI/MDI-X".
 - **Ferramenta Cabo**: um clique por ponta; depois da segunda a ferramenta volta para Selecionar (clicar em Cabo de novo liga outro).
 - **Celular (< 900 px)**: cabeçalho compacto (Modo, bytes, Tema, Ajuda e Salvo ficam no Menu), vistas em uma linha, ferramentas na base do desenho, laterais de 44 px, rodapé recolhido (a vista Tempo o abre).
+
+### Remover e religar cabos (L34)
+
+- **Apagar um cabo**: selecione a linha do cabo e use o botão Apagar do painel do cabo, a tecla Delete (ou Backspace), ou o botão Apagar do topo (que agora apaga o cabo selecionado, ou o dispositivo se não houver cabo).
+- **Religar sem apagar**: no painel do cabo, os campos Ponta A e Ponta B escolhem outro equipamento (`modelo.religarCabo(id, ponta, novoId)`): usa a primeira porta livre, mantém o tipo e recalcula o comprimento pela distância no desenho. Respeita travas da atividade.
+- No celular, tocar num cabo abre o painel do item (gaveta) e apagar o fecha.

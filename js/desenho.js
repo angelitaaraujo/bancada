@@ -68,7 +68,7 @@
         var g = s('g', { 'data-cabo': c.id, 'class': 'cabo cabo-' + est.id + (sl ? ' sel' : '') }, gCabos);
         s('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y, 'class': 'acerto', stroke: 'transparent', 'stroke-width': 18 }, g);
         var larg = function (k) { return 'stroke-width:calc(var(--cabo) * ' + k + ')'; };
-        if (sl) s('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y, stroke: 'var(--destaque)', style: larg(est.largura + 1.4) + ';stroke-linecap:round' }, g);
+        if (sl) s('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y, 'class': 'cabo-sel-fundo', stroke: 'var(--destaque)', style: larg(est.largura + 1.4) + ';stroke-linecap:round' }, g);
         s('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y, stroke: cor, 'stroke-dasharray': est.traco, style: larg(est.largura) + (est.redondo ? ';stroke-linecap:round' : '') }, g);
         if (est.vazada) s('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y, stroke: 'var(--painel)', style: larg(est.largura * 0.4) }, g);
         if (est.pontos) s('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y, stroke: 'var(--painel)', 'stroke-dasharray': '1 9', style: larg(est.largura * 0.4) + ';stroke-linecap:round' }, g);
@@ -152,7 +152,7 @@
       var foiClique = !mundoMov, tipo = arraste.tipo, idA = arraste.id;
       arraste = null;
       if (tipo === 'cabo-clique') { if (cb.aoCliqueDisp) cb.aoCliqueDisp(idA); return; }
-      if (tipo === 'cabo-sel') { selecionarCabo(idA); return; }
+      if (tipo === 'cabo-sel') { if (foiClique) selecionarCabo(idA); return; }
       if (foiClique && tipo === 'pan') {
         var m = mundo(ev);
         if (cb.aoToqueVazio && cb.aoToqueVazio(m.x, m.y)) return;
@@ -198,7 +198,7 @@
     svg.addEventListener('focusin', function (ev) {
       var alvo = ev.target.closest && ev.target.closest('[data-id]');
       if (alvo && alvo.getAttribute('data-id') !== sel) {
-        sel = alvo.getAttribute('data-id');
+        sel = alvo.getAttribute('data-id'); selCabo = null; gCabos.querySelectorAll('.cabo.sel').forEach(function (g) { g.classList.remove('sel'); }); gCabos.querySelectorAll('.cabo-sel-fundo').forEach(function (n) { n.remove(); });
         gDisp.querySelectorAll('.disp').forEach(function (g) { var on = g.getAttribute('data-id') === sel; g.classList.toggle('sel', on); g.setAttribute('aria-pressed', on); });
         if (cb.aoSelecionar) cb.aoSelecionar(modelo.dispositivo(sel));
       }
