@@ -146,16 +146,16 @@
         if (lista.length > LIMITE_TREM) {
           var fr = lista.map(function (v) { return Math.max(0, Math.min(1, (tela - v.t0) / (v.txDur + v.prop))); }), f0 = Math.min.apply(null, fr), f1 = Math.max.apply(null, fr);
           var p0 = lerp(A, B, f0), p1 = lerp(A, B, f1), st = estiloDe(v0.fluxo);
-          mk('line', { x1: p0.x, y1: p0.y, x2: p1.x, y2: p1.y, stroke: st.cor, 'stroke-width': 13, 'stroke-linecap': 'round' }, camada);
-          mk('line', { x1: p0.x, y1: p0.y, x2: p1.x, y2: p1.y, stroke: 'var(--contorno-fluxo)', 'stroke-width': 2, 'stroke-dasharray': '4 3', 'stroke-linecap': 'round' }, camada);
+          mk('line', { x1: p0.x, y1: p0.y, x2: p1.x, y2: p1.y, stroke: st.cor, 'stroke-width': 13, 'stroke-linecap': 'round' , style: 'stroke-width:' + (13) + 'px'}, camada);
+          mk('line', { x1: p0.x, y1: p0.y, x2: p1.x, y2: p1.y, stroke: 'var(--contorno-fluxo)', 'stroke-width': 2, 'stroke-dasharray': '4 3', 'stroke-linecap': 'round' , style: 'stroke-width:' + (2) + 'px'}, camada);
           var m = lerp(p0, p1, 0.5), w = 44; mk('rect', { x: m.x - w / 2, y: m.y - 17, width: w, height: 15, rx: 4, fill: 'var(--painel)', stroke: 'var(--borda)' }, camada);
           var tx = mk('text', { x: m.x, y: m.y - 6, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--texto)' }, camada); tx.textContent = '×' + lista.length;
         } else if (bitsFio) lista.forEach(function (v) {
           var fr = Math.max(0, Math.min(1, (tela - v.t0) / (v.prop || 1e-12))), ca = Math.max(0, Math.min(1, (tela - v.t0 - v.txDur) / (v.prop || 1e-12))), st = estiloDe(v.fluxo), p0 = lerp(A, B, ca), p1 = lerp(A, B, fr);
           var barra = mk('g', { 'data-voo': v.id, 'pointer-events': 'all', style: 'cursor:pointer' }, camada), ackv = v.tipo === 'ack' || v.tipo === 'pong';
-          mk('line', { x1: p0.x, y1: p0.y, x2: p1.x, y2: p1.y, stroke: 'transparent', 'stroke-width': 18 }, barra);
-          mk('line', { x1: p0.x, y1: p0.y, x2: p1.x, y2: p1.y, stroke: ackv ? 'var(--painel)' : st.cor, 'stroke-width': ackv ? 5 : 9, 'stroke-linecap': 'round', opacity: 0.9 }, barra);
-          mk('line', { x1: p0.x, y1: p0.y, x2: p1.x, y2: p1.y, stroke: ackv ? st.cor : 'var(--contorno-fluxo)', 'stroke-width': ackv ? 5 : 1.6, 'stroke-dasharray': ackv ? '' : '4 3', 'stroke-linecap': 'round', fill: 'none' }, barra);
+          mk('line', { x1: p0.x, y1: p0.y, x2: p1.x, y2: p1.y, stroke: 'transparent', 'stroke-width': 18 , style: 'stroke-width:' + (18) + 'px'}, barra);
+          mk('line', { x1: p0.x, y1: p0.y, x2: p1.x, y2: p1.y, stroke: ackv ? 'var(--painel)' : st.cor, 'stroke-width': ackv ? 5 : 9, 'stroke-linecap': 'round', opacity: 0.9 , style: 'stroke-width:' + (ackv ? 5 : 9) + 'px'}, barra);
+          mk('line', { x1: p0.x, y1: p0.y, x2: p1.x, y2: p1.y, stroke: ackv ? st.cor : 'var(--contorno-fluxo)', 'stroke-width': ackv ? 5 : 1.6, 'stroke-dasharray': ackv ? '' : '4 3', 'stroke-linecap': 'round', fill: 'none' , style: 'stroke-width:' + (ackv ? 5 : 1.6) + 'px'}, barra);
           var tx = mk('text', { x: p1.x, y: p1.y - 8, 'text-anchor': 'middle', 'font-size': 9, 'font-weight': 700, fill: 'var(--texto)', stroke: 'var(--painel)', 'stroke-width': 2.4, 'paint-order': 'stroke' }, barra); tx.textContent = st.numero;
         });
         else lista.forEach(function (v) {
