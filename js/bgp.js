@@ -1,4 +1,4 @@
-/* BGP simplificado (sem DOM): sessões eBGP/iBGP, anúncio de prefixos, escolha por AS-PATH. Roda em rodadas síncronas. */
+/* BGP simplificado (sem DOM): sessões eBGP/iBGP, anúncio de prefixos, escolha por AS-PATH. Roda em rodadas síncronas; se as escolhas ficam alternando, passa a mudar um roteador por vez. */
 (function (raiz) {
   'use strict';
   var BC = raiz.BC = raiz.BC || {};
@@ -33,7 +33,8 @@
       rodadas.push({ titulo: titulo, texto: textoR, updates: updates || [], tabelas: t });
     }
     foto('Início', 'Cada roteador conhece só as redes que ele mesmo origina (comando network). Sessões eBGP ligam roteadores de AS diferentes; sessões iBGP ligam os roteadores do mesmo AS. As mensagens UPDATE vão carregar prefixo + AS-PATH (a lista de AS pelos quais o anúncio passou).');
-    for (var rodada = 1; rodada <= 20; rodada++) {
+    /* Se todos mudam juntos, as escolhas podem alternar para sempre. Depois da 10ª rodada, muda um por vez. */
+    for (var rodada = 1; rodada <= 60; rodada++) {
       var anuncios = {}, ups = [];
       function bloq(t) { if (bloqueios.indexOf(t) < 0) { bloqueios.push(t); ups.push('✕ ' + t); } }
       ids.forEach(function (r) {
@@ -53,7 +54,7 @@
         });
       });
       Object.keys(anteriorAnuncios).forEach(function (ch) { if (!anuncios[ch]) { var a = anteriorAnuncios[ch]; ups.push(nome(a.de) + ' → ' + nome(a.para) + ': RETIRA ' + a.k); } });
-      var mudou = []; var novo = {};
+      var mudou = [], quem = []; var novo = {};
       ids.forEach(function (i) {
         var cand = {}; Object.keys(locais[i]).forEach(function (k) { (cand[k] = cand[k] || []).push(locais[i][k]); });
         Object.keys(anuncios).forEach(function (ch) {
@@ -68,10 +69,13 @@
         Object.keys(novo[i]).concat(Object.keys(rib[i])).forEach(function (k) {
           var a = rib[i][k], b = novo[i][k]; if ((a && a.aspath.join(',') + a.de + a.tipo + a.lp + a.med) === (b && b.aspath.join(',') + b.de + b.tipo + b.lp + b.med)) return;
           if (mudou.indexOf(nome(i) + k) < 0) mudou.push(nome(i) + k);
+          if (quem.indexOf(i) < 0) quem.push(i);
         });
       });
-      var alterou = mudou.length > 0; rib = novo; anteriorAnuncios = anuncios;
-      foto('Rodada ' + rodada, ups.length ? 'Os roteadores trocaram UPDATEs. ' + (alterou ? 'Alguns escolheram um caminho melhor (veja as tabelas).' : 'Ninguém mudou de escolha: convergiu.') : 'Nada novo a anunciar: convergiu.', ups.slice(0, 40));
+      var alterou = mudou.length > 0, umPorVez = rodada > 10; anteriorAnuncios = anuncios;
+      if (!umPorVez) rib = novo;
+      else if (alterou) rib[quem[0]] = novo[quem[0]];
+      foto('Rodada ' + rodada, ups.length ? 'Os roteadores trocaram UPDATEs. ' + (alterou ? (umPorVez ? 'As escolhas estavam alternando, então agora um roteador muda por vez.' : 'Alguns escolheram um caminho melhor (veja as tabelas).') : 'Ninguém mudou de escolha: convergiu.') : 'Nada novo a anunciar: convergiu.', ups.slice(0, 40));
       if (!alterou) break;
     }
     return { rodadas: rodadas, rib: rib };

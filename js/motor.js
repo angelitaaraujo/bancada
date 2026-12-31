@@ -554,9 +554,12 @@
       agendar(tx.fim, function () { wifiFimAr(tx); });
       return tx;
     }
+    /* No modo infraestrutura, tudo o que a estação envia vai para o ponto de acesso e é confirmado (ACK),
+       mesmo com destino Ethernet de difusão. Só a difusão enviada pelo ponto de acesso fica sem ACK. */
+    function comAck(p, q) { return q.l2dst !== BROADCAST || disp[p.dev].tipo !== 'ap'; }
     function wifiTx(rd) {
       var p = rd.p, q = p.fifo[0]; if (!q) return wifiProximo(rd);
-      var e = p.enlace, rr = radios[p.par.dev], unicast = q.l2dst !== BROADCAST, base = { q: q, pEmite: p, pRecebe: p.par };
+      var e = p.enlace, rr = radios[p.par.dev], unicast = comAck(p, q), base = { q: q, pEmite: p, pRecebe: p.par };
       if (rtsCts && unicast) {
         var nav = W_SIFS + wifiDur(W_CTS, e.taxa) + W_SIFS + wifiDur(q.tamanho, e.taxa) + W_SIFS + wifiDur(W_ACK, e.taxa);
         base.nav = nav; wifiAr(rd, rr, 'rts', W_RTS, e, base);
@@ -567,7 +570,7 @@
       var rd = tx.rd, rr = tx.rr, q = tx.q, e = tx.enlace, ok = !wifiSobreposto(tx, rr) && !(disp[rr.id] && disp[rr.id].desligado);
       if (tx.tipo === 'rts' || tx.tipo === 'cts') Object.keys(radios).forEach(function (id) { var r = radios[id]; if (r !== rr && ouve(r, tx) && !wifiSobreposto(tx, r)) { wifiLimparNav(r, tx.fim + tx.nav); log('wifi-nav', { onde: r.portas[0] ? r.portas[0].chave : id, ate: tx.fim + tx.nav, tipo: tx.tipo }); } });
       if (tx.tipo === 'dados') {
-        var unicast = q.l2dst !== BROADCAST;
+        var unicast = comAck(tx.pEmite, q);
         if (!ok) { p0(rr).st.colisoes++; log('wifi-perdido', { pacote: q.id, fluxo: q.fluxo, onde: tx.pRecebe.chave, motivo: 'colisão no receptor' }); }
         if (!unicast) { if (ok) receber(tx.pRecebe, clonar(q)); return wifiSucesso(rd, tx); }
         if (ok) {

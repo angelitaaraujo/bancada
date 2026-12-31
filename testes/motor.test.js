@@ -505,6 +505,12 @@ t('L26 BGP: AS-PATH mais curto vence e o caminho muda quando o enlace cai', func
   var d = B.convergir(Object.assign({}, ex, { caidas: ['R2|R4', 'R5|R4'] })); assert(!d.rib.R1['10.4.0.0/24'], 'sem caminho: a rota some');
   var ib = B.convergir({ roteadores: [{ id: 'A', as: 1, redes: [{ rede: '10.1.0.0', prefixo: 24 }] }, { id: 'B1', as: 2, redes: [] }, { id: 'B2', as: 2, redes: [] }], sessoes: [{ id: 'A|B1', a: 'A', b: 'B1' }] });
   assert.deepStrictEqual(ib.rib.B2['10.1.0.0/24'].aspath, [1]); assert.strictEqual(ib.rib.B2['10.1.0.0/24'].tipo, 'ibgp'); assert.strictEqual(ib.rib.B2['10.1.0.0/24'].borda, 'B1'); });
+t('BGP: preferências que alternam em rodadas síncronas convergem mudando um roteador por vez', function () {
+  var B = BC.bgp, ex = B.exemplo();
+  ex.roteadores.forEach(function (r) { if (r.id === 'R4') r.viz = { R2: { prepend: 3 } }; if (r.id === 'R1') r.viz = { R2: { lp: 200 } }; });
+  var r = B.convergir(ex), ult = r.rodadas[r.rodadas.length - 1];
+  assert(r.rodadas.length - 1 < 60, 'não convergiu'); assert(/convergiu/.test(ult.texto), ult.texto);
+  assert.deepStrictEqual(r.rib.R1['10.4.0.0/24'].aspath, [200, 400, 400, 400, 400]); });
 function bgpRede(falhaT) {
   var m = rede(), A = {}, ids = ['R1', 'R2', 'R3', 'R4', 'R5'], pc = m.adicionar('pc', 0, 0), srv = m.adicionar('servidor', 0, 0);
   ids.forEach(function (n) { A[n] = m.adicionar('roteador', 0, 0); });
@@ -645,4 +651,11 @@ t('SFQ: três fluxos iguais dividem a porta sem que um fique de fora', function 
 t('SFQ: quem estava sozinho na porta não perde a vez quando outro fluxo chega depois', function () {
   var m = cenaSfq('sfq'); m.projeto.envios = [{ id: 'a', tipo: 'fluxo', de: m.projeto.dispositivos[1].id, para: m.projeto.dispositivos[3].id, inicio: 0, taxa: 2e6, duracao: 2, transporte: 'udp' }, { id: 'b', tipo: 'fluxo', de: m.projeto.dispositivos[0].id, para: m.projeto.dispositivos[3].id, inicio: 0.5, taxa: 12e6, duracao: 1, transporte: 'udp' }];
   var f = rodar(m).medicoes().fluxos.a; assert.strictEqual(f.entregues, f.enviados, 'A entrega tudo: ' + f.entregues + '/' + f.enviados); assert(f.atrasoMax < 0.02, 'atraso máximo baixo: ' + f.atrasoMax); });
+t('Wi-Fi: difusão da estação (DHCP) é confirmada pelo ponto de acesso e sobrevive à colisão', function () {
+  var P = BC.wifi.PX_POR_M, m = novoM(), rd = m.adicionar('roteador-domestico', 400, 200), ap = m.adicionar('ap', 400, 0), a = m.adicionar('notebook', 400 - 25 * P, 0), b = m.adicionar('notebook', 400 + 25 * P, 0);
+  m.ligar(ap.id, rd.id, 'cat6', 5); m.configurarPorta(rd.id, 'p0', { ip: '192.168.0.1', prefixo: 24 }); m.configurarDispositivo(rd.id, { servidorDhcp: { ativo: true, inicio: 100, quantidade: 20 } });
+  [a, b].forEach(function (x) { m.configurarDispositivo(x.id, { wifi: { ativo: true, alcance: 30 }, dhcp: true }); });
+  m.adicionarEnvio({ tipo: 'ping', de: a.id, para: rd.id, repeticoes: 1, inicio: 4 });
+  var sim = BC.motor.criar(m.projeto); sim.rodarAteFim(30);
+  assert.strictEqual(sim.tabelaDHCP(a.id).estado, 'ok'); assert.strictEqual(sim.tabelaDHCP(b.id).estado, 'ok'); });
 Promise.all(pend).then(function () { console.log(ok + ' testes passaram'); });
