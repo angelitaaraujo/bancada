@@ -54,7 +54,7 @@
   }
   function restaurar() {
     Object.keys(PADRAO).forEach(function (k) { st[k] = PADRAO[k]; });
-    if (ESTREITA.matches) { st.cp = true; st.cl = true; st.cr = false; }
+    if (ESTREITA.matches) { st.cp = true; st.cl = true; st.cr = true; }
     aplicar(); guardar(); aviso('Painéis restaurados');
   }
 
@@ -103,10 +103,12 @@
     if (aberta && document.getElementById('painel-' + aberta).contains(document.activeElement)) { alternar(aberta, true); document.querySelector('#painel-' + aberta + ' .painel-topo button').focus(); }
   });
 
-  function aoMudarTela() { if (ESTREITA.matches) { st.cp = true; st.cl = true; } else { try { var s = JSON.parse(localStorage.getItem(CHAVE) || '{}'); st.cp = !!s.cp; st.cl = !!s.cl; } catch (e) { st.cp = false; st.cl = false; } } aplicar(); }
+  function aoMudarTela() { if (ESTREITA.matches) { st.cp = true; st.cl = true; st.cr = true; } else { try { var s = JSON.parse(localStorage.getItem(CHAVE) || '{}'); st.cp = !!s.cp; st.cl = !!s.cl; } catch (e) { st.cp = false; st.cl = false; } } aplicar(); }
   if (ESTREITA.addEventListener) ESTREITA.addEventListener('change', aoMudarTela);
   window.addEventListener('resize', aplicar);
-  if (ESTREITA.matches) { st.cp = true; st.cl = true; }
+  if (ESTREITA.matches) { st.cp = true; st.cl = true; st.cr = true; }
   aplicar();
-  BC.paineis = { alternar: alternar, restaurar: restaurar, estado: st };
+  /* No celular o rodapé começa recolhido (sobra mais espaço para o desenho); a vista Tempo o abre, porque tem os controles da simulação. */
+  function garantirRodape() { if (ESTREITA.matches && st.cr) alternar('rodape', false); }
+  BC.paineis = { alternar: alternar, restaurar: restaurar, estado: st, garantirRodape: garantirRodape };
 })();

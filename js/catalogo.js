@@ -55,6 +55,8 @@
     { id: 'cat5e', nome: 'Cat5e', meio: 'cobre', maximo: G, alcance: 100, dica: 'Par trançado categoria 5e: até 1 Gb/s a 100 m.' },
     { id: 'cat6', nome: 'Cat6', meio: 'cobre', maximo: G, alcance: 100, maximo10g: 55, dica: 'Par trançado categoria 6: 1 Gb/s a 100 m; 10 Gb/s só até 55 m.' },
     { id: 'cat6a', nome: 'Cat6A', meio: 'cobre', maximo: 10 * G, alcance: 100, dica: 'Par trançado categoria 6A: até 10 Gb/s a 100 m.' },
+    { id: 'cat5e-cruzado', nome: 'Cat5e crossover (cruzado)', meio: 'cobre', maximo: G, alcance: 100, cruzado: true, dica: 'Par trançado com os pares trocados de um lado. Serve para ligar equipamentos da mesma classe (computador com computador, switch com switch). Entre classes diferentes (computador com switch) é o cabo errado e o enlace não sobe.' },
+    { id: 'coaxial', nome: 'Cabo coaxial (10BASE2)', meio: 'coaxial', maximo: 10 * M, alcance: 185, dica: 'Cabo coaxial fino, usado nas redes Ethernet antigas: 10 Mb/s até 185 m.' },
     { id: 'fibra-multi', nome: 'Fibra multimodo', meio: 'fibra', maximo: 10 * G, alcance: 300, dica: 'Fibra óptica multimodo: até 10 Gb/s por cerca de 300 m.' },
     { id: 'fibra-mono', nome: 'Fibra monomodo', meio: 'fibra', maximo: 10 * G, alcance: 10000, dica: 'Fibra óptica monomodo: longas distâncias, até 10 km.' },
     { id: 'link-dedicado', nome: 'Link dedicado (WAN)', meio: 'fibra', maximo: 100 * M, alcance: 2e6, wan: true, dica: 'Circuito exclusivo alugado do provedor entre dois pontos. A velocidade é a contratada e não divide com outros clientes.' },
@@ -78,6 +80,14 @@
       else { taxa = 0; perda = 1; }
     }
     return { taxa: taxa, perdaErro: perda };
+  }
+
+  /* Cabo errado: o crossover só serve entre equipamentos da mesma classe (host e roteador de um lado; switch e hub do outro).
+     Os cabos comuns (direto) funcionam em qualquer par, porque as portas atuais ajustam os pares sozinhas (Auto-MDI/MDI-X). */
+  function classeMdi(tipoDisp) { var t = porId(dispositivos, tipoDisp); if (!t) return null; return t.comportamento === 'host' || t.comportamento === 'roteador' ? 'MDI' : t.comportamento === 'switch' || t.comportamento === 'hub' ? 'MDIX' : null; }
+  function caboErrado(caboId, tipoA, tipoB) {
+    var c = porId(cabos, caboId); if (!c || !c.cruzado) return false;
+    var a = classeMdi(tipoA), b = classeMdi(tipoB); return !!(a && b && a !== b);
   }
 
   /* Cabo automático: o mais barato que sustenta a menor placa na distância pedida. */
@@ -129,7 +139,7 @@
     dispositivos: dispositivos, cabos: cabos, VELOCIDADE_SINAL: VELOCIDADE_SINAL,
     dispositivo: function (id) { return porId(dispositivos, id); },
     cabo: function (id) { return porId(cabos, id); },
-    capacidadeCabo: capacidadeCabo
+    capacidadeCabo: capacidadeCabo, caboErrado: caboErrado
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = BC;
 })(typeof window !== 'undefined' ? window : globalThis);

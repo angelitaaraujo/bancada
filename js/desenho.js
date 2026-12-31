@@ -28,7 +28,7 @@
       var p = modelo.projeto, lig = [];
       p.cabos.forEach(function (c) {
         var outro = c.a[0] === d.id ? c.b[0] : c.b[0] === d.id ? c.a[0] : null;
-        if (outro) lig.push(modelo.dispositivo(outro).nome + ' por ' + (BC.catalogo.cabo(c.tipo) || { nome: c.tipo }).nome + ' de ' + c.comprimento + ' m, ' + BC.util.fmtTaxa(modelo.taxaCabo(c).taxa));
+        if (outro) { var pt = BC.estadoCabo.pontas(p, c, cb.estadoSim ? cb.estadoSim() : null), meu = c.a[0] === d.id ? pt.a : pt.b; lig.push(modelo.dispositivo(outro).nome + ' por ' + (BC.catalogo.cabo(c.tipo) || { nome: c.tipo }).nome + ' de ' + c.comprimento + ' m, ' + BC.util.fmtTaxa(modelo.taxaCabo(c).taxa) + ', ' + BC.estadoCabo.texto(meu.estado).toLowerCase()); }
       });
       var t = BC.catalogo.dispositivo(d.tipo);
       return d.nome + ', ' + (t ? t.nome : d.tipo) + ', ' + d.portas.length + (d.portas.length === 1 ? ' porta' : ' portas') +
@@ -64,11 +64,17 @@
       p.cabos.forEach(function (c) {
         var a = modelo.dispositivo(c.a[0]), b = modelo.dispositivo(c.b[0]);
         if (!a || !b || a.trava === 'oculto' || b.trava === 'oculto') return;
-        var r = modelo.taxaCabo(c), cor = r.perdaErro > 0 ? 'var(--destaque)' : 'var(--texto)';
-        var g = s('g', { 'data-cabo': c.id, 'class': 'cabo' + (c.id === selCabo ? ' sel' : '') }, gCabos);
+        var r = modelo.taxaCabo(c), cor = r.perdaErro > 0 ? 'var(--destaque)' : 'var(--texto)', est = BC.estadoCabo.estiloCabo(c.tipo), pt = BC.estadoCabo.pontas(p, c, cb.estadoSim ? cb.estadoSim() : null), sl = c.id === selCabo;
+        var g = s('g', { 'data-cabo': c.id, 'class': 'cabo cabo-' + est.id + (sl ? ' sel' : '') }, gCabos);
         s('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y, 'class': 'acerto', stroke: 'transparent', 'stroke-width': 18 }, g);
-        s('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y, stroke: c.id === selCabo ? 'var(--destaque)' : cor, 'stroke-width': c.id === selCabo ? 6 : 3, 'stroke-dasharray': r.perdaErro > 0 ? '8 5' : '' }, g);
-        var mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, txt = BC.util.fmtTaxa(r.taxa) + (r.perdaErro > 0 ? ' ⚠' : '') + (c.trava === 'travado' ? ' 🔒' : '');
+        var larg = function (k) { return 'stroke-width:calc(var(--cabo) * ' + k + ')'; };
+        if (sl) s('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y, stroke: 'var(--destaque)', style: larg(est.largura + 1.4) + ';stroke-linecap:round' }, g);
+        s('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y, stroke: cor, 'stroke-dasharray': est.traco, style: larg(est.largura) + (est.redondo ? ';stroke-linecap:round' : '') }, g);
+        if (est.vazada) s('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y, stroke: 'var(--painel)', style: larg(est.largura * 0.4) }, g);
+        if (est.pontos) s('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y, stroke: 'var(--painel)', 'stroke-dasharray': '1 9', style: larg(est.largura * 0.4) + ';stroke-linecap:round' }, g);
+        var pa = BC.estadoCabo.posicaoPonta(a, b, TAM), pb = BC.estadoCabo.posicaoPonta(b, a, TAM);
+        BC.estadoCabo.marcador(s, g, pa.x, pa.y, pt.a.estado, a.nome); BC.estadoCabo.marcador(s, g, pb.x, pb.y, pt.b.estado, b.nome);
+        var mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, txt = est.curto + ' · ' + BC.util.fmtTaxa(r.taxa) + (r.perdaErro > 0 || r.errado ? ' ⚠' : '') + (c.trava === 'travado' ? ' 🔒' : '');
         var w = txt.length * 7 + 10;
         s('rect', { x: mx - w / 2, y: my - 10, width: w, height: 20, rx: 4, fill: 'var(--painel)', stroke: 'var(--borda)' }, g);
         var t = s('text', { x: mx, y: my + 4, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--texto)' }, g); t.textContent = txt;

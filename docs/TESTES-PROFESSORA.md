@@ -50,3 +50,12 @@ IPv6 sem pcap, NAT nem DHCPv6; "IP automático" não conhece VLAN; VPN só entre
 - Limites: sem interferência entre pontos de acesso, sem roaming nem segurança (cobertura real segue no UniFi Design Center).
 ## Ajustes de laboratório e SFQ (novo)
 - Exemplos: estrela, barramento, anel (derrube o cabo R1-R2), malha, atraso do enlace, largura de banda e fila SFQ. Mude taxa da porta, atraso do cabo e ritmo/tamanho dos envios e compare nas Medições; baixe a lista de eventos em CSV.
+
+## Estado das pontas e cabos (L33)
+
+1. Ligue dois computadores a um switch: as pontas ficam com **círculo verde**.
+2. Use o tipo **Cat5e crossover** entre um computador e um switch: **quadrado vermelho** nas duas pontas, e o ping não passa ("cabo errado"). Entre dois switches o crossover é certo.
+3. Use **Coaxial** com mais de 185 m: quadrado vermelho. Compare as linhas: reta, tracejada, vazada (fibra), grossa com pontos (coaxial).
+4. Na vista Tempo, derrube um cabo ou desligue um equipamento (Falhas e captura): **triângulo invertido** (cabo caído) e **triângulo laranja** (equipamento da outra ponta desligado).
+5. Ferramenta Cabo: clique em um computador e em outro; depois da segunda ponta o cabo é solto.
+6. No celular (ou janela estreita): o desenho ocupa mais da tela; o rodapé fica recolhido e abre na vista Tempo.

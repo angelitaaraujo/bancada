@@ -83,17 +83,18 @@
     if (f === 'cabo') armar(null);
   }
   $('f-selecionar').addEventListener('click', function () { ferramenta('selecionar'); aviso('Ferramenta Selecionar'); });
-  $('f-cabo').addEventListener('click', function () { ferramenta(ferr === 'cabo' ? 'selecionar' : 'cabo'); if (ferr === 'cabo') aviso('Ferramenta Cabo: clique no primeiro dispositivo e depois no segundo. Esc termina.'); });
+  $('f-cabo').addEventListener('click', function () { ferramenta(ferr === 'cabo' ? 'selecionar' : 'cabo'); if (ferr === 'cabo') aviso('Ferramenta Cabo: clique no primeiro dispositivo (primeira ponta) e depois no segundo (segunda ponta). Depois o cabo é solto. Esc cancela.'); });
   $('f-envio').addEventListener('click', function () { ferramenta(ferr === 'envio' ? 'selecionar' : 'envio'); if (ferr === 'envio') aviso('Ferramenta Envio: clique no emissor e depois no receptor. Esc termina.'); });
   function cliqueCabo(id) {
     if (ferr === 'envio') { envios.cliqueDisp(id); return; }
     var d = modelo.dispositivo(id);
-    if (!origemCabo) { origemCabo = id; desenho.definirOrigem(id); aviso('Origem: ' + d.nome + '. Escolha o outro dispositivo.'); return; }
-    if (origemCabo === id) { origemCabo = null; desenho.definirOrigem(null); aviso('Ligação cancelada'); return; }
+    if (!origemCabo) { origemCabo = id; desenho.definirOrigem(id); aviso('Primeira ponta em ' + d.nome + '. Clique no outro dispositivo para a segunda ponta.'); return; }
+    if (origemCabo === id) { ferramenta('selecionar'); aviso('Ligação cancelada'); return; }
     var a = modelo.dispositivo(origemCabo), dist = Math.hypot(a.x - d.x, a.y - d.y), comp = Math.max(1, Math.round(dist / 10));
     try { var c = modelo.ligar(origemCabo, id, $('f-tipo-cabo').value, comp); aviso('Cabo ' + (BC.catalogo.cabo(c.tipo) || {}).nome + ' de ' + c.comprimento + ' m entre ' + a.nome + ' e ' + d.nome); }
     catch (e) { aviso(e.message); }
-    origemCabo = null; desenho.definirOrigem(null); desenho.render();
+    /* Cada ponta é um clique. Depois da segunda, o cabo é solto: a ferramenta volta para Selecionar (o botão Cabo liga outro). */
+    ferramenta('selecionar'); desenho.render();
   }
 
   /* ---------- Menu de contexto: Trocar por… ---------- */
@@ -190,7 +191,7 @@
   var planta = BC.planta.criar({ modelo: modelo, area: area, corpo: document.querySelector('#painel-rodape .painel-corpo'), aviso: aviso });
   function vista(v) {
     var sim = v === 'tempo', pl = v === 'planta';
-    if (sim) { ferramenta('selecionar'); armar(null); fecharMenu(false); planta.sair(); tempo.entrar(); } else { tempo.sair(); if (pl) { ferramenta('selecionar'); armar(null); fecharMenu(false); planta.entrar(); } else planta.sair(); }
+    if (sim) { ferramenta('selecionar'); armar(null); fecharMenu(false); planta.sair(); tempo.entrar(); if (BC.paineis && BC.paineis.garantirRodape) BC.paineis.garantirRodape(); } else { tempo.sair(); if (pl) { ferramenta('selecionar'); armar(null); fecharMenu(false); planta.entrar(); } else planta.sair(); }
     $('v-logica').setAttribute('aria-selected', v === 'logica'); $('v-logica').classList.toggle('ativo', v === 'logica');
     $('v-planta').setAttribute('aria-selected', pl); $('v-planta').classList.toggle('ativo', pl);
     $('v-tempo').setAttribute('aria-selected', sim); $('v-tempo').classList.toggle('ativo', sim);

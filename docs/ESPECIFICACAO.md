@@ -368,3 +368,12 @@ Painel **Acessibilidade** (botão fixo no cabeçalho, atalho Alt+A). Preferênci
 - Rotas: ao cair ou voltar um cabo ou equipamento, as rotas automáticas (menos saltos e OSPF) são recalculadas 0,5 s depois (evento `rotas-reconverge`); BGP reconverge junto. O tráfego em voo usa as rotas antigas nesse intervalo.
 - Lista de eventos em CSV: `BC.motor.csvEventos(registro)` (botão nas Medições).
 - Fila SFQ: `porta.disc = 'fifo'|'sfq'`. 16 baldes por hash do envio, um pacote de cada balde por rodada; fila cheia descarta do balde mais pesado. Simplificações: conta pacotes (não bytes), sem perturbação do hash.
+
+
+## Estado das pontas, tipos de cabo e celular (L33)
+
+- **Cada ponta de cabo tem um marcador** (`js/estado-cabo.js`, `BC.estadoCabo`), igual na vista Lógica, Tempo, Planta e no painel: círculo verde (enlace estabelecido), triângulo laranja (ligado, enlace ainda não funcional: o equipamento da outra ponta está desligado), quadrado vermelho (erro: cabo errado ou acima do alcance), triângulo invertido roxo (cabo caído por falha). Sempre cor + forma + texto (tooltip, `aria-label` do dispositivo, painel do cabo, legenda). Cores em `--estado-ok|espera|erro|caido` (conferidas em `testes/contraste.test.js`).
+- **Estilo da linha por tipo**: reta = par trançado direto (Cat5e/6/6A); tracejada = crossover; vazada = fibra; grossa com pontos = coaxial; pontilhada = WAN. O rótulo do cabo traz o tipo curto antes da velocidade.
+- **Novos tipos**: `cat5e-cruzado` (crossover) e `coaxial` (10 Mb/s, 185 m). O crossover só serve entre equipamentos da mesma classe (host e roteador de um lado, switch e hub do outro); entre classes diferentes é erro: `taxaCabo` devolve 0, o motor descarta com motivo "cabo errado". Cabos diretos funcionam em qualquer par (Auto-MDI/MDI-X). Limite: não há modo "sem Auto-MDI/MDI-X".
+- **Ferramenta Cabo**: um clique por ponta; depois da segunda a ferramenta volta para Selecionar (clicar em Cabo de novo liga outro).
+- **Celular (< 900 px)**: cabeçalho compacto (Modo, bytes, Tema, Ajuda e Salvo ficam no Menu), vistas em uma linha, ferramentas na base do desenho, laterais de 44 px, rodapé recolhido (a vista Tempo o abre).

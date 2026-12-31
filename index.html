@@ -22,6 +22,7 @@
   <script src="js/precos.js" defer></script>
   <script src="js/materiais.js" defer></script>
   <script src="js/enderecamento.js" defer></script>
+  <script src="js/estado-cabo.js" defer></script>
   <script src="js/wifi.js" defer></script>
   <script src="js/modelo.js" defer></script>
   <script src="js/motor.js" defer></script>
@@ -96,7 +97,7 @@
         <button type="button" id="f-envio" aria-pressed="false" title="Cria um envio de dados: clique no emissor e depois no receptor">Envio ✉</button>
         <button type="button" id="f-cabo" aria-pressed="false" title="Liga dois dispositivos: clique no primeiro e depois no segundo">Cabo</button>
         <label for="f-tipo-cabo" id="f-tipo-cabo-r" class="so-leitor" hidden>Tipo de cabo</label>
-        <select id="f-tipo-cabo" hidden title="Automático escolhe o cabo pela velocidade das placas e pela distância"><option value="auto">Cabo automático</option><option value="cat5e">Cat5e</option><option value="cat6">Cat6</option><option value="cat6a">Cat6A</option><option value="fibra-multi">Fibra multimodo</option><option value="fibra-mono">Fibra monomodo</option></select>
+        <select id="f-tipo-cabo" hidden title="Automático escolhe o cabo pela velocidade das placas e pela distância"><option value="auto">Cabo automático</option><option value="cat5e">Cat5e</option><option value="cat6">Cat6</option><option value="cat6a">Cat6A</option><option value="cat5e-cruzado">Cat5e crossover (cruzado)</option><option value="coaxial">Coaxial (10 Mb/s, 185 m)</option><option value="fibra-multi">Fibra multimodo</option><option value="fibra-mono">Fibra monomodo</option></select>
       </div>
       <div class="zoom" role="group" aria-label="Zoom"><button type="button" id="z-menos" title="Diminuir (-)" aria-label="Diminuir zoom">−</button><button type="button" id="z-mais" title="Aumentar (+)" aria-label="Aumentar zoom">+</button><button type="button" id="z-ajustar" title="Ajustar à tela (0)">Ajustar</button></div>
     </section>

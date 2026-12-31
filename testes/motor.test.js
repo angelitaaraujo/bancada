@@ -14,6 +14,7 @@ require('../js/materiais.js');
 require('../js/enderecamento.js');
 require('../js/roteamento.js');
 require('../js/bgp.js');
+require('../js/estado-cabo.js');
 require('../js/wifi.js');
 require('../js/modelo.js');
 require('../js/motor.js');
@@ -658,4 +659,18 @@ t('Wi-Fi: difusão da estação (DHCP) é confirmada pelo ponto de acesso e sobr
   m.adicionarEnvio({ tipo: 'ping', de: a.id, para: rd.id, repeticoes: 1, inicio: 4 });
   var sim = BC.motor.criar(m.projeto); sim.rodarAteFim(30);
   assert.strictEqual(sim.tabelaDHCP(a.id).estado, 'ok'); assert.strictEqual(sim.tabelaDHCP(b.id).estado, 'ok'); });
+t('Cabos: crossover só serve entre a mesma classe, o estado das pontas mostra o erro e o motor derruba o tráfego', function () {
+  var m = novoM(), a = m.adicionar('pc', 100, 100), sw = m.adicionar('switch', 300, 100), sw2 = m.adicionar('switch', 500, 100), b = m.adicionar('pc', 700, 100);
+  assert(C.caboErrado('cat5e-cruzado', 'pc', 'switch'), 'crossover entre PC e switch é erro'); assert(!C.caboErrado('cat5e-cruzado', 'switch', 'switch'), 'crossover entre switches é certo'); assert(!C.caboErrado('cat5e-cruzado', 'pc', 'roteador'), 'host e roteador são da mesma classe'); assert(!C.caboErrado('cat5e', 'pc', 'switch'), 'cabo direto vale em qualquer ligação (Auto-MDI/MDI-X)');
+  var errado = m.ligar(a.id, sw.id, 'cat5e-cruzado', 20), tronco = m.ligar(sw.id, sw2.id, 'cat5e-cruzado', 20), bom = m.ligar(sw2.id, b.id, 'cat6', 20);
+  var pe = BC.estadoCabo.pontas(m.projeto, errado, null), pt = BC.estadoCabo.pontas(m.projeto, tronco, null);
+  assert.strictEqual(pe.a.estado, 'erro'); assert.strictEqual(pe.b.estado, 'erro'); assert.strictEqual(pt.a.estado, 'ok');
+  assert.strictEqual(m.taxaCabo(errado).taxa, 0); assert.strictEqual(m.taxaCabo(errado).limita, 'cabo errado');
+  var desl = BC.estadoCabo.pontas(m.projeto, bom, { desligados: { [b.id]: true } }); assert.strictEqual(desl.a.estado, 'espera', 'ponta do switch espera o PC desligado'); assert.strictEqual(desl.b.estado, 'ok');
+  var caiu = BC.estadoCabo.pontas(m.projeto, bom, { caidos: { [bom.id]: true } }); assert.strictEqual(caiu.a.estado, 'caido'); assert.strictEqual(caiu.b.estado, 'caido');
+  var longo = m.ligar(sw.id, m.adicionar('switch', 100, 300).id, 'coaxial', 300); assert.strictEqual(BC.estadoCabo.pontas(m.projeto, longo, null).a.estado, 'erro', 'coaxial acima de 185 m');
+  assert.strictEqual(BC.estadoCabo.estiloCabo('cat5e-cruzado').traco, '10 6'); assert.strictEqual(BC.estadoCabo.estiloCabo('cat6').traco, ''); assert(BC.estadoCabo.estiloCabo('fibra-mono').vazada); assert(BC.estadoCabo.estiloCabo('coaxial').pontos);
+  m.projeto.envios.push({ id: 'x', tipo: 'ping', de: a.id, para: b.id, inicio: 0.01, repeticoes: 2, intervalo: 0.1 });
+  var perdas = {}, sim = BC.motor.criar(m.projeto, { aoLog: function (e) { if (e.ev === 'descarte') perdas[e.motivo] = (perdas[e.motivo] || 0) + 1; } }); sim.rodarAteFim(5);
+  assert(Object.keys(perdas).some(function (k) { return /cabo errado/.test(k); }), 'o descarte diz cabo errado: ' + JSON.stringify(perdas)); });
 Promise.all(pend).then(function () { console.log(ok + ' testes passaram'); });

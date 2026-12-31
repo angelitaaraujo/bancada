@@ -33,12 +33,13 @@
       var da = projeto.dispositivos.filter(function (x) { return x.id === c.a[0]; })[0], db = projeto.dispositivos.filter(function (x) { return x.id === c.b[0]; })[0];
       var na = da.portas.filter(function (p) { return p.id === c.a[1]; })[0].nic, nb = db.portas.filter(function (p) { return p.id === c.b[1]; })[0].nic;
       var cap = C().capacidadeCabo(c.tipo, c.comprimento);
-      return { taxa: Math.min(na, nb, cap.taxa), perdaErro: cap.perdaErro };
+      var errado = C().caboErrado ? C().caboErrado(c.tipo, da.tipo, db.tipo) : false;
+      return { taxa: errado ? 0 : Math.min(na, nb, cap.taxa), perdaErro: cap.perdaErro, errado: errado };
     }
     projeto.cabos.forEach(function (c) {
       var r = taxaDe(c), pa = portas[c.a[0] + '/' + c.a[1]], pb = portas[c.b[0] + '/' + c.b[1]];
       if (!pa || !pb) return;
-      var e = { id: c.id, a: pa, b: pb, taxa: r.taxa, perdaErro: r.perdaErro, prop: c.comprimento / C().VELOCIDADE_SINAL + (+c.atraso || 0), comprimento: c.comprimento, atraso: +c.atraso || 0 };
+      var e = { id: c.id, a: pa, b: pb, taxa: r.taxa, perdaErro: r.perdaErro, errado: r.errado, prop: c.comprimento / C().VELOCIDADE_SINAL + (+c.atraso || 0), comprimento: c.comprimento, atraso: +c.atraso || 0 };
       enlaces.push(e); pa.enlace = e; pb.enlace = e; pa.par = pb; pb.par = pa;
     });
 
@@ -490,7 +491,7 @@
       if (p.enlace && p.enlace.caido) return descartar(q, 'cabo caído', p);
       if (disp[p.dev] && disp[p.dev].desligado) return descartar(q, 'equipamento desligado', p);
       if (!p.enlace) return descartar(q, 'porta sem cabo', p);
-      if (p.enlace.taxa <= 0) return descartar(q, 'cabo fora de alcance', p);
+      if (p.enlace.taxa <= 0) return descartar(q, p.enlace.errado ? 'cabo errado (crossover entre equipamentos de classes diferentes)' : 'cabo fora de alcance', p);
       if (p.disc !== 'sfq' && p.fifo.length >= p.fila) return descartar(q, 'fila cheia', p);
       if (red.ativo && disp[p.dev].comp !== 'host' && !redAceita(p)) return descartar(q, 'RED (descarte antecipado)', p);
       if (p.disc === 'sfq') { if (!sfqInserir(p, q)) return; } else p.fifo.push(q); ponto(p.serie, agora, p.fifo.length);
