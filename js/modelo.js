@@ -200,6 +200,21 @@
       avisar('tudo');
       return { removidos: antesN - proj.cabos.length };
     }
+    /* Muda uma ponta do cabo para outro equipamento (ponta: 'a' ou 'b'), sem apagar o cabo. Pega a primeira porta livre do novo equipamento e recalcula o comprimento pela distância no desenho, como a ferramenta Cabo. */
+    function religarCabo(id, ponta, novoId) {
+      var c = cabo(id), i = ponta === 'b' ? 1 : 0; if (!c) throw new Error('Cabo não encontrado');
+      var fim = i === 0 ? c.a : c.b, outro = i === 0 ? c.b : c.a;
+      if (fim[0] === novoId) return c;
+      if (!disp(novoId)) throw new Error('Dispositivo não encontrado');
+      if (novoId === outro[0]) throw new Error('As duas pontas não podem ficar no mesmo dispositivo');
+      if (travadoCabo(c)) { bloquear('Este cabo está travado pela atividade'); return c; }
+      if (travadoDisp(novoId) || travadoDisp(fim[0])) { bloquear('Um dos equipamentos está travado pela atividade'); return c; }
+      var pid = portaLivre(novoId); if (!pid) throw new Error('Sem porta livre em ' + disp(novoId).nome);
+      antes();
+      fim[0] = novoId; fim[1] = pid;
+      var da = disp(c.a[0]), db = disp(c.b[0]); c.comprimento = Math.max(1, Math.round(Math.hypot(da.x - db.x, da.y - db.y) / 10));
+      avisar('cabos'); return c;
+    }
     function removerCabo(id) { if (travadoCabo(cabo(id))) { bloquear('Este cabo está travado pela atividade'); return; } antes(); proj.cabos = proj.cabos.filter(function (c) { return c.id !== id; }); avisar('cabos'); }
 
     /* Taxa efetiva do cabo e quem limita: placa A, placa B ou o cabo. */
@@ -243,7 +258,7 @@
     return {
       get projeto() { return proj; },
       dispositivo: disp, adicionar: adicionar, mover: mover, renomear: renomear, remover: remover,
-      ligar: ligar, removerCabo: removerCabo, definirPortas: definirPortas, definirRed: definirRed, definirWifi: definirWifi, adicionarEnvio: adicionarEnvio, alterarEnvio: alterarEnvio, envio: envio, removerEnvio: removerEnvio, cabo: cabo, alterarCabo: alterarCabo, configurarPorta: configurarPorta, configurarDispositivo: configurarDispositivo, definirEnderecamento: definirEnderecamento, definirFalhas: definirFalhas, definirSdn: definirSdn, definirEscala: definirEscala, inserirBloco: inserirBloco, definirPlanta: definirPlanta, enderecarAutomatico: enderecarAutomatico, trocar: trocar, portaLivre: portaLivre, taxaCabo: taxaCabo,
+      ligar: ligar, removerCabo: removerCabo, religarCabo: religarCabo, definirPortas: definirPortas, definirRed: definirRed, definirWifi: definirWifi, adicionarEnvio: adicionarEnvio, alterarEnvio: alterarEnvio, envio: envio, removerEnvio: removerEnvio, cabo: cabo, alterarCabo: alterarCabo, configurarPorta: configurarPorta, configurarDispositivo: configurarDispositivo, definirEnderecamento: definirEnderecamento, definirFalhas: definirFalhas, definirSdn: definirSdn, definirEscala: definirEscala, inserirBloco: inserirBloco, definirPlanta: definirPlanta, enderecarAutomatico: enderecarAutomatico, trocar: trocar, portaLivre: portaLivre, taxaCabo: taxaCabo,
       desfazer: desfazer, refazer: refazer, podeDesfazer: function () { return passado.length > 0; }, podeRefazer: function () { return futuro.length > 0; },
       iniciarMovimento: antes, serializar: function () { return JSON.stringify(proj, null, 1); },
       carregar: carregar, novo: novo, aoBloqueio: function (f) { bloqueioOuv.push(f); }, travadoDisp: travadoDisp, aoMudar: function (f) { ouvintes.push(f); }

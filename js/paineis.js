@@ -110,5 +110,8 @@
   aplicar();
   /* No celular o rodapé começa recolhido (sobra mais espaço para o desenho); a vista Tempo o abre, porque tem os controles da simulação. */
   function garantirRodape() { if (ESTREITA.matches && st.cr) alternar('rodape', false); }
-  BC.paineis = { alternar: alternar, restaurar: restaurar, estado: st, garantirRodape: garantirRodape };
+  /* No celular o painel do item é uma gaveta: abre ao tocar num cabo e fecha depois de apagar. */
+  function abrirLateral() { if (ESTREITA.matches && st.cl) alternar('lateral', false); }
+  function recolherLateral() { if (ESTREITA.matches && !st.cl) alternar('lateral', true); }
+  BC.paineis = { abrirLateral: abrirLateral, recolherLateral: recolherLateral, alternar: alternar, restaurar: restaurar, estado: st, garantirRodape: garantirRodape };
 })();

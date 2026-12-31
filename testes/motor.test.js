@@ -673,4 +673,13 @@ t('Cabos: crossover só serve entre a mesma classe, o estado das pontas mostra o
   m.projeto.envios.push({ id: 'x', tipo: 'ping', de: a.id, para: b.id, inicio: 0.01, repeticoes: 2, intervalo: 0.1 });
   var perdas = {}, sim = BC.motor.criar(m.projeto, { aoLog: function (e) { if (e.ev === 'descarte') perdas[e.motivo] = (perdas[e.motivo] || 0) + 1; } }); sim.rodarAteFim(5);
   assert(Object.keys(perdas).some(function (k) { return /cabo errado/.test(k); }), 'o descarte diz cabo errado: ' + JSON.stringify(perdas)); });
+t('Cabos: religar uma ponta troca o equipamento sem apagar o cabo, respeita portas livres e recalcula o comprimento', function () {
+  var m = novoM(), a = m.adicionar('pc', 0, 0), sw = m.adicionar('switch', 300, 0), sw2 = m.adicionar('switch', 0, 400), b = m.adicionar('pc', 600, 0);
+  var c = m.ligar(a.id, sw.id, 'cat6', 5); assert.strictEqual(c.comprimento, 5);
+  m.religarCabo(c.id, 'b', sw2.id); assert.strictEqual(m.cabo(c.id).b[0], sw2.id); assert.strictEqual(m.projeto.cabos.length, 1); assert.strictEqual(m.cabo(c.id).comprimento, 40, 'distância 400 px = 40 m');
+  assert.strictEqual(m.cabo(c.id).tipo, 'cat6'); assert.strictEqual(m.cabo(c.id).a[0], a.id);
+  assert.throws(function () { m.religarCabo(c.id, 'b', a.id); }, /mesmo dispositivo/);
+  var c2 = m.ligar(b.id, sw.id, 'cat6', 5); assert.throws(function () { m.religarCabo(c2.id, 'a', a.id); }, /Sem porta livre/, 'o PC já tem o seu único cabo');
+  m.removerCabo(c.id); m.religarCabo(c2.id, 'a', a.id); assert.strictEqual(m.cabo(c2.id).a[0], a.id, 'depois de liberar a porta, dá para religar');
+  var sim = BC.motor.criar(m.projeto); sim.rodarAteFim(1); });
 Promise.all(pend).then(function () { console.log(ok + ' testes passaram'); });

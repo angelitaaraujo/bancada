@@ -58,7 +58,7 @@
   var desenho = BC.desenho.criar(area, modelo, {
     ferramenta: function () { return ferr; },
     aoSelecionar: function (d) { if (d) pn.dispositivo(d); else pn.vazio(); },
-    aoSelecionarCabo: function (c) { if (c) pn.cabo(c); else pn.vazio(); },
+    aoSelecionarCabo: function (c) { if (c) { pn.cabo(c); if (BC.paineis && BC.paineis.abrirLateral) BC.paineis.abrirLateral(); } else pn.vazio(); },
     aoCliqueDisp: cliqueCabo,
     aoMenu: menuContexto,
     somenteLeitura: function () { return tempo.ativo(); },
@@ -140,9 +140,21 @@
   $('b-ip').addEventListener('click', function () { if (bloqueado()) return; var r = modelo.enderecarAutomatico(); desenho.render(); pn.atualizarTabelas && pn.atualizarTabelas(); aviso('Endereços IP preenchidos.'); });
   $('b-desfazer').addEventListener('click', desfazer);
   $('b-refazer').addEventListener('click', refazer);
+  function apagarCabo(cid) {
+    var c = modelo.cabo(cid); if (!c) return; var a = modelo.dispositivo(c.a[0]), b = modelo.dispositivo(c.b[0]);
+    modelo.removerCabo(cid); if (modelo.cabo(cid)) return;
+    desenho.selecionarCabo(null); desenho.render(); if (BC.paineis && BC.paineis.recolherLateral) BC.paineis.recolherLateral();
+    aviso('Cabo entre ' + (a ? a.nome : '?') + ' e ' + (b ? b.nome : '?') + ' apagado');
+  }
+  /* Delete ou Backspace apaga o cabo selecionado (a ponta de cada dispositivo continua apagando o dispositivo, no foco dele). */
+  document.addEventListener('keydown', function (ev) {
+    if ((ev.key !== 'Delete' && ev.key !== 'Backspace') || /^(INPUT|TEXTAREA|SELECT)$/.test(ev.target.tagName) || ev.target.closest && ev.target.closest('[data-id]')) return;
+    var cid = desenho.selecionadoCabo(); if (!cid || bloqueado()) return; ev.preventDefault(); apagarCabo(cid);
+  });
   $('b-apagar').addEventListener('click', function () {
     if (bloqueado()) return;
-    var id = desenho.selecionado(); if (!id) { aviso('Selecione um dispositivo para apagar'); return; }
+    var cid = desenho.selecionadoCabo(); if (cid && modelo.cabo(cid)) { apagarCabo(cid); return; }
+    var id = desenho.selecionado(); if (!id) { aviso('Selecione um dispositivo ou um cabo para apagar'); return; }
     var d = modelo.dispositivo(id); modelo.remover(id); desenho.selecionar(null); aviso(d.nome + ' apagado');
   });
 
