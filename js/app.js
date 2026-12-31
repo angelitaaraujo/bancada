@@ -218,8 +218,13 @@
   function simularAgora() {
     if (!modelo.projeto.envios.length) { aviso('Ainda não há envios. Use a ferramenta Envio: clique no emissor e depois no receptor.'); return; }
     if (!tempo.ativo()) vista('tempo'); else $('t-recomecar').click();
-    var b = $('t-tocar'); if (b && b.getAttribute('aria-pressed') !== 'true') b.click();
-    aviso('Simulando: veja os pacotes andando nos cabos. Pausar no botão Pausar ou na barra de espaço.');
+    var b = $('t-tocar');
+    if (b && b.disabled) { /* Reduzir movimento ligado: nada anda sozinho; a pessoa avança com Passo */
+      aviso('Reduzir movimento está ligado, então a animação não toca sozinha. Use Passo ou Próximo evento interessante para ver os pacotes.'); var ps = $('t-passo'); if (ps) ps.focus(); return;
+    }
+    if (b && b.getAttribute('aria-pressed') !== 'true') b.click();
+    if (b) b.focus();
+    aviso('Simulando: veja os pacotes andando nos cabos. Para pausar, use o botão Pausar ou a barra de espaço.');
   }
   $('f-simular').addEventListener('click', simularAgora);
   function aplicarEscala() {
